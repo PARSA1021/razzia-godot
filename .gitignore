@@ -33,3 +33,4 @@ Thumbs.db
 # Runtime / Test isolates
 user/
 test_*
+tools/screenshots/
