@@ -34,8 +34,9 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(_shots_dir)
 
 	Settings.load_settings()
-	if "theme" in Settings:
-		Settings.theme = "noir"
+	var s_obj: Object = Settings
+	if s_obj.get("theme") != null:
+		s_obj.set("theme", "noir")
 	Settings.tutorial_done = true
 	Settings.dialogue_on = false
 	Settings.music_on = false
@@ -62,31 +63,27 @@ func _run() -> void:
 	await _frames(25)
 	_save_png("01_menu")
 
-	# Click New Game to transition to board
-	var start_btn: Button = null
-	for b in main.current.find_children("*", "Button", true, false):
-		if b.name == "NewGameButton" or "빠른 시작" in b.text or "QUICK START" in b.text:
-			start_btn = b
-			break
-	if start_btn != null:
-		start_btn.pressed.emit()
-
-	var game_node = null
-	for i in range(300):
-		await process_frame
-		if main.current != null and main.current.get("state") != null and not main.current.state.is_empty():
-			game_node = main.current
-			if game_node.get("_awaiting_select") == true:
-				break
-
-	await _frames(25)
-
-	# =========================================================================
-	# Scene 2: Board Screen
-	# =========================================================================
-	print("--- Scene 2: Board Screen ---")
-	_save_png("02_board")
+	# Click New Game to check menu transition (can queue_free immediately)
 	main.queue_free()
+	await _frames(5)
+
+	# =========================================================================
+	# Scene 2: Board Screen (Deterministic Seed 42)
+	# =========================================================================
+	print("--- Scene 2: Board Screen (Deterministic Seed 42) ---")
+	var GameScreen = preload("res://ui/game_screen.gd")
+	var board_state := Eng.create_game({"playerCount": 4, "seed": 42, "humanPlayerId": "P1"})
+	var board_game := GameScreen.new()
+	board_game.autosave_enabled = false
+	host.add_child(board_game)
+	board_game.begin(board_state)
+	for i in range(200):
+		await process_frame
+		if board_game.get("_awaiting_select") == true:
+			break
+	await _frames(25)
+	_save_png("02_board")
+	board_game.queue_free()
 	await _frames(5)
 
 	# =========================================================================
