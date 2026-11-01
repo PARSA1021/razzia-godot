@@ -4,86 +4,55 @@
 
 ---
 
-## 1. 개요 및 공통 사양
+## 1. 스타일 변천 및 가이드라인 버전
 
+### v3.0 (기각: 지나치게 흑백/누아르 톤)
+- **상태**: 9장 전원 기각 후 `themes/circus/_candidates/_rejected_v3/`로 아카이브 이동 완료.
+- **사유**: 누아르 그림체와 흑백 대비가 너무 짙어 화려한 서커스 테마의 개성이 부족함.
+
+### v3.1 (채택 추진: 컬러풀 빈티지 서커스 석판 인쇄)
 - **스타일 기준 문장 (Style Anchor)**:
   ```text
-  1920s prohibition-era noir comic art reimagined as a traveling circus underworld, bold confident black ink outlines, visible halftone dot shading, aged cream paper grain, limited muted palette with one strong accent color, dramatic single-source lighting with deep shadows, elegant art-deco details, characters wear white clown face paint with thin black diamond marks above and below the eyes, a small round red nose and a pleated white ruff collar, faces remain attractive and clearly readable, mood: glamorous, sly and dangerous rather than scary
+  vintage 1920s circus poster illustration, colorful stone lithograph print look, bold black ink outlines, light halftone texture, rich saturated colors (circus red, mustard yellow, teal, cream, gold), warm festive carnival lighting with glowing bulbs, playful yet sly mood, gangster card players reimagined as circus clowns and pierrots, white face paint with colored diamond marks around the eyes, small red nose, pleated ruff collars, colorful costumes with polka dots, stripes and multicolor harlequin diamonds, faces attractive and clearly readable
   ```
 - **공통 제외 프롬프트 (Negative Prompt)**:
   ```text
-  text, letters, words on signs, numbers, logo, watermark, card frame, border, signature, green hair, purple suit with green shirt, glasgow smile, horror clown, gore, blood, exaggerated lips, blackface, extra fingers, fused hands, blurry face, modern clothing
+  monochrome, black and white, sepia, desaturated, muted colors, film noir, heavy dark shadows, grayscale, text, letters, numbers, logo, watermark, border, frame, signature, green hair, purple suit with green shirt, horror clown, gore, exaggerated lips, blackface, real celebrity likeness, extra fingers, distorted hands
   ```
-- **도구 및 모델**: Google Antigravity `generate_image` (Google Imagen 3 API)
-- **카드 규격**: 512×512, 종횡비 1:1, RGB JPEG, 우측 하단 128×128 주사위 칸 여백 확보
+- **클럽 색 규칙 (첫 색 주도 + 보조색)**:
+  - `COLIBRI`: sapphire blue dominant, with teal and coral accents
+  - `COTTON_CLUB`: crimson red dominant, with cream and gold accents
+  - `HAVANA_BAR`: mustard amber dominant, with orange and turquoise accents
+  - `THE_JUNGLE`: emerald green dominant, with lime and tiger orange accents
+  - `LINCOLNS`: royal violet dominant, with magenta and gold accents
+  - `JAZZ_HOUSE`: burnt orange dominant, with brass and teal accents
+  - `RAZZIA(경찰)`: navy blue dominant, with bright red, white and gold accents, red and blue siren glow
 
 ---
 
 ## 2. 에셋별 상세 생성 기록
 
-### 2-1. [기존 1단계 파일럿] `razzia.jpg` (텐트 급습 버전)
-- **파일명**: `themes/circus/cards/razzia.jpg` (구버전)
-- **생성 일자**: 2026-11-01
-- **생성 도구**: Antigravity `generate_image`
-- **사용 모델**: Google Imagen 3
-- **규격 / 비율**: 512×512 / 1:1
-- **시드**: 미지정 (API 기본 난수 시드)
-- **프롬프트 전문**:
-  ```text
-  1920s vintage lithograph of circus police raid, dramatic noir lighting, circus tent, stylized mobster clowns arrested, bold ink outlines, vintage comic grain, muted colors, accent red, empty lower-right corner, 1:1 square
-  ```
-- **상태 및 비고**: 1단계 파이프라인 검증용 파일럿. 텐트 급습 전경 구도로, v3 가이드라인의 "경찰 광대 초상" 구도와 달라 2단계에서 재합성 후보 3장으로 대체 예정.
-
----
-
-### 2-2. [2단계 후보] `razzia.jpg` (경찰 광대 초상)
-- **후보 디렉토리**: `themes/circus/_candidates/razzia/`
-- **생성 일자**: 2026-11-01
-- **생성 도구**: Antigravity `generate_image`
-- **사용 모델**: Google Imagen 3
-- **규격 / 비율**: 512×512 / 1:1
-- **시드**: 미지정 (API 기본 난수 시드)
-- **프롬프트 전문 (v3 원문 100% 준수)**:
-  ```text
-  1920s prohibition-era noir comic art reimagined as a traveling circus underworld, bold confident black ink outlines, visible halftone dot shading, aged cream paper grain, limited muted palette with one strong accent color, dramatic single-source lighting with deep shadows, elegant art-deco details, characters wear white clown face paint with thin black diamond marks above and below the eyes, a small round red nose and a pleated white ruff collar, faces remain attractive and clearly readable, mood: glamorous, sly and dangerous rather than scary, waist-up portrait of a stern clown police officer, navy peaked cap with a gold star badge, navy uniform with brass buttons, blue-and-white pleated ruff collar, small red nose, a brass whistle on a chain, holding a red-and-white striped baton, leaning on a police car at night, red and blue siren glow from both sides, accent color navy blue, simple dark lower right corner, Avoid: text, letters, words on signs, numbers, logo, watermark, card frame, border, signature, green hair, purple suit with green shirt, glasgow smile, horror clown, gore, blood, exaggerated lips, blackface, extra fingers, fused hands, blurry face, modern clothing
-  ```
-- **후보 파일**:
-  - `candidate_1.jpg`: 정면 응시, 보닛에 비스듬히 기댄 포즈, 양방향 경광등 반사
-  - `candidate_2.jpg`: 은근한 미소의 경찰 광대, 경광등 서치라이트 강조, 우측 하단 짙은 그림자
-  - `candidate_3.jpg`: 밤의 아르데코 빌딩 배경, 배턴을 양손으로 쥔 단단한 구도
-
----
-
-### 2-3. [2단계 후보] `zocker_COTTON_CLUB.jpg` (코튼클럽 도박꾼)
+### 2-1. [v3.1 진행 중] `zocker_COTTON_CLUB.jpg` (코튼클럽 도박꾼)
 - **후보 디렉토리**: `themes/circus/_candidates/zocker_COTTON_CLUB/`
 - **생성 일자**: 2026-11-01
 - **생성 도구**: Antigravity `generate_image`
-- **사용 모델**: Google Imagen 3
+- **사용 모델**: Google Imagen 3 (gemini-3.1-flash-image)
 - **규격 / 비율**: 512×512 / 1:1
 - **시드**: 미지정 (API 기본 난수 시드)
-- **프롬프트 전문 (v3 원문 100% 준수)**:
+- **프롬프트 전문 (v3.1 원문 100% 준수)**:
   ```text
-  1920s prohibition-era noir comic art reimagined as a traveling circus underworld, bold confident black ink outlines, visible halftone dot shading, aged cream paper grain, limited muted palette with one strong accent color, dramatic single-source lighting with deep shadows, elegant art-deco details, characters wear white clown face paint with thin black diamond marks above and below the eyes, a small round red nose and a pleated white ruff collar, faces remain attractive and clearly readable, mood: glamorous, sly and dangerous rather than scary, waist-up portrait of a platinum-blonde clown diva in a crimson harlequin-diamond gown, white fur stole and pearls, confident half smile, holding two aces, a pierrot gangster in a fedora watching from behind her shoulder, crimson velvet background, accent color crimson red, simple dark lower right corner, Avoid: text, letters, words on signs, numbers, logo, watermark, card frame, border, signature, green hair, purple suit with green shirt, glasgow smile, horror clown, gore, blood, exaggerated lips, blackface, extra fingers, fused hands, blurry face, modern clothing
+  vintage 1920s circus poster illustration, colorful stone lithograph print look, bold black ink outlines, light halftone texture, rich saturated colors (circus red, mustard yellow, teal, cream, gold), warm festive carnival lighting with glowing bulbs, playful yet sly mood, gangster card players reimagined as circus clowns and pierrots, white face paint with colored diamond marks around the eyes, small red nose, pleated ruff collars, colorful costumes with polka dots, stripes and multicolor harlequin diamonds, faces attractive and clearly readable, waist-up portrait of a platinum-blonde clown diva in a crimson harlequin-diamond gown, white fur stole and pearls, confident half smile, holding two aces, a pierrot gangster in a fedora watching from behind her shoulder, crimson velvet background, crimson red dominant, with cream and gold accents, simple dark lower right corner, Avoid: monochrome, black and white, sepia, desaturated, muted colors, film noir, heavy dark shadows, grayscale, text, letters, numbers, logo, watermark, border, frame, signature, green hair, purple suit with green shirt, horror clown, gore, exaggerated lips, blackface, real celebrity likeness, extra fingers, distorted hands
   ```
 - **후보 파일**:
-  - `candidate_1.jpg`: 서커스 포스터와 룰렛 배경, 양손에 2장의 에이스를 든 디바
-  - `candidate_2.jpg`: 벨벳 커튼과 상단 조명, 퍼 스톨을 두른 디바와 어깨 너머 갱스터 피에로
-  - `candidate_3.jpg`: 대담한 시선, 다이아몬드 패턴 드레스와 진주 목걸이, 선명한 투 에이스
+  - `candidate_1.jpg`: 따뜻한 서커스 전구 조명과 벨벳 커튼, 크림/골드/틸 다이아몬드 패턴의 드레스를 입은 디바와 스트라이프 러프 칼라의 피에로 갱스터. 우측 하단 짙은 암부 확보.
+  - `candidate_2.jpg`: 캐노피 전구와 벨벳 커튼 배경, 풍성한 화이트 퍼 스톨과 진주 목걸이, 투 에이스를 든 디바와 어깨 너머 페도라 피에로. 우측 하단 암부로 주사위 슬롯 시인성 극대화.
+  - `candidate_3`: (API Quota 429 한도 도달 - 4시간 후 리셋 대기)
 
 ---
 
-### 2-4. [2단계 후보] `zocker_COLIBRI.jpg` (콜리브리 도박꾼)
-- **후보 디렉토리**: `themes/circus/_candidates/zocker_COLIBRI/`
-- **생성 일자**: 2026-11-01
-- **생성 도구**: Antigravity `generate_image`
-- **사용 모델**: Google Imagen 3
-- **규격 / 비율**: 512×512 / 1:1
-- **시드**: 미지정 (API 기본 난수 시드)
-- **프롬프트 전문 (v3 원문 100% 준수)**:
-  ```text
-  1920s prohibition-era noir comic art reimagined as a traveling circus underworld, bold confident black ink outlines, visible halftone dot shading, aged cream paper grain, limited muted palette with one strong accent color, dramatic single-source lighting with deep shadows, elegant art-deco details, characters wear white clown face paint with thin black diamond marks above and below the eyes, a small round red nose and a pleated white ruff collar, faces remain attractive and clearly readable, mood: glamorous, sly and dangerous rather than scary, waist-up portrait of a scheming pierrot in a navy three-piece suit and navy fedora, chin resting on one gloved hand, a single playing card held between two fingers, sly sideways glance, blurred sapphire-lit jazz lounge behind, accent color sapphire blue, simple dark lower right corner, Avoid: text, letters, words on signs, numbers, logo, watermark, card frame, border, signature, green hair, purple suit with green shirt, glasgow smile, horror clown, gore, blood, exaggerated lips, blackface, extra fingers, fused hands, blurry face, modern clothing
-  ```
-- **후보 파일**:
-  - `candidate_1.jpg`: 사파이어 블루 조명의 재즈 라운지, 손에 카드를 쥐고 턱을 괸 꾀 많은 피에로
-  - `candidate_2.jpg`: 바 카운터와 아르데코 샹들리에 조명, 클로버 2 카드를 쥔 피에로
-  - `candidate_3.jpg`: 스트라이프 네이비 수트, 담배 연기와 테이블 촛불이 은은한 재즈 라운지
+## 3. 기각된 이전 후보군 보관 (`themes/circus/_candidates/_rejected_v3/`)
+
+- `_rejected_v3/razzia/candidate_{1,2,3}.jpg`: 흑백/누아르 톤 과다로 기각
+- `_rejected_v3/zocker_COTTON_CLUB/candidate_{1,2,3}.jpg`: 흑백/누아르 톤 과다로 기각
+- `_rejected_v3/zocker_COLIBRI/candidate_{1,2,3}.jpg`: 흑백/누아르 톤 과다로 기각
+- `themes/circus/cards/razzia.jpg` (구 1단계 파일럿): 텐트 급습 장면으로 v3 초상 구도와 달라 보류
