@@ -15,7 +15,7 @@ const TITLE_MIN := {"duel_king": 2, "razzia": 2, "solo": 2, "dealer": 2}
 
 static func _blank() -> Dictionary:
 	return {"earned": 0, "duels": 0, "duel_wins": 0, "razzias": 0, "shut_out": 0, "solo_wins": 0, "deals": 0, "proposals": 0,
-		"accepts": 0, "duel_calls": 0, "best_award": 0, "best_bar": ""}
+		"accepts": 0, "duel_calls": 0, "best_award": 0, "best_bar": "", "relic_earned": 0, "relic_triggers": 0}
 
 
 static func compute(events: Array, players: Array) -> Dictionary:
@@ -71,6 +71,11 @@ static func compute(events: Array, players: Array) -> Dictionary:
 						st[pid]["duels"] += 1
 				if st.has(e["winnerId"]):
 					st[e["winnerId"]]["duel_wins"] += 1
+			"RELIC_TRIGGERED":
+				var r_pid: String = str(e.get("playerId", ""))
+				if st.has(r_pid):
+					st[r_pid]["relic_triggers"] = int(st[r_pid]["relic_triggers"]) + 1
+					st[r_pid]["relic_earned"] = int(st[r_pid]["relic_earned"]) + int(e.get("amount", 0))
 			"ROUND_ENDED":
 				rounds.append({"round": int(e["round"]), "gained": e["gained"].duplicate(), "money": e["money"].duplicate(), "razzia": razzia_round})
 				razzia_round = false

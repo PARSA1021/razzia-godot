@@ -22,7 +22,16 @@ var _money_label: Label = null
 var _reroll_btn: Button = null
 var _offerings_box: BoxContainer = null
 var _card_containers: Array = []
+var _buy_btns: Array = []
 var _close_btn: Button = null
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_on_close_pressed()
 
 
 func setup(p_state: Dictionary, p_human_id: String, p_scale: float = 1.0, p_landscape: bool = true) -> void:
@@ -125,6 +134,7 @@ func _build_ui() -> void:
 	footer.add_child(_close_btn)
 
 	_update_reroll_button()
+	_wire_focus_neighbors()
 	W.arm_focus(_close_btn, 0.4)
 
 
@@ -132,6 +142,7 @@ func _rebuild_cards() -> void:
 	for c in _offerings_box.get_children():
 		c.queue_free()
 	_card_containers.clear()
+	_buy_btns.clear()
 
 	var offerings: Array = RelicManager.get_shop_offerings(state, human_id)
 	for item in offerings:
@@ -139,6 +150,37 @@ func _rebuild_cards() -> void:
 		card_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_offerings_box.add_child(card_view)
 		_card_containers.append({"id": item["id"], "view": card_view, "data": item})
+
+
+func _wire_focus_neighbors() -> void:
+	var active_buys: Array = []
+	for b in _buy_btns:
+		if b != null and is_instance_valid(b) and not b.disabled:
+			active_buys.append(b)
+	for i in range(active_buys.size()):
+		var cur: Button = active_buys[i]
+		var prev: Button = active_buys[(i - 1 + active_buys.size()) % active_buys.size()]
+		var nxt: Button = active_buys[(i + 1) % active_buys.size()]
+		if landscape:
+			cur.focus_neighbor_left = cur.get_path_to(prev)
+			cur.focus_neighbor_right = cur.get_path_to(nxt)
+			if _reroll_btn != null and is_instance_valid(_reroll_btn) and not _reroll_btn.disabled:
+				cur.focus_neighbor_top = cur.get_path_to(_reroll_btn)
+			if _close_btn != null and is_instance_valid(_close_btn):
+				cur.focus_neighbor_bottom = cur.get_path_to(_close_btn)
+		else:
+			cur.focus_neighbor_top = cur.get_path_to(prev)
+			cur.focus_neighbor_bottom = cur.get_path_to(nxt)
+	if _close_btn != null and is_instance_valid(_close_btn):
+		if not active_buys.is_empty():
+			_close_btn.focus_neighbor_top = _close_btn.get_path_to(active_buys[0])
+		elif _reroll_btn != null and is_instance_valid(_reroll_btn) and not _reroll_btn.disabled:
+			_close_btn.focus_neighbor_top = _close_btn.get_path_to(_reroll_btn)
+	if _reroll_btn != null and is_instance_valid(_reroll_btn) and not _reroll_btn.disabled:
+		if not active_buys.is_empty():
+			_reroll_btn.focus_neighbor_bottom = _reroll_btn.get_path_to(active_buys[0])
+		elif _close_btn != null and is_instance_valid(_close_btn):
+			_reroll_btn.focus_neighbor_bottom = _reroll_btn.get_path_to(_close_btn)
 
 
 func _build_relic_card(item: Dictionary) -> Control:
@@ -190,14 +232,14 @@ func _build_relic_card(item: Dictionary) -> Control:
 	var icon_img := W.icon_rect(icon_tex, Vector2(26.0 * u, 26.0 * u), T.GOLD)
 	head.add_child(icon_img)
 
-	var name_txt: String = tr(str(item.get("name_ko", item.get("name", ""))))
+	var name_txt: String = tr(str(item.get("name" if Settings.language == "en" else "name_ko", item.get("name", ""))))
 	var name_lbl := W.label(name_txt, int(15 * u), T.GOLD if (is_owned or rarity == "RARE") else T.TEXT, "title", HORIZONTAL_ALIGNMENT_LEFT, 800)
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	head.add_child(name_lbl)
 
 	# Description
-	var desc_txt: String = tr(str(item.get("desc", "")))
+	var desc_txt: String = tr(str(item.get("desc_en" if Settings.language == "en" else "desc", "")))
 	var desc_lbl := W.label(desc_txt, int(12 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	desc_lbl.custom_minimum_size = Vector2(0, 50.0 * u)
@@ -236,6 +278,7 @@ func _build_relic_card(item: Dictionary) -> Control:
 		btn = W.button(tr("자금 부족"), "secondary", int(12 * u), Vector2(0, 36.0 * u))
 		btn.disabled = true
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_buy_btns.append(btn)
 	cv.add_child(btn)
 
 	return p
@@ -268,12 +311,35 @@ func _update_reroll_button() -> void:
 
 
 func _refresh_views() -> void:
+	var vp := get_viewport()
+	var had_card_focus := false
+	if vp != null:
+		var fo := vp.gui_get_focus_owner()
+		if fo != null and fo in _buy_btns:
+			had_card_focus = true
+
 	var cur_money: int = RelicManager.get_player_money(state, human_id)
 	if _money_label != null and is_instance_valid(_money_label):
 		_money_label.text = tr("보유 자금  %s") % T.money(cur_money)
 
 	_update_reroll_button()
 	_rebuild_cards()
+	_wire_focus_neighbors()
+
+	# 컨트롤러 포커스 복구: 구매 버튼이 재생성되거나 새로고침 버튼이 비활성화되었을 때 포커스가 사라지지 않도록 보장
+	if vp != null:
+		var cur_fo := vp.gui_get_focus_owner()
+		var need_focus := had_card_focus or cur_fo == null or not is_instance_valid(cur_fo) or cur_fo.is_queued_for_deletion() or (cur_fo is BaseButton and (cur_fo as BaseButton).disabled)
+		if need_focus:
+			var target: Button = null
+			for b in _buy_btns:
+				if b != null and is_instance_valid(b) and not b.disabled:
+					target = b
+					break
+			if target == null and _close_btn != null and is_instance_valid(_close_btn):
+				target = _close_btn
+			if target != null:
+				target.grab_focus.call_deferred()
 
 
 func _on_close_pressed() -> void:

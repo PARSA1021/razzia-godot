@@ -178,7 +178,8 @@ func _build(body: VBoxContainer) -> void:
 	body.add_child(hl)
 	var ba: Dictionary = summary["biggest_award"]
 	if int(ba["amount"]) > 0:
-		hl.add_child(_line("가장 큰 한 방", T.t("%s — %s에서 %s (라운드 %d)") % [_nm(ba["pid"]), T.bar_name(ba["barId"]), T.money(int(ba["amount"])), int(ba["round"])]))
+		var bar_lbl: String = T.t("유물 모드") if str(ba["barId"]) == "" else T.bar_name(ba["barId"])
+		hl.add_child(_line("가장 큰 한 방", T.t("%s — %s에서 %s (라운드 %d)") % [_nm(ba["pid"]), bar_lbl, T.money(int(ba["amount"])), int(ba["round"])]))
 	var bp: Dictionary = summary["biggest_prize"]
 	if int(bp["prize"]) > 0:
 		hl.add_child(_line("가장 큰 협상", T.t("%s %s (라운드 %d, %s)") % [T.bar_name(bp["barId"]), T.money(int(bp["prize"])), int(bp["round"]), _outcome_text(str(bp["outcome"]))]))
@@ -190,6 +191,15 @@ func _build(body: VBoxContainer) -> void:
 			hl.add_child(_line("나의 최고의 라운드", T.t("라운드 %d, +%s") % [int(br["round"]), T.money(int(br["gained"]))]))
 		var me: Dictionary = summary["players"][human_id]
 		hl.add_child(_line("나의 결투 전적", T.t("%d전 %d승 %d패 · 제안 %d번 · 수락 %d번 · 결투 선언 %d번") % [int(me["duels"]), int(me["duel_wins"]), int(me["duels"]) - int(me["duel_wins"]), int(me["proposals"]), int(me["accepts"]), int(me["duel_calls"])]))
+		var RelicManager = preload("res://engine/relic_manager.gd")
+		if RelicManager.is_relic_mode(state):
+			var my_relics: Array = RelicManager.get_player_relics(state, human_id)
+			var r_names: Array = []
+			for rid in my_relics:
+				var rdef: Dictionary = RelicManager.get_definition(str(rid))
+				r_names.append(T.t(str(rdef.get("name_ko", rid))))
+			var r_line: String = ", ".join(r_names) if not r_names.is_empty() else T.t("없음")
+			hl.add_child(_line("나의 보유 유물", "%s  (%s)" % [r_line, T.t("%d회 발동 · 누적 +%s") % [int(me.get("relic_triggers", 0)), T.money(int(me.get("relic_earned", 0)))]]))
 	# 4) table per player
 	body = _pages[2]
 	body.add_child(_section("플레이어별 기록"))

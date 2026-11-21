@@ -82,9 +82,25 @@ func _key(code: Key) -> void:
 func _btn(from: Node, needle: String) -> Button:
 	if from == null:
 		return null
+	var aliases := {
+		"NEW GAME": ["NEW GAME", "빠른 시작", "QUICK START", "새 게임"],
+		"MAKE OFFER": ["MAKE OFFER", "제안 전달", "Send Offer"],
+		"ROLL": ["ROLL", "주사위", "Roll the Die"],
+		"NEXT ROUND": ["NEXT ROUND", "다음 라운드", "Next Round"],
+		"FINAL RESULT": ["FINAL RESULT", "최종 결과", "Final Results"],
+		"결과 확인": ["결과 확인", "Check Result"],
+		"튜토리얼 하기": ["튜토리얼", "Tutorial", "시작하기", "Start"],
+		"진짜 게임 시작": ["진짜 게임 시작", "Start a Real Game"],
+	}
+	var terms: Array = aliases.get(needle, [needle])
 	for b in from.find_children("*", "Button", true, false):
-		if (needle in b.text or (needle == "NEW GAME" and (b.name == "NewGameButton" or "빠른 시작" in b.text or "QUICK START" in b.text))) and b.is_visible_in_tree() and not b.disabled:
+		if not (b.is_visible_in_tree() and not b.disabled):
+			continue
+		if needle == "NEW GAME" and b.name == "NewGameButton":
 			return b
+		for t in terms:
+			if t in b.text:
+				return b
 	return null
 
 

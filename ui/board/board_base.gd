@@ -104,6 +104,7 @@ var _awaiting_select := false
 var _awaiting_bar := false
 var _opp_open := false
 var focus_idx := -1        # keyboard / gamepad focus: hand card index (select phase) or bar index (extra-money phase)
+var _active_intel: Dictionary = {}   # The Informant's intel for the current SELECT_CARD phase (kept visible across hover/focus)
 
 
 func _set_skip(v: bool) -> void:
@@ -320,16 +321,34 @@ func _update_relic_tray() -> void:
 		return
 	relic_tray.visible = true
 	for r in relics:
+		var rid: String = str(r.get("id", ""))
+		var r_name: String = str(r.get("name" if Settings.language == "en" else "name_ko", r.get("name", "")))
+		var r_desc: String = str(r.get("desc_en" if Settings.language == "en" else "desc", ""))
+		var stats: Dictionary = RelicManager.get_relic_stats(state, human_id, rid)
+		var trig_cnt: int = int(stats.get("triggers", 0))
+		var earned_amt: int = int(stats.get("amount", 0))
+		var stat_suffix := ""
+		if earned_amt >= 1000:
+			stat_suffix = " (+" + T.money(earned_amt) + ")"
+		elif trig_cnt > 0:
+			stat_suffix = " (×%d)" % trig_cnt
 		var badge := Button.new()
-		badge.text = tr(str(r.get("name_ko", r.get("name", ""))))
-		badge.icon = T.relic_icon(str(r.get("id", "")))
+		badge.text = tr(r_name) + stat_suffix
+		badge.icon = T.relic_icon(rid)
 		badge.expand_icon = true
-		badge.tooltip_text = tr(str(r.get("desc", "")))
+		badge.tooltip_text = tr(r_desc)
 		badge.focus_mode = Control.FOCUS_NONE
 		badge.mouse_filter = Control.MOUSE_FILTER_PASS
 		W.set_kind(badge, "active", int(11 * u))
 		badge.custom_minimum_size = Vector2(0, 24.0 * u)
-		badge.pressed.connect(func(): _toast(tr("[%s] %s") % [r.get("name_ko", r.get("name", "")), r.get("desc", "")], 3.0))
+		badge.pressed.connect(func():
+			var s_now: Dictionary = RelicManager.get_relic_stats(state, human_id, rid)
+			var extra_txt := ""
+			if int(s_now.get("amount", 0)) >= 1000:
+				extra_txt = "  ·  +" + T.money(int(s_now["amount"]))
+			elif int(s_now.get("triggers", 0)) > 0:
+				extra_txt = "  ·  ×%d" % int(s_now["triggers"])
+			_toast((tr("[%s] %s") % [r_name, r_desc]) + extra_txt, 3.0))
 		relic_tray.add_child(badge)
 
 

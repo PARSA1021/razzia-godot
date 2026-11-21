@@ -41,8 +41,8 @@ func _build_ui() -> void:
 	felt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	felt.z_index = -1
 	var fm := ShaderMaterial.new()
-	fm.shader = load(FELT_STATIC if Settings.quality_effective == "BATTERY" else FELT_ANIMATED)
-	fm.set_shader_parameter("animated", 0.0 if Settings.reduce_motion else 1.0)
+	fm.shader = load(FELT_STATIC if Settings.quality_effective in ["BATTERY", "DECK_40"] else FELT_ANIMATED)
+	fm.set_shader_parameter("animated", 0.0 if (Settings.reduce_motion or Settings.quality_effective in ["BATTERY", "DECK_40"]) else 1.0)
 	felt.material = fm
 	add_child(felt)
 	felt_state = ""
@@ -180,9 +180,11 @@ func on_quality_changed(preset: String) -> void:
 	if felt == null or not is_instance_valid(felt):
 		return
 	var m := felt.material as ShaderMaterial
-	var want: String = FELT_STATIC if preset == "BATTERY" else FELT_ANIMATED
-	if m != null and m.shader != null and m.shader.resource_path != want:
-		m.shader = load(want)
+	var want: String = FELT_STATIC if preset in ["BATTERY", "DECK_40"] else FELT_ANIMATED
+	if m != null:
+		if m.shader != null and m.shader.resource_path != want:
+			m.shader = load(want)
+		m.set_shader_parameter("animated", 0.0 if (Settings.reduce_motion or preset in ["BATTERY", "DECK_40"]) else 1.0)
 
 
 func _set_felt(state_name: String) -> void:
@@ -244,6 +246,7 @@ func _relayout() -> void:
 	for pl in state.get("players", []):
 		if not pl.get("isHuman", false) and pl.get("personality") != null:
 			nego.personalities[pl["id"]] = pl["personality"]
+	nego.state_relics = state.get("relics", {}) if (state.get("relics", null) is Dictionary) else {}
 	nego.setup(names, human_id, u, minf(W_ - 2.0 * m, (560.0 if landscape else 720.0) * u))
 	nego.dock_limit_y = _grid_bottom + 8.0 * u
 	nego.landscape = landscape
@@ -553,7 +556,46 @@ func _card_hint(card: Dictionary) -> String:
 func _update_hint() -> void:
 	if not _awaiting_select:
 		return
-	_now("")
+	var hovered_cv: Control = null
+	for v in hand_views:
+		if is_instance_valid(v) and v.get("hovering") and v.interactive and not v.locked:
+			hovered_cv = v
+			break
+	var target_cv: Control = hovered_cv
+	if target_cv == null and selected_view != null and is_instance_valid(selected_view):
+		target_cv = selected_view
+	if target_cv == null:
+		var fl: Array = hand_views.filter(func(v): return is_instance_valid(v) and not v.locked)
+		if focus_idx >= 0 and focus_idx < fl.size():
+			target_cv = fl[focus_idx]
+
+	# Highlight the venue targeted by the selected card (and hovered card) for instant visual connection
+	var sel_bid: String = str(selected_view.card.get("barId", "")) if (selected_view != null and is_instance_valid(selected_view)) else ""
+	var hov_bid: String = str(hovered_cv.card.get("barId", "")) if (hovered_cv != null and is_instance_valid(hovered_cv)) else ""
+	for bid in bar_views:
+		if is_instance_valid(bar_views[bid]):
+			bar_views[bid].highlight = (bid == sel_bid) or (bid == hov_bid)
+
+	var c_dict: Dictionary = target_cv.card if (target_cv != null and is_instance_valid(target_cv) and not target_cv.card.is_empty()) else {}
+	_now_live(func():
+		var parts: Array = []
+		if not _active_intel.is_empty():
+			parts.append(tr("[정보원] %s → %s") % [str(_active_intel.get("targetName", "")), str(_active_intel.get("barName", ""))])
+		if not c_dict.is_empty():
+			var bid: String = str(c_dict.get("barId", ""))
+			var cen: Dictionary = _venue_census(bid)
+			var z_left: int = int(cen.get("zocker_left", 0))
+			var r_left: int = int(cen.get("razzia_left", 0))
+			var sym: int = int(c_dict.get("dieSymbol", 0))
+			var top_z: int = int(cen.get("top_symbol", 0))
+			var base_hint := _card_hint(c_dict)
+			var census_tag := "  [" + (tr("도박꾼 %d장") % z_left) + " · " + (tr("경찰 %d장") % r_left)
+			if str(c_dict.get("type", "")) == "ZOCKER" and sym >= top_z and sym > 0:
+				census_tag += " ★"
+			census_tag += "]"
+			parts.append(base_hint + census_tag)
+		return "   ·   ".join(parts)
+	)
 
 
 func _layout_strip() -> void:

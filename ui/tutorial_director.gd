@@ -473,14 +473,18 @@ func _nego_btn(needle: String) -> Button:
 	if game.nego == null or not game.nego.visible:
 		return null
 	for b in game.nego._action_box.find_children("*", "Button", true, false):
-		if needle in b.text and b.is_visible_in_tree() and not b.disabled:
+		var match_roll: bool = needle == "ROLL" and ("ROLL" in b.text.to_upper() or "주사위" in b.text)
+		var match_offer: bool = needle == "MAKE OFFER" and ("MAKE OFFER" in b.text.to_upper() or "제안 전달" in b.text or "SEND OFFER" in b.text.to_upper())
+		if (needle in b.text or match_roll or match_offer) and b.is_visible_in_tree() and not b.disabled:
 			return b
 	return null
 
 
 func _modal_btn(needle: String) -> Button:
 	for b in game.modal_layer.find_children("*", "Button", true, false):
-		if needle in b.text and b.is_visible_in_tree():
+		var match_next: bool = needle == "NEXT ROUND" and ("NEXT ROUND" in b.text.to_upper() or "다음 라운드" in b.text)
+		var match_final: bool = needle == "FINAL RESULT" and ("FINAL RESULT" in b.text.to_upper() or "최종 결과" in b.text)
+		if (needle in b.text or match_next or match_final) and b.is_visible_in_tree():
 			return b
 	return null
 

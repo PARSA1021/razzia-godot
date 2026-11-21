@@ -58,14 +58,22 @@ func _run() -> void:
 	var listener := Listener.new()
 	root.add_child(listener)
 	listener.add_to_group("quality_listeners")
-	for k in ["BATTERY", "BALANCED", "HIGH"]:
+	for k in ["BATTERY", "DECK_40", "BALANCED", "HIGH"]:
 		sdm.set_quality(k)
 		await process_frame
 		_ok("set_quality(%s) -> effective %s" % [k, k], Settings.quality_effective == k)
-	_ok("quality listeners are notified (felt shader swap hook)", listener.got == ["BATTERY", "BALANCED", "HIGH"], str(listener.got))
+	_ok("quality listeners are notified (felt shader swap hook)", listener.got == ["BATTERY", "DECK_40", "BALANCED", "HIGH"], str(listener.got))
 	Settings.quality = "bogus"
 	_ok("unknown preset falls back to auto", sdm.resolve_quality() in [sdm.Quality.HIGH, sdm.Quality.BALANCED])
-	# settings persist
+	# settings persist (including borderless & DECK_40)
+	Settings.quality = "DECK_40"
+	Settings.display_mode = "borderless"
+	Settings.save_settings()
+	Settings.quality = ""
+	Settings.display_mode = ""
+	Settings._loaded = false
+	Settings.load_settings()
+	_ok("DECK_40 / borderless mode are saved and loaded", Settings.quality == "DECK_40" and Settings.display_mode == "borderless")
 	Settings.quality = "BATTERY"
 	Settings.display_mode = "windowed"
 	Settings.save_settings()

@@ -130,8 +130,8 @@ func set_rolls(roll_ev: Dictionary) -> void:
 	var roll_b: int = int(roll_ev.get("rollB", 0))
 	var sym_a: int = int(_duel_ev.get("symbolA", 0))
 	var sym_b: int = int(_duel_ev.get("symbolB", 0))
-	var tot_a := sym_a + roll_a
-	var tot_b := sym_b + roll_b
+	var tot_a: int = int(roll_ev.get("scoreA", sym_a + roll_a))
+	var tot_b: int = int(roll_ev.get("scoreB", sym_b + roll_b))
 
 	_a_calc_lbl.text = "%d + 🎲%d = %d" % [sym_a, roll_a, tot_a]
 	_b_calc_lbl.text = "%d + 🎲%d = %d" % [sym_b, roll_b, tot_b]
@@ -141,6 +141,18 @@ func set_rolls(roll_ev: Dictionary) -> void:
 
 
 func resolve(finish_ev: Dictionary) -> void:
+	var sym_a: int = int(_duel_ev.get("symbolA", 0))
+	var sym_b: int = int(_duel_ev.get("symbolB", 0))
+	var roll_a: int = int(finish_ev.get("rollA", 0))
+	var roll_b: int = int(finish_ev.get("rollB", 0))
+	if roll_a > 0 and finish_ev.has("scoreA"):
+		var sa: int = int(finish_ev["scoreA"])
+		var ba: int = sa - (sym_a + roll_a)
+		_a_calc_lbl.text = ("%d + 🎲%d (+%d) = %d" % [sym_a, roll_a, ba, sa]) if ba > 0 else ("%d + 🎲%d = %d" % [sym_a, roll_a, sa])
+	if roll_b > 0 and finish_ev.has("scoreB"):
+		var sb: int = int(finish_ev["scoreB"])
+		var bb: int = sb - (sym_b + roll_b)
+		_b_calc_lbl.text = ("%d + 🎲%d (+%d) = %d" % [sym_b, roll_b, bb, sb]) if bb > 0 else ("%d + 🎲%d = %d" % [sym_b, roll_b, sb])
 	var winner_id: String = str(finish_ev.get("winnerId", ""))
 	var is_a_win := winner_id == str(_duel_ev.get("playerA", ""))
 	var tie := bool(finish_ev.get("tie", false))

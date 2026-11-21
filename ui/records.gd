@@ -22,11 +22,12 @@ const ACHIEVEMENTS := {
 	"dealmaker": ["협상의 달인", "내 제안이 그대로 통과된 협상 3번 이상", "game"],
 	"comeback": ["역전극", "6라운드 종료 때 꼴찌였다가 우승", "game"],
 	"full_table": ["만원 테이블", "8인 게임에서 우승", "game"],
+	"relic_win": ["암시장의 지배자", "유물 모드에서 우승", "game"],
 	"games_10": ["단골손님", "게임 10판 완료", "total"],
 	"wins_5": ["이 구역의 주인", "누적 5승", "total"],
 	"streak_3": ["연승 행진", "3연승", "total"],
 }
-const ORDER := ["first_win", "first_razzia", "duel_3", "duel_flawless", "solo_5", "big_hit", "big_round", "dealmaker", "comeback", "full_table", "games_10", "wins_5", "streak_3"]
+const ORDER := ["first_win", "first_razzia", "duel_3", "duel_flawless", "solo_5", "big_hit", "big_round", "dealmaker", "comeback", "full_table", "relic_win", "games_10", "wins_5", "streak_3"]
 
 
 static func blank() -> Dictionary:
@@ -109,6 +110,8 @@ static func game_achievements(summary: Dictionary, state: Dictionary, human_id: 
 			out.append("comeback")
 	if won and state["players"].size() >= 8:
 		out.append("full_table")
+	if won and state.has("relics") and (state["relics"] is Dictionary):
+		out.append("relic_win")
 	return out
 
 

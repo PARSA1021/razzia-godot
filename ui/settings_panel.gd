@@ -62,7 +62,9 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 			Settings.save_settings(), int(16 * u))))
 	g.add_child(_row(u, "모션 줄이기", W.segmented(["OFF", "ON  (움직임만 줄임)"], 1 if Settings.reduce_motion else 0, func(i):
 		Settings.reduce_motion = i == 1
-		Settings.save_settings(), int(15 * u))))
+		Settings.save_settings()
+		if tree != null:
+			tree.call_group("quality_listeners", "on_quality_changed", Settings.quality_effective), int(15 * u))))
 	g.add_child(_row(u, "대화 장면", W.segmented(["전체", "핵심만", "OFF"], 2 if not Settings.dialogue_on else (0 if Settings.dialogue_mid else 1), func(i):
 		Settings.dialogue_on = i != 2
 		Settings.dialogue_mid = i == 0
@@ -101,14 +103,21 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 	var sdm: Node = tree.root.get_node_or_null("SteamDeckManager") if tree != null else null
 	if sdm != null:
 		var d := _page(u)
-		var qkeys := ["HIGH", "BALANCED", "BATTERY"]
-		d.add_child(_row(u, "성능", W.segmented(["고품질", "균형", "배터리 절약"], maxi(0, qkeys.find(Settings.quality_effective)), func(i):
-			sdm.set_quality(qkeys[i]), int(15 * u))))
-		var dkeys := ["fullscreen", "windowed"]
-		var full: bool = DisplayServer.get_name() != "headless" and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
-		d.add_child(_row(u, "화면", W.segmented(["전체 화면", "창"], 0 if full else 1, func(i):
+		var qkeys := ["HIGH", "BALANCED", "DECK_40", "BATTERY"]
+		d.add_child(_row(u, "성능", W.segmented(["고품질", "균형 (60)", "핸드헬드 (40)", "배터리 절약"], maxi(0, qkeys.find(Settings.quality_effective)), func(i):
+			sdm.set_quality(qkeys[i]), int(14 * u))))
+		var dkeys := ["fullscreen", "borderless", "windowed"]
+		var d_idx := 2
+		if Settings.display_mode in dkeys:
+			d_idx = dkeys.find(Settings.display_mode)
+		elif DisplayServer.get_name() != "headless":
+			if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
+				d_idx = 0
+			elif DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_BORDERLESS):
+				d_idx = 1
+		d.add_child(_row(u, "화면", W.segmented(["전체 화면", "테두리 없는 창", "창"], d_idx, func(i):
 			sdm.set_display_mode(dkeys[i]), int(15 * u))))
-		var dh := W.label("배터리 절약은 30fps로 그리고, 화면이 바뀌지 않으면 다시 그리지 않습니다.", int(13 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+		var dh := W.label("균형(60fps)·핸드헬드(40fps)·배터리(30fps+유휴 슬립)로 발열과 배터리를 조절합니다.", int(13 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
 		dh.autowrap_mode = TextServer.AUTOWRAP_WORD
 		dh.custom_minimum_size = Vector2(380.0 * u, 0)
 		d.add_child(dh)

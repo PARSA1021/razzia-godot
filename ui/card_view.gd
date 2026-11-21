@@ -6,6 +6,7 @@ extends Control
 const T = preload("res://ui/tokens.gd")
 
 signal pressed(card_view)
+signal double_clicked(card_view)
 signal hover_changed(card_view)    # mouse entered / left (the hand fan reacts by lifting the card)
 
 var card: Dictionary = {}          # {id, type, barId, dieSymbol}
@@ -97,7 +98,10 @@ func _gui_input(event: InputEvent) -> void:
 	if not interactive:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		pressed.emit(self)
+		if event.double_click:
+			double_clicked.emit(self)
+		else:
+			pressed.emit(self)
 		accept_event()
 	elif event is InputEventScreenTouch and event.pressed:
 		pressed.emit(self)

@@ -5,6 +5,7 @@ extends Control
 const T = preload("res://ui/tokens.gd")
 const W = preload("res://ui/widgets.gd")
 const Audio = preload("res://ui/audio.gd")
+const Settings = preload("res://ui/settings.gd")
 const RelicManager = preload("res://engine/relic_manager.gd")
 
 signal relic_selected(relic_id: String)
@@ -69,6 +70,7 @@ func _build_ui() -> void:
 
 	var starters: Array = RelicManager.get_starter_choices()
 	var first_btn: Button = null
+	var sel_btns: Array = []
 
 	for item in starters:
 		var card := _build_starter_card(item)
@@ -76,8 +78,21 @@ func _build_ui() -> void:
 		choices_box.add_child(card)
 
 		var sel_btn: Button = card.get_node_or_null("SelectButton")
-		if sel_btn != null and first_btn == null:
-			first_btn = sel_btn
+		if sel_btn != null:
+			sel_btns.append(sel_btn)
+			if first_btn == null:
+				first_btn = sel_btn
+
+	for i in range(sel_btns.size()):
+		var cur: Button = sel_btns[i]
+		var prev: Button = sel_btns[(i - 1 + sel_btns.size()) % sel_btns.size()]
+		var nxt: Button = sel_btns[(i + 1) % sel_btns.size()]
+		if landscape:
+			cur.focus_neighbor_left = cur.get_path_to(prev)
+			cur.focus_neighbor_right = cur.get_path_to(nxt)
+		else:
+			cur.focus_neighbor_top = cur.get_path_to(prev)
+			cur.focus_neighbor_bottom = cur.get_path_to(nxt)
 
 	if first_btn != null:
 		W.arm_focus(first_btn, 0.3)
@@ -104,12 +119,12 @@ func _build_starter_card(item: Dictionary) -> Control:
 	cv.add_child(icon_img)
 
 	# Name
-	var name_txt: String = tr(str(item.get("name_ko", item.get("name", ""))))
+	var name_txt: String = tr(str(item.get("name" if Settings.language == "en" else "name_ko", item.get("name", ""))))
 	var name_lbl := W.label(name_txt, int(16 * u), T.TEXT, "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
 	cv.add_child(name_lbl)
 
 	# Description
-	var desc_txt: String = tr(str(item.get("desc", "")))
+	var desc_txt: String = tr(str(item.get("desc_en" if Settings.language == "en" else "desc", "")))
 	var desc_lbl := W.label(desc_txt, int(12 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 500)
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	desc_lbl.custom_minimum_size = Vector2(0, 56.0 * u)

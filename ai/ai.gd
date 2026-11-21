@@ -9,6 +9,7 @@ extends RefCounted
 
 const Eng = preload("res://engine/engine.gd")
 const Rng = preload("res://engine/rng.gd")
+const RelicManager = preload("res://engine/relic_manager.gd")
 
 const DIFFICULTY := {
 	"EASY": {"alpha": 0.4, "noise": 0.45, "useUnseen": false, "accept": 0.70, "greed": 0.25, "propNoise": 0.25},
@@ -160,6 +161,12 @@ static func _round_to_step(x: float) -> int:
 	return int(floor(x / float(Eng.MONEY_STEP) + 0.5)) * Eng.MONEY_STEP    # JS Math.round: half up
 
 
+static func _duel_win_prob(view: Dictionary, a_id: String, sym_a: int, b_id: String, sym_b: int, a_is_challenger: bool) -> float:
+	if view.has("relics") and (view["relics"] is Dictionary):
+		return RelicManager.duel_win_probability(view["relics"], a_id, sym_a, b_id, sym_b, a_is_challenger)
+	return Eng.duel_win_probability(sym_a, sym_b, a_is_challenger)
+
+
 ## Always returns a proposal the engine accepts: whole steps summing exactly to the prize.
 static func make_proposal(view: Dictionary, rng: Dictionary) -> Dictionary:
 	var neg: Dictionary = view["negotiation"]
@@ -182,7 +189,7 @@ static func make_proposal(view: Dictionary, rng: Dictionary) -> Dictionary:
 	var offers := {}
 	var total := 0
 	for o in others:
-		var p_win := Eng.duel_win_probability(neg["symbols"][o], my_sym, true)
+		var p_win := _duel_win_prob(view, o, neg["symbols"][o], me, my_sym, true)
 		var raw: float = float(prize) * p_win * (1.0 - cfg["greed"]) * scale * (1.0 + (Rng.rng_float(rng) - 0.5) * 2.0 * cfg["propNoise"])
 		offers[o] = maxi(0, _round_to_step(raw))
 		total += offers[o]
@@ -213,7 +220,8 @@ static func respond_to_proposal(view: Dictionary, rng: Dictionary) -> String:
 	for id in neg["claimantIds"]:
 		if id != me and id != neg["proposerId"]:
 			prize -= int(neg["proposal"][id])    # assume the others accept
-	var duel_ev := Eng.duel_win_probability(neg["symbols"][me], neg["symbols"][neg["proposerId"]], true) * float(prize)
+	var prop_id: String = str(neg["proposerId"])
+	var duel_ev := _duel_win_prob(view, me, neg["symbols"][me], prop_id, neg["symbols"][prop_id], true) * float(prize)
 	var jitter := 0.0
 	if cfg["noise"] > 0.3:
 		jitter = (Rng.rng_float(rng) - 0.5) * 0.3 * float(neg["prize"])

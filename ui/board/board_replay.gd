@@ -62,17 +62,20 @@ func _play_event(ev: Dictionary) -> void:
 			Audio.play("offer")
 			nego.set_proposal(ev)
 			nego.say(ev["proposerId"], "propose", int(ev.get("seq", 0)))
-			await _wait(TIMINGS.PROPOSAL_MADE)
+			var ai_only_prop: bool = not (human_id in nego.neg.get("claimantIds", [])) and Settings.ai_duel_mode == "COMPACT" and tutorial == null
+			await _wait(0.42 if ai_only_prop else TIMINGS.PROPOSAL_MADE)
 		"PROPOSAL_ACCEPTED":
 			Audio.play("accept")
 			nego.set_mark(ev["playerId"], "ACCEPT")
 			nego.say(ev["playerId"], "accept", int(ev.get("seq", 0)))
-			await _wait(TIMINGS.PROPOSAL_ACCEPTED)
+			var ai_only_acc: bool = not (human_id in nego.neg.get("claimantIds", [])) and Settings.ai_duel_mode == "COMPACT" and tutorial == null
+			await _wait(0.32 if ai_only_acc else TIMINGS.PROPOSAL_ACCEPTED)
 		"DUEL_CALLED":
 			Audio.play("duel")
 			nego.set_mark(ev["playerId"], "DUEL")
 			nego.say(ev["playerId"], "duel", int(ev.get("seq", 0)))
-			await _wait(TIMINGS.DUEL_CALLED)
+			var ai_only_duel: bool = not (human_id in nego.neg.get("claimantIds", [])) and Settings.ai_duel_mode == "COMPACT" and tutorial == null
+			await _wait(0.32 if ai_only_duel else TIMINGS.DUEL_CALLED)
 		"DUEL_STARTED":
 			await _ev_duel_started(ev)
 		"DICE_ROLLED":
@@ -146,11 +149,25 @@ func _play_event(ev: Dictionary) -> void:
 			await _ev_game_ended(ev)
 		"RELIC_TRIGGERED":
 			Audio.play("coin")
+			_update_relic_tray()
+			_pop(relic_tray)
 			var rid: String = str(ev.get("relicId", ""))
+			var r_pid: String = str(ev.get("playerId", ""))
+			var r_amt: int = int(ev.get("amount", 0))
 			if rid == "bribed_judge":
 				_toast(tr("[매수한 판사] 판사가 매수되어 결투 동점에서 승리했습니다!"), 2.2)
 			elif rid == "dirty_cop":
-				_toast(tr("[부패한 경관] 단속 실패 뇌물 %s 수취!") % T.money(int(ev.get("amount", 0))), 2.2)
+				_toast(tr("[부패한 경관] 단속 실패 뇌물 %s 수취!") % T.money(r_amt), 2.2)
+			elif _is_me(r_pid):
+				var RelicManager = preload("res://engine/relic_manager.gd")
+				var r_def: Dictionary = RelicManager.get_definition(rid)
+				var r_title: String = str(r_def.get("name" if Settings.language == "en" else "name_ko", rid))
+				if rid in ["protection_racket", "swiss_account", "syndicate_crest"] and r_amt > 0:
+					_toast("[%s] +%s" % [r_title, T.money(r_amt)], 2.0)
+				elif rid == "loaded_dice":
+					_toast("[%s] %d → 3" % [r_title, r_amt], 1.8)
+				elif rid == "lucky_coin":
+					_toast("[%s] +1" % r_title, 1.8)
 		_:
 			pass
 
@@ -400,23 +417,36 @@ func _ev_negotiation_started(ev: Dictionary) -> void:
 	dim.color = Color(0, 0, 0, 0.55)
 	dim.visible = not nego._bottom
 	_now_live(func(): return tr("협상 · %s %s") % [T.bar_name(tid), T.money(int(ev["prize"]))])
-	await _wait(TIMINGS.NEGO_START)
+	var ai_only_nego: bool = not (human_id in ev.get("claimantIds", [])) and Settings.ai_duel_mode == "COMPACT" and tutorial == null
+	await _wait(0.48 if ai_only_nego else TIMINGS.NEGO_START)
 
 
 func _ev_duel_started(ev: Dictionary) -> void:
 	var me_in := _is_me(ev["playerA"]) or _is_me(ev["playerB"])
 	if not me_in and Settings.ai_duel_mode == "COMPACT":
+		var bar_id: String = str(ev.get("barId", ""))
+		var resolved_prize: int = int(ev.get("prize", 0))
+		if resolved_prize <= 0 and nego != null and is_instance_valid(nego):
+			var pa: String = str(ev.get("playerA", ""))
+			var pb: String = str(ev.get("playerB", ""))
+			if nego.proposal.has(pa) and nego.proposal.has(pb):
+				resolved_prize = int(nego.proposal[pa]) + int(nego.proposal[pb])
+			elif not nego.neg.is_empty():
+				resolved_prize = int(nego.neg.get("prize", 0))
+		if resolved_prize <= 0 and bar_id != "" and disp.get("bar_money", {}).has(bar_id):
+			resolved_prize = int(disp["bar_money"][bar_id])
 		if nego != null and is_instance_valid(nego) and nego.visible:
 			nego.close()
 		if dim != null and is_instance_valid(dim):
 			dim.visible = false
-		_compact_duel_ev = ev
+		_compact_duel_ev = ev.duplicate()
+		if resolved_prize > 0:
+			_compact_duel_ev["prize"] = resolved_prize
 		var CompactDuel = preload("res://ui/compact_duel_view.gd")
 		var cd = CompactDuel.new()
 		_compact_duel = cd
 		modal_layer.add_child(cd)
-		cd.setup(ev, names, u)
-		var bar_id: String = str(ev.get("barId", ""))
+		cd.setup(_compact_duel_ev, names, u)
 		if bar_views.has(bar_id):
 			cd.position_over_bar(bar_views[bar_id], u, size)
 		if not skip:
@@ -440,15 +470,17 @@ func _ev_duel_started(ev: Dictionary) -> void:
 
 func _ev_money_awarded(ev: Dictionary) -> void:
 	var pid: String = ev["playerId"]
-	var id: String = ev["barId"]
+	var id: String = str(ev.get("barId", ""))
 	var amount: int = int(ev["amount"])
-	var bv: BarView = bar_views[id]
+	var has_bar: bool = id != "" and bar_views.has(id)
+	var bv: BarView = bar_views[id] if has_bar else null
 	if not _round_awards.has(pid):
 		_round_awards[pid] = []
 	_round_awards[pid].append({"bar": id, "amount": amount})
 	if amount > 0:
 		Audio.play(("cash_big" if amount >= 60000 else "ching") if _is_me(pid) else "coin")          # my own payout is the big cash register, the others' a quiet clink
-	_float_text("+" + T.money(amount), bv.global_center(), T.OK if _is_me(pid) else T.GOLD)
+	if bv != null and is_instance_valid(bv):
+		_float_text("+" + T.money(amount), bv.global_center(), T.OK if _is_me(pid) else T.GOLD)
 	if chips.has(pid) and is_instance_valid(chips[pid]) and chips[pid].is_visible_in_tree():
 		var ch: Control = chips[pid]
 		_float_text("+" + T.money(amount), ch.get_global_transform_with_canvas() * Vector2(ch.size.x * 0.5, 0.0), T.OK if _is_me(pid) else T.GOLD)
@@ -456,14 +488,16 @@ func _ev_money_awarded(ev: Dictionary) -> void:
 	if negotiated:
 		nego.set_stage(3)
 		nego.set_status(tr("%s 님이 %s 를 받습니다.") % [_nm(pid) + ("" if str(names.get(pid, "")) == "나" or not _is_me(pid) else tr(" (나)")), T.money(amount)])      # result inside the panel
-	elif not _round_reason.has(id):
+	elif has_bar and not _round_reason.has(id):
 		_now_live(func(): return "%s  +%s  ←  %s" % [_nm(pid) + _me_tag(pid), T.money(amount), T.bar_name(id)])
-	var is_solo := not negotiated and str(_round_reason.get(id, "")) == "단독 도박꾼"
+	var is_solo := not negotiated and (not has_bar or str(_round_reason.get(id, "")) == "단독 도박꾼")
 	var bar_dur := 0.15 if is_solo else 0.45
 	var pl_dur := 0.18 if is_solo else 0.50
-	_set_bar_money(id, int(disp["bar_money"][id]) - amount, bar_dur)
+	if has_bar and disp.get("bar_money", {}).has(id):
+		_set_bar_money(id, maxi(0, int(disp["bar_money"][id]) - amount), bar_dur)
 	_set_player_money(pid, int(disp["money"][pid]) + amount, pl_dur)
 	_pop(chips.get(pid))
-	_pop(bv)
+	if bv != null:
+		_pop(bv)
 	var wait_dur: float = TIMINGS.AWARD_NEGO if negotiated else (TIMINGS.SOLO_AWARD if is_solo else TIMINGS.AWARD_NORMAL)
 	await _wait(wait_dur)

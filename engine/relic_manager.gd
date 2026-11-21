@@ -349,13 +349,63 @@ static func resolve_duel_tie(s: Dictionary, a_id: String, b_id: String, challeng
 	return challenger_id
 
 
-## Relic: Dirty Cop (15% bribe on empty raid)
+## Exact duel win probability accounting for active duel relics (Lucky Coin, Loaded Dice, Bribed Judge).
+static func duel_win_probability(relics_map: Dictionary, a_id: String, sym_a: int, b_id: String, sym_b: int, a_is_challenger: bool) -> float:
+	var a_list: Array = relics_map.get(a_id, []) if (relics_map is Dictionary and relics_map.get(a_id, null) is Array) else []
+	var b_list: Array = relics_map.get(b_id, []) if (relics_map is Dictionary and relics_map.get(b_id, null) is Array) else []
+	var a_loaded: bool = a_list.has("loaded_dice")
+	var b_loaded: bool = b_list.has("loaded_dice")
+	var a_coin: int = 1 if a_list.has("lucky_coin") else 0
+	var b_coin: int = 1 if b_list.has("lucky_coin") else 0
+	var a_bribed: bool = a_list.has("bribed_judge")
+	var b_bribed: bool = b_list.has("bribed_judge")
+
+	var tie_goes_to_a: bool = a_is_challenger
+	if a_bribed and not b_bribed:
+		tie_goes_to_a = true
+	elif b_bribed and not a_bribed:
+		tie_goes_to_a = false
+
+	var win := 0
+	for raw_a in range(1, 7):
+		var ra: int = 3 if (a_loaded and raw_a < 3) else raw_a
+		var sa: int = sym_a + ra + a_coin
+		for raw_b in range(1, 7):
+			var rb: int = 3 if (b_loaded and raw_b < 3) else raw_b
+			var sb: int = sym_b + rb + b_coin
+			if sa > sb or (sa == sb and tie_goes_to_a):
+				win += 1
+	return float(win) / 36.0
+
+
+## Cumulative trigger count and money earned by a relic in the current game (computed from event log).
+static func get_relic_stats(s: Dictionary, pid: String, relic_id: String) -> Dictionary:
+	var triggers := 0
+	var amount := 0
+	for ev in s.get("events", []):
+		if str(ev.get("type", "")) == "RELIC_TRIGGERED" and str(ev.get("playerId", "")) == pid and str(ev.get("relicId", "")) == relic_id:
+			triggers += 1
+			amount += int(ev.get("amount", 0))
+	return {"triggers": triggers, "amount": amount}
+
+
+## Relic: Dirty Cop (15% bribe on empty raid — triggers on any failed raid at the table for the Dirty Cop owner)
 static func handle_failed_raid(s: Dictionary, bar: Dictionary, razzia_pids: Array) -> Array:
 	var awarded: Array = []
 	if int(bar.get("money", 0)) <= 0:
 		return awarded
 
+	var candidates: Array = []
 	for pid in razzia_pids:
+		var sp := str(pid)
+		if not candidates.has(sp):
+			candidates.append(sp)
+	for p in s.get("players", []):
+		var sp := str(p.get("id", ""))
+		if sp != "" and not candidates.has(sp):
+			candidates.append(sp)
+
+	for pid in candidates:
 		if has_relic(s, str(pid), "dirty_cop"):
 			var cur_money: int = int(bar.get("money", 0))
 			if cur_money <= 0:

@@ -204,7 +204,7 @@ func _run() -> void:
 		await _real(0.6)
 		var btn: Button = null
 		for b in g7.nego._action_box.find_children("*", "Button", true, false):
-			if ("MAKE OFFER" in b.text or "ACCEPT" in b.text) and not b.disabled:
+			if ("MAKE OFFER" in b.text or "제안 전달" in b.text or "ACCEPT" in b.text or "수락" in b.text) and not b.disabled:
 				btn = b
 		_ok("7 negotiation panel is open with its answer button", g7.nego.visible and btn != null)
 		_structure(g7, "7")

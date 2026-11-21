@@ -548,7 +548,10 @@ func _show_settings() -> void:
 	close.pressed.connect(func():
 		var m := get_node_or_null("SettingsModal")
 		if m != null:
-			m.queue_free())
+			m.queue_free()
+		var sb := find_child("SettingsButton", true, false) as Button
+		if sb != null:
+			sb.grab_focus.call_deferred())
 	vb.add_child(close)
 	var first: Button = tabs.get_meta("tab_buttons")[0]
 	first.grab_focus.call_deferred()
@@ -598,15 +601,9 @@ func _on_quick_start() -> void:
 	if Settings.is_test_run() and not Settings.tutorial_done:
 		_ask_tutorial()
 		return
-	var target_slot := save_slot
-	if SaveStore.slot_info(target_slot)["exists"]:
-		var empty_slot := _default_slot()
-		if not SaveStore.slot_info(empty_slot)["exists"]:
-			target_slot = empty_slot
-		else:
-			_confirm_overwrite(SaveStore.slot_info(target_slot))
-			return
-	save_slot = target_slot
+	if SaveStore.slot_info(save_slot)["exists"]:
+		_confirm_overwrite(SaveStore.slot_info(save_slot))
+		return
 	start_requested.emit(_config())
 
 
@@ -783,7 +780,12 @@ func _show_slots() -> void:
 	close.pressed.connect(func():
 		var shade := get_node_or_null("SlotPanel")
 		if shade != null:
-			shade.queue_free())
+			shade.queue_free()
+		var cb := find_child("ContinueButton", true, false) as Button
+		if cb == null:
+			cb = find_child("NewGameButton", true, false) as Button
+		if cb != null:
+			cb.grab_focus.call_deferred())
 	vb.add_child(close)
 	(first if first != null else close).grab_focus.call_deferred()
 
@@ -946,11 +948,11 @@ static func _diff_hint(d: String) -> String:
 			return "보통 — 균형 잡힌 상대. 가끔 실수해요."
 
 
-## B / Esc closes the panel on top (settings, slot list, overwrite question, custom game), like the help and records screens
+## B / Esc closes the panel on top (settings, slot list, overwrite question, custom game, tutorial ask), like the help and records screens
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel"):
 		return
-	for n in ["OverwriteAsk", "SlotPanel", "SettingsModal", "CustomGameModal"]:
+	for n in ["OverwriteAsk", "TutorialAsk", "SlotPanel", "SettingsModal", "CustomGameModal"]:
 		var m := get_node_or_null(n)
 		if m != null and not m.is_queued_for_deletion():
 			if n == "CustomGameModal" and _custom_card.get_parent() != _custom_holder:
@@ -966,6 +968,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				var sb := find_child("SettingsButton", true, false) as Button
 				if sb != null:
 					sb.grab_focus.call_deferred()
+			elif n == "SlotPanel":
+				var cont_b := find_child("ContinueButton", true, false) as Button
+				if cont_b == null:
+					cont_b = find_child("NewGameButton", true, false) as Button
+				if cont_b != null:
+					cont_b.grab_focus.call_deferred()
 			else:
 				var b := find_child("NewGameButton", true, false) as Button
 				if b != null:

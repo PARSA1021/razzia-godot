@@ -63,8 +63,8 @@ static var focus_mute := true      # silence everything while the window is in t
 ## 화면·성능 (Steam Deck 대응). "" = 자동: SteamDeckManager가 실행 환경을 보고 고릅니다.
 static var dialogue_mid := true    # mid-game scenes (big duel, raid, lead change); false = "핵심만": opening, last round, end
 static var tutorial_done := false   # Sal's tutorial finished or skipped once (the first NEW GAME stops offering it)
-static var display_mode := ""      # "" 자동 | "fullscreen" | "windowed"
-static var quality := ""           # "" 자동 | "HIGH" | "BALANCED" | "BATTERY"
+static var display_mode := ""      # "" 자동 | "fullscreen" | "borderless" | "windowed"
+static var quality := ""           # "" 자동 | "HIGH" | "BALANCED" | "DECK_40" | "BATTERY"
 static var language := "ko"         # "ko" | "en" (ui/i18n.gd). A new player gets the system language; a test run is always "ko"
 static var player_name := ""        # the human player's name; "" = the default ("나" / "You"), see display_name()
 static var quality_effective := "HIGH"   # 실제로 적용된 프리셋 (저장하지 않음, 매니저가 채움)
@@ -110,10 +110,10 @@ static func load_settings() -> void:
 		tutorial_done = bool(cf.get_value("anim", "tutorial_done", false))
 		dialogue_mid = bool(cf.get_value("anim", "dialogue_mid", true))
 		display_mode = str(cf.get_value("display", "mode", ""))
-		if not display_mode in ["", "fullscreen", "windowed"]:
+		if not display_mode in ["", "fullscreen", "borderless", "windowed"]:
 			display_mode = ""
 		quality = str(cf.get_value("display", "quality", ""))
-		if not quality in ["", "HIGH", "BALANCED", "BATTERY"]:
+		if not quality in ["", "HIGH", "BALANCED", "DECK_40", "BATTERY"]:
 			quality = ""
 		last_player_count = clampi(int(cf.get_value("general", "last_player_count", 4)), 3, 8)
 		last_difficulty = str(cf.get_value("general", "last_difficulty", "NORMAL"))

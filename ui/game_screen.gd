@@ -21,9 +21,28 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	resized.connect(_relayout)
+	var imm: Node = get_tree().root.get_node_or_null("InputModeManager") if get_tree() != null else null
+	if imm != null and imm.has_signal("input_mode_changed"):
+		imm.input_mode_changed.connect(_on_input_mode_changed)
 	if not (get_parent() is Control):
 		_fit_viewport()
 		get_viewport().size_changed.connect(_fit_viewport)
+
+
+func _on_input_mode_changed(_mode: int, _dev: String) -> void:
+	if not _built or not _alive:
+		return
+	if _awaiting_select:
+		_update_hint()
+		if _is_pad():
+			var fo := get_viewport().gui_get_focus_owner() if get_viewport() != null else null
+			if fo == null or not (fo in hand_views or fo == confirm_btn):
+				_move_focus(1)
+	elif _awaiting_bar:
+		if _is_pad():
+			var fo2 := get_viewport().gui_get_focus_owner() if get_viewport() != null else null
+			if fo2 == null or not (fo2 in bar_views.values()):
+				_move_focus(1)
 
 
 func _exit_tree() -> void:
@@ -239,6 +258,7 @@ func _ask_human(pending: Dictionary) -> Dictionary:
 		"SELECT_CARD":
 			var RelicManager = preload("res://engine/relic_manager.gd")
 			var intel: Dictionary = RelicManager.get_informant_intel(state, human_id) if human_id != "" else {}
+			_active_intel = intel
 			if not intel.is_empty():
 				_now(tr("정보원: %s 가 %s 로 향합니다") % [intel["targetName"], intel["barName"]])
 				_toast(tr("[정보원] %s → %s") % [intel["targetName"], intel["barName"]], 2.8)
@@ -262,6 +282,7 @@ func _ask_human(pending: Dictionary) -> Dictionary:
 			if tutorial != null:
 				tutorial.prompt_done(pending)
 			_awaiting_select = false
+			_active_intel = {}
 			_coach_hide()
 			Audio.play("card_snap")
 			Audio.thinking(false)

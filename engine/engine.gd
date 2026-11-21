@@ -915,6 +915,8 @@ static func get_public_view(s: Dictionary, pid: String) -> Dictionary:
 			"symbols": Util.clone(neg["symbols"]), "proposerId": neg["proposerId"], "prize": neg["prize"],
 			"proposal": Util.clone(neg["proposal"]), "myResponse": neg["responses"].get(pid, null),
 		}
+	if RelicManager.is_relic_mode(s):
+		view["relics"] = Util.clone(s["relics"])
 	return view
 
 

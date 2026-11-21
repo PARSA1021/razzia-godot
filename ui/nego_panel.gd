@@ -14,6 +14,7 @@ const AI = preload("res://ai/ai.gd")
 const Audio = preload("res://ui/audio.gd")
 const Characters = preload("res://ui/characters.gd")
 const Portrait = preload("res://ui/portrait.gd")
+const RelicManager = preload("res://engine/relic_manager.gd")
 
 signal decided(value)
 signal opened                      # the panel has just been opened (used by screenshot tests)
@@ -81,6 +82,44 @@ var _duel_ev := {}
 var _stake := 0                # what the duel winner takes (both proposals added; 0 = not known)
 var _stage := 0                # 0 offer, 1 answer, 2 duel, 3 payout (the step bar in the header)
 var _stage_box: HBoxContainer
+var _roll_hint_label: Label = null
+var _proposal_hint_label: Label = null
+
+
+func _ready() -> void:
+	var imm: Node = get_tree().root.get_node_or_null("InputModeManager") if get_tree() != null else null
+	if imm != null and imm.has_signal("input_mode_changed"):
+		imm.input_mode_changed.connect(_on_input_mode_changed)
+
+
+func _current_input_mode() -> String:
+	var imm: Node = get_tree().root.get_node_or_null("InputModeManager") if (is_inside_tree() and get_tree() != null) else null
+	return str(imm.mode_name()) if (imm != null and imm.has_method("mode_name")) else "KEYBOARD_MOUSE"
+
+
+func _roll_hint_text() -> String:
+	var m := _current_input_mode()
+	if m == "TOUCH":
+		return tr("버튼을 길게 누르면 흔들기 · 떼면 굴리기")
+	elif m == "GAMEPAD":
+		return tr("A / Space 길게 누르면 흔들기 · 놓으면 굴리기")
+	return tr("클릭 / Space 길게 누르면 흔들기 · 놓으면 굴리기")
+
+
+func _proposal_hint_text() -> String:
+	var m := _current_input_mode()
+	if m == "TOUCH":
+		return T.t("[터치/슬라이더] 금액 조절   [±$5k] 미세 조절   [제안 전달] 확정")
+	elif m == "GAMEPAD":
+		return T.t("[D-패드] 프리셋 선택   [L1/R1] ±$5,000   [A] 확정   [B 취소 불가]")
+	return T.t("[마우스/슬라이더] 금액 조절   [±$5k] 미세 조절   [Enter] 확정")
+
+
+func _on_input_mode_changed(_mode: int, _dev: String) -> void:
+	if _roll_hint_label != null and is_instance_valid(_roll_hint_label):
+		_roll_hint_label.text = _roll_hint_text()
+	if _proposal_hint_label != null and is_instance_valid(_proposal_hint_label):
+		_proposal_hint_label.text = _proposal_hint_text()
 
 
 func _init() -> void:
@@ -303,6 +342,14 @@ func _present(show_it: bool) -> void:
 
 
 var personalities := {}      # playerId -> personality (AI only; display label only)
+var state_relics := {}       # playerId -> [relicId, ...] when in Relic Mode
+
+
+func _duel_prob(a_id: String, sym_a: int, b_id: String, sym_b: int, a_is_challenger: bool, view_relics = null) -> float:
+	var rmap: Dictionary = view_relics if (view_relics is Dictionary and not view_relics.is_empty()) else state_relics
+	if not rmap.is_empty():
+		return RelicManager.duel_win_probability(rmap, a_id, sym_a, b_id, sym_b, a_is_challenger)
+	return Eng.duel_win_probability(sym_a, sym_b, a_is_challenger)
 
 
 func setup(p_names: Dictionary, p_human: String, p_u: float, p_width: float) -> void:
@@ -692,7 +739,8 @@ func begin_duel(ev: Dictionary) -> void:
 		vb.add_child(W.label(_nm(pid) + (_me_tag(pid)), _fs(24 if big else 19), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
 		vb.add_child(W.label(T.t("카드 눈 %d") % int(ev["symbol" + side]), _fs(14), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600))
 		var other_sym: int = int(ev["symbolB" if side == "A" else "symbolA"])
-		var chance := Eng.duel_win_probability(int(ev["symbol" + side]), other_sym, is_ch)
+		var other_pid: String = str(ev["playerB" if side == "A" else "playerA"])
+		var chance := _duel_prob(pid, int(ev["symbol" + side]), other_pid, other_sym, is_ch)
 		if Settings.beginner_hints:
 			vb.add_child(W.label(T.t("이길 확률 약 %d%%") % int(round(chance * 100.0)), _fs(15), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
 		vb.add_child(Control.new())
@@ -868,8 +916,16 @@ func finish_duel(ev: Dictionary) -> void:
 		_die_a.land(int(ev.get("rollA", 0)))
 		_die_b.land(int(ev.get("rollB", 0)))
 	duel_phase = DuelPhase.SETTLEMENT
-	_sum_a.text = T.t("눈 %d + %d = %d") % [int(_duel_ev.get("symbolA", 0)), int(ev.get("rollA", 0)), int(ev.get("scoreA", 0))]
-	_sum_b.text = T.t("눈 %d + %d = %d") % [int(_duel_ev.get("symbolB", 0)), int(ev.get("rollB", 0)), int(ev.get("scoreB", 0))]
+	var sym_a := int(_duel_ev.get("symbolA", 0))
+	var sym_b := int(_duel_ev.get("symbolB", 0))
+	var roll_a := int(ev.get("rollA", 0))
+	var roll_b := int(ev.get("rollB", 0))
+	var score_a := int(ev.get("scoreA", sym_a + roll_a))
+	var score_b := int(ev.get("scoreB", sym_b + roll_b))
+	var bonus_a := score_a - (sym_a + roll_a)
+	var bonus_b := score_b - (sym_b + roll_b)
+	_sum_a.text = (T.t("눈 %d + %d") % [sym_a, roll_a] + " (+%d) = %d" % [bonus_a, score_a]) if bonus_a > 0 else (T.t("눈 %d + %d = %d") % [sym_a, roll_a, score_a])
+	_sum_b.text = (T.t("눈 %d + %d") % [sym_b, roll_b] + " (+%d) = %d" % [bonus_b, score_b]) if bonus_b > 0 else (T.t("눈 %d + %d = %d") % [sym_b, roll_b, score_b])
 	_die_a.glow = ev["winnerId"] == ev["playerA"]
 	_die_b.glow = ev["winnerId"] == ev["playerB"]
 	_die_a.dim = not _die_a.glow
@@ -888,7 +944,7 @@ func finish_duel(ev: Dictionary) -> void:
 		win_face.emotion = "TRIUMPHANT"
 	if lose_face != null:
 		lose_face.emotion = Characters.emotion_for("lose", str(personalities.get(loser_id, "")))
-	var chance_w := Eng.duel_win_probability(int(_duel_ev["symbol" + win_side]), int(_duel_ev["symbol" + ("B" if win_side == "A" else "A")]), ev["winnerId"] == _duel_ev["challengerId"])
+	var chance_w := _duel_prob(str(ev["winnerId"]), int(_duel_ev["symbol" + win_side]), loser_id, int(_duel_ev["symbol" + ("B" if win_side == "A" else "A")]), ev["winnerId"] == _duel_ev["challengerId"])
 	var upset := chance_w < 0.3 and not bool(ev["tie"])
 	var big_pot := _stake >= 40000
 	# verdict: words + arrows, never colour alone; the winner's gain counts up
@@ -1037,7 +1093,8 @@ func ask_roll() -> void:
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_action_box.add_child(b)
 
-	var sub_lbl := W.label(tr("A / Space 길게 누르면 흔들기 · 놓으면 굴리기"), _fs(12), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
+	var sub_lbl := W.label(_roll_hint_text(), _fs(12), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
+	_roll_hint_label = sub_lbl
 	_action_box.add_child(sub_lbl)
 
 	var holding := [false]
@@ -1117,7 +1174,7 @@ func ask_response(view: Dictionary) -> String:
 	var offer: int = n["proposal"][me]
 	var prop_id: String = n["proposerId"]
 	var pot: int = int(n["proposal"][me]) + int(n["proposal"][prop_id])
-	var chance := Eng.duel_win_probability(int(n["symbols"][me]), int(n["symbols"][prop_id]), true)
+	var chance := _duel_prob(me, int(n["symbols"][me]), prop_id, int(n["symbols"][prop_id]), true, view.get("relics", null))
 	var ev_duel := int(round(chance * float(pot) / float(Eng.MONEY_STEP))) * Eng.MONEY_STEP
 	var duel_better := ev_duel > offer
 	_clear(_action_box)
@@ -1293,9 +1350,16 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 			var a: int = int(alloc[o])
 			amount_labels[o].text = T.money(a)
 			preview[o] = a
-			var p_o := Eng.duel_win_probability(int(n["symbols"][o]), int(n["symbols"][me]), true)
-			var base_ev := p_o * float(prize)
-			var perceived_ev := base_ev * (1.0 + float(session_noise.get(o, 0.0)))
+			var contested_prize: int = prize
+			for other_id in others:
+				if other_id != o:
+					contested_prize -= int(alloc.get(other_id, 0))
+			contested_prize = maxi(Eng.MONEY_STEP, contested_prize)
+			var p_o := _duel_prob(o, int(n["symbols"][o]), me, int(n["symbols"][me]), true, view.get("relics", null))
+			var base_ev := p_o * float(contested_prize)
+			var pers: String = str(personalities.get(o, "CONSERVATIVE"))
+			var pers_shift: float = 0.15 if pers == "AGGRESSIVE" else (0.05 if pers == "OPPORTUNIST" else 0.0)
+			var perceived_ev := base_ev * (1.0 + float(session_noise.get(o, 0.0)) + pers_shift)
 			var ratio := float(a) / maxf(1.0, perceived_ev)
 
 			var rx_line := ""
@@ -1332,7 +1396,8 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 
 			if Settings.beginner_hints:
 				var ev_disp := int(round(base_ev / float(Eng.MONEY_STEP))) * Eng.MONEY_STEP
-				var likely := float(a) >= base_ev
+				var req_mult: float = 1.10 if pers == "AGGRESSIVE" else (0.95 if pers == "OPPORTUNIST" else 0.83)
+				var likely := float(a) >= base_ev * req_mult
 				hints[o].text = T.t("결투 기대값 약 %s (승률 %d%%) → %s") % [T.money(ev_disp), int(round(p_o * 100.0)), T.t("수락 가능성 높음" if likely else "결투 위험 있음")]
 				hints[o].add_theme_color_override("font_color", T.OK if likely else T.DANGER)
 			else:
@@ -1358,7 +1423,11 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 		var hb := HBoxContainer.new()
 		hb.add_theme_constant_override("separation", _fs(6))
 		hb.alignment = BoxContainer.ALIGNMENT_CENTER
-		var nm := W.label(T.t("%s 눈 %d") % [_nm(o), int(n["symbols"][o])], _fs(16), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
+		var p_short: String = Characters.info(personalities.get(o, "")).get("short", "") if personalities.has(o) else ""
+		var nm_txt: String = T.t("%s 눈 %d") % [_nm(o), int(n["symbols"][o])]
+		if p_short != "":
+			nm_txt += " [" + p_short + "]"
+		var nm := W.label(nm_txt, _fs(16), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
 		nm.custom_minimum_size = Vector2(_fs(130), 0)
 		hb.add_child(nm)
 		var specs := [["−20k", -step_big], ["−5k", -step_small], [null, 0], ["+5k", step_small], ["+20k", step_big]]
@@ -1417,7 +1486,8 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 	ok_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_action_box.add_child(ok_btn)
 
-	var pad_hint := W.label(T.t("[D-패드] 프리셋 선택   [L1/R1] ±$5,000   [A] 확정   [B 취소 불가]"), _fs(12), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
+	var pad_hint := W.label(_proposal_hint_text(), _fs(12), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
+	_proposal_hint_label = pad_hint
 	_action_box.add_child(pad_hint)
 
 	var apply := func(vals: Dictionary) -> void:
@@ -1458,8 +1528,13 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 			b.emit_signal("pressed")
 	_proposal_adjust = func(delta: int):
 		if not others.is_empty():
+			var target_o: String = others[0]
+			for cand_o in others:
+				if sliders.has(cand_o) and is_instance_valid(sliders[cand_o]) and sliders[cand_o].has_focus():
+					target_o = cand_o
+					break
 			Audio.play("tick")
-			set_amt.call(others[0], int(alloc[others[0]]) + delta)
+			set_amt.call(target_o, int(alloc[target_o]) + delta)
 	_proposal_warn = func():
 		Audio.play("disabled")
 		warn.text = tr("취소할 수 없습니다. 제안을 전달해야 다음으로 진행됩니다.")

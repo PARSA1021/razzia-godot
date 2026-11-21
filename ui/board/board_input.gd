@@ -215,6 +215,7 @@ func _set_hand(cards: Array, animate: bool) -> void:
 		var cv := CardView.new()
 		cv.card = c
 		cv.pressed.connect(_on_hand_pressed)
+		cv.double_clicked.connect(_on_hand_double_clicked)
 		cv.hover_changed.connect(_on_hand_hover)
 		_add_below_overlays(cv)
 		hand_views.append(cv)
@@ -301,6 +302,15 @@ func _on_hand_pressed(cv: Control) -> void:
 		cv.focused = true
 	_layout_hand()
 	_update_hint()
+
+
+func _on_hand_double_clicked(cv: Control) -> void:
+	if not _awaiting_select or cv.locked:
+		return
+	if selected_view != cv:
+		_on_hand_pressed(cv)
+	if selected_view == cv and not confirm_btn.disabled:
+		_on_confirm()
 
 
 func _on_confirm() -> void:

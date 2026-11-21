@@ -193,6 +193,30 @@ func _show_round_result(ev: Dictionary) -> void:
 		line.add_child(right)
 		left_vb.add_child(line)
 		stages[0].append(line)
+	# Passive relic payouts (Swiss Account interest, Syndicate Crest dividend) where bar == ""
+	var relic_recips: Array = []
+	for pid in order:
+		var r_sum := 0
+		for a in _round_awards.get(pid, []):
+			if str(a.get("bar", "")) == "":
+				r_sum += int(a["amount"])
+		if r_sum > 0:
+			relic_recips.append("%s %s" % [_nm(pid) + _me_tag(pid), "+" + T.money(r_sum)])
+	if not relic_recips.is_empty():
+		var r_line := HBoxContainer.new()
+		r_line.add_theme_constant_override("separation", int(10 * u))
+		var r_left := W.label("%s\n%s" % [tr("유물 모드"), tr("[경제]")], fz.call(16), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
+		r_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r_left.size_flags_stretch_ratio = 1.35
+		r_left.autowrap_mode = TextServer.AUTOWRAP_WORD
+		r_line.add_child(r_left)
+		var r_right := W.label("\n".join(relic_recips), fz.call(16), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_RIGHT, 700)
+		r_right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r_right.size_flags_stretch_ratio = 1.0
+		r_right.autowrap_mode = TextServer.AUTOWRAP_WORD
+		r_line.add_child(r_right)
+		left_vb.add_child(r_line)
+		stages[0].append(r_line)
 	if not landscape:
 		var sep := HSeparator.new()
 		vb.add_child(sep)

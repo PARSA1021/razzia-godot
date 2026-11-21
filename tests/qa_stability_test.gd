@@ -26,9 +26,24 @@ func _frames(n: int) -> void:
 func _btn(from: Node, needle: String) -> Button:
 	if from == null:
 		return null
+	var aliases := {
+		"NEW GAME": ["NEW GAME", "빠른 시작", "QUICK START", "새 게임"],
+		"HOW TO PLAY": ["HOW TO PLAY", "게임 방법"],
+		"RECORDS": ["RECORDS", "기록"],
+		"나가기": ["나가기", "Leave", "Exit"],
+		"닫기": ["닫기", "Close"],
+	}
+	var terms: Array = aliases.get(needle, [needle])
 	for b in from.find_children("*", "Button", true, false):
-		if (needle in b.text or (needle == "NEW GAME" and (b.name == "NewGameButton" or "빠른 시작" in b.text or "QUICK START" in b.text))) and b.is_visible_in_tree() and not b.disabled:
+		if not (b.is_visible_in_tree() and not b.disabled):
+			continue
+		if needle == "NEW GAME" and b.name == "NewGameButton":
 			return b
+		if needle == "HOW TO PLAY" and b.name == "HowToPlayButton":
+			return b
+		for t in terms:
+			if t in b.text:
+				return b
 	return null
 
 

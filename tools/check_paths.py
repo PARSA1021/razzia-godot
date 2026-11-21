@@ -85,6 +85,9 @@ DYNAMIC = {
     "res://assets/characters/%s.png": (AI_NAMES, False),
     "res://assets/characters_full/%s.png": (AI_NAMES, False),
     "res://assets/audio/barks/%s_%s": ([], True),
+    "res://themes/%s": ([], True),
+    "res://tools/screenshots/%s": ([], True),
+    "res://tools/screenshots/%s.png": ([], True),
 }
 
 dyn_seen = set()

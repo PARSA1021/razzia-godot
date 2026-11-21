@@ -24,6 +24,7 @@ func _init() -> void:
 	test_syndicate_crest_relic()
 	test_save_load_persistence()
 	test_classic_mode_isolation()
+	test_duel_win_probability_and_stats()
 
 	print("\nRELIC TEST SUMMARY: %d checks, %d failed" % [_checks, _failed])
 	if _failed > 0:
@@ -265,3 +266,28 @@ func test_classic_mode_isolation() -> void:
 
 	var res = RelicManager.resolve_duel_tie(s, "P1", "P2", "P2")
 	assert_eq(res, "P2", "Classic mode tie always awards to challenger")
+
+
+func test_duel_win_probability_and_stats() -> void:
+	print("\n[Group 13: Relic Duel Probability, Dirty Cop Table-Wide Trigger & Stats]")
+	var empty_relics := {}
+	var base_prob: float = RelicManager.duel_win_probability(empty_relics, "P1", 3, "P2", 3, false)
+	var coin_prob: float = RelicManager.duel_win_probability({"P1": ["lucky_coin"]}, "P1", 3, "P2", 3, false)
+	var dice_prob: float = RelicManager.duel_win_probability({"P1": ["loaded_dice"]}, "P1", 3, "P2", 3, false)
+	var judge_prob: float = RelicManager.duel_win_probability({"P1": ["bribed_judge"]}, "P1", 3, "P2", 3, false)
+	assert_true(coin_prob > base_prob, "Lucky Coin increases duel win probability")
+	assert_true(dice_prob > base_prob, "Loaded Dice increases duel win probability")
+	assert_true(judge_prob > base_prob, "Bribed Judge increases defender duel win probability on ties")
+
+	var s: Dictionary = Eng.create_game({"playerCount": 3, "seed": 2026, "relics": ["dirty_cop"], "humanPlayerId": "P1"})
+	var bar: Dictionary = s["bars"][0]
+	var old_m: int = int(bar["money"])
+	bar["money"] = 60000
+	s["totalMoney"] += (60000 - old_m)
+	# Even when P2 (an AI) fails a raid at the table, P1 holding dirty_cop collects the 15% protection bribe
+	var awarded: Array = RelicManager.handle_failed_raid(s, bar, ["P2"])
+	assert_eq(awarded.size(), 1, "Dirty Cop triggers when any raid fails at the table")
+	assert_eq(int(awarded[0]["amount"]), 9000, "P1 collected $9,000 (15% of $60,000)")
+	var stats: Dictionary = RelicManager.get_relic_stats(s, "P1", "dirty_cop")
+	assert_eq(int(stats["count"]), 1, "get_relic_stats tracks trigger count")
+	assert_eq(int(stats["amount"]), 9000, "get_relic_stats tracks cumulative money earned")
