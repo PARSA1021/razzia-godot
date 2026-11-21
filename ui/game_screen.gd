@@ -119,9 +119,9 @@ func _open_starter_relic_modal() -> void:
 		return
 	var StarterModal = preload("res://ui/board/starter_relic_modal.gd")
 	var modal = StarterModal.new()
-	modal.setup(state, human_id, u, landscape)
 	dim.visible = true
 	modal_layer.add_child(modal)
+	modal.setup(state, human_id, u, landscape)
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_PASS
 	Audio.play("menu")
 	var chosen_id: String = await modal.relic_selected
@@ -130,7 +130,7 @@ func _open_starter_relic_modal() -> void:
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	modal.queue_free()
 	dim.visible = false
-	_toast(tr("초기 유물 획득: %s") % RelicManager.get_definition(chosen_id).get("name_ko", chosen_id), 2.5)
+	_toast(tr("초기 유물 획득: %s") % tr(str(RelicManager.get_definition(chosen_id).get("name_ko", chosen_id))), 2.5)
 	_update_hud()
 	_update_relic_tray()
 

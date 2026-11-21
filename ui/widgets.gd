@@ -396,7 +396,7 @@ class DieView extends Control:
 		if _breath != null and _breath.is_valid():
 			_breath.kill()
 		scale = Vector2.ONE
-		if v and not Settings.reduce_motion and is_inside_tree():
+		if v and not Settings.reduce_motion and Settings.quality_effective != "BATTERY" and is_inside_tree():
 			_breath = create_tween().set_loops()
 			_breath.tween_property(self, "scale", Vector2(1.06, 1.06), 0.7).set_trans(Tween.TRANS_SINE)
 			_breath.tween_property(self, "scale", Vector2(1.0, 1.0), 0.7).set_trans(Tween.TRANS_SINE)
@@ -602,8 +602,13 @@ static func arm_focus(b: Button, secs: float) -> void:
 	if not is_instance_valid(b):
 		return
 	if not b.is_inside_tree():
-		b.focus_mode = Control.FOCUS_ALL
-		return
+		var loop := Engine.get_main_loop() as SceneTree
+		if loop == null:
+			b.focus_mode = Control.FOCUS_ALL
+			return
+		await loop.process_frame
+		if not is_instance_valid(b) or not b.is_inside_tree():
+			return
 	b.focus_mode = Control.FOCUS_NONE
 	var release_focus_owner := b.get_viewport().gui_get_focus_owner()
 	if release_focus_owner != null and release_focus_owner != b:

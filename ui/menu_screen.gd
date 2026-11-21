@@ -111,6 +111,7 @@ func _build_backdrop() -> void:
 ## ------------------------------------------------------------------ content
 
 func _build_content() -> void:
+	var keep_card_in_modal := has_node("CustomGameModal") and _custom_card != null and is_instance_valid(_custom_card)
 	if _content != null:
 		_content.queue_free()
 	# Phase 29: no scroll area. The whole menu always fits the screen (FitBox scales it as one piece if a short screen
@@ -119,33 +120,43 @@ func _build_content() -> void:
 	fit.name = "MenuFit"
 	fit.align_top = false
 	fit.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fit.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(fit)
 	move_child(fit, get_child_count() - 1 if _help == null else get_child_count() - 2)
 	_content = fit
 	var margin := MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side in ["left", "right"]:
 		margin.add_theme_constant_override("margin_" + side, 28)
 	margin.add_theme_constant_override("margin_top", 44)          # clear of the language switch in the corner
 	margin.add_theme_constant_override("margin_bottom", 20)
 	fit.add_child(margin)
 	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.add_child(center)
 	var left := _build_left()
 	left.custom_minimum_size = Vector2(minf(480.0, maxf(320.0, size.x - 56.0)), 0)
 	center.add_child(left)
 	
-	if _custom_holder != null and is_instance_valid(_custom_holder):
-		_custom_holder.queue_free()
-	_custom_holder = Control.new()
-	_custom_holder.name = "CustomCardHolder"
-	_custom_holder.visible = false
-	add_child(_custom_holder)
-	_custom_card = _build_card()
-	_custom_holder.add_child(_custom_card)
+	if not keep_card_in_modal:
+		if _custom_holder != null and is_instance_valid(_custom_holder):
+			_custom_holder.queue_free()
+		_custom_holder = Control.new()
+		_custom_holder.name = "CustomCardHolder"
+		_custom_holder.visible = false
+		add_child(_custom_holder)
+		_custom_card = _build_card()
+		_custom_holder.add_child(_custom_card)
 	
 	_refresh()
 	_fade_in([left])
 	_build_lang_switch()
+	for modal_name in ["CustomGameModal", "SettingsModal", "SlotPanel", "OverwriteAsk", "TutorialAsk"]:
+		var m := get_node_or_null(modal_name)
+		if m != null:
+			move_child(m, -1)
+	if _help != null and is_instance_valid(_help):
+		move_child(_help, -1)
 
 
 ## Language (한국어 / English): always in the top corner, readable in either language, so a player who cannot read the
@@ -612,6 +623,8 @@ func _show_custom_game() -> void:
 		return
 	var vb := _modal("CustomGameModal")
 	vb.add_child(W.label(T.t("사용자 지정 게임"), 22, T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 800))
+	if _custom_card == null or not is_instance_valid(_custom_card):
+		_custom_card = _build_card()
 	if _custom_card.get_parent() != null:
 		_custom_card.get_parent().remove_child(_custom_card)
 	vb.add_child(_custom_card)
@@ -621,9 +634,10 @@ func _show_custom_game() -> void:
 	close.pressed.connect(func():
 		var m := get_node_or_null("CustomGameModal")
 		if m != null:
-			if _custom_card.get_parent() == vb:
-				vb.remove_child(_custom_card)
-				_custom_holder.add_child(_custom_card)
+			if is_instance_valid(_custom_card) and _custom_card.get_parent() != null and _custom_card.get_parent() != _custom_holder:
+				_custom_card.get_parent().remove_child(_custom_card)
+				if _custom_holder != null and is_instance_valid(_custom_holder):
+					_custom_holder.add_child(_custom_card)
 			m.queue_free()
 			var btn := find_child("CustomGameButton", true, false) as Button
 			if btn != null:
@@ -643,9 +657,10 @@ func _on_custom_start() -> void:
 	Settings.save_settings()
 	var m := get_node_or_null("CustomGameModal")
 	if m != null:
-		if _custom_card.get_parent() == m:
-			m.remove_child(_custom_card)
-			_custom_holder.add_child(_custom_card)
+		if is_instance_valid(_custom_card) and _custom_card.get_parent() != null and _custom_card.get_parent() != _custom_holder:
+			_custom_card.get_parent().remove_child(_custom_card)
+			if _custom_holder != null and is_instance_valid(_custom_holder):
+				_custom_holder.add_child(_custom_card)
 		m.queue_free()
 	_on_start()
 
@@ -659,7 +674,7 @@ func _on_start() -> void:
 
 
 func _go_start() -> void:
-	if not Settings.tutorial_done:
+	if Settings.is_test_run() and not Settings.tutorial_done:
 		_ask_tutorial()
 		return
 	start_requested.emit(_config())
@@ -720,6 +735,7 @@ func _modal(name: String) -> VBoxContainer:
 	add_child(shade)
 	var cc := CenterContainer.new()
 	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shade.add_child(cc)
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", W.deco(Color("140f0af6"), T.GOLD, Vector4(28, 22, 28, 22), 1.0))
@@ -811,7 +827,11 @@ func _confirm_overwrite(info: Dictionary) -> void:
 	row.add_child(cancel)
 	row.add_child(ok)
 	var shade := get_node("OverwriteAsk")
-	cancel.pressed.connect(func(): shade.queue_free())
+	cancel.pressed.connect(func():
+		shade.queue_free()
+		var nb := find_child("NewGameButton", true, false) as Button
+		if nb != null:
+			nb.grab_focus.call_deferred())
 	ok.pressed.connect(func():
 		shade.queue_free()
 		_go_start())
@@ -831,6 +851,7 @@ func _ask_tutorial() -> void:
 	add_child(shade)
 	var cc := CenterContainer.new()
 	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shade.add_child(cc)
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", W.deco(Color("140f0af6"), T.GOLD, Vector4(30, 24, 30, 24), 1.0))

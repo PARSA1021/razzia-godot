@@ -58,6 +58,8 @@ def main():
     
     print("Running: " + " ".join(cmd))
     res = subprocess.run(cmd)
+    if os.path.exists(CHARS_TXT):
+        os.remove(CHARS_TXT)
     if res.returncode == 0:
         orig_sz = os.path.getsize(FONT_IN)
         sub_sz = os.path.getsize(FONT_OUT)

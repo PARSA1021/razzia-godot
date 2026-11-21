@@ -18,7 +18,7 @@ SKIP_KEYS = {"한국어", "언어 · Language", "가", "힣"}   # language names
 
 def code_keys():
     files = sorted(glob.glob(os.path.join(ROOT, "ui", "*.gd")) + glob.glob(os.path.join(ROOT, "ui", "board", "*.gd"))
-                   + [os.path.join(ROOT, "platform", "input_mode_manager.gd")])
+                   + [os.path.join(ROOT, "platform", "input_mode_manager.gd"), os.path.join(ROOT, "engine", "relic_manager.gd")])
     lit = re.compile(r'"((?:[^"\\]|\\.)*)"')
     keys = {}
     for f in files:
@@ -80,4 +80,5 @@ def main():
     print("keys in code: %d, translations: %d, unused: %d, problems: %d" % (len(keys), len(tbl), len(unused), bad))
     sys.exit(1 if bad else 0)
 
-main()
+if __name__ == "__main__":
+    main()

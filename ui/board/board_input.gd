@@ -17,13 +17,18 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if (event.is_action_pressed("ui_cancel") or is_pause) and not (event is InputEventKey and event.echo):
-		for nm in ["BarInfo", "ExitConfirm"]:
-			if modal_layer.has_node(nm):
-				modal_layer.get_node(nm).queue_free()
+		if modal_layer.has_node("ExitConfirm"):
+			Audio.play("panel_close")
+			_close_pause()
+			get_viewport().set_input_as_handled()
+			return
+		if modal_layer.has_node("BarInfo"):
+			modal_layer.get_node("BarInfo").queue_free()
+			if modal_layer.get_children().filter(func(c): return c.name != "Coach" and c.name != "BarInfo" and not c.is_queued_for_deletion()).is_empty():
 				modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				Audio.play("panel_close")
-				get_viewport().set_input_as_handled()
-				return
+			Audio.play("panel_close")
+			get_viewport().set_input_as_handled()
+			return
 		if (is_pause or not (_awaiting_select and selected_view != null)) and not _overlay_open():
 			_on_exit_pressed()
 			get_viewport().set_input_as_handled()
@@ -38,7 +43,7 @@ func _input(event: InputEvent) -> void:
 				t.grab_focus()
 				get_viewport().set_input_as_handled()
 				return
-	if not (_awaiting_select or _awaiting_bar):
+	if not (_awaiting_select or _awaiting_bar) or _overlay_open():
 		return
 	# Y / I: the venue card for the card under the cursor (a mouse user taps the venue; this is the same card)
 	if _awaiting_select and InputMap.has_action("venue_info") and event.is_action_pressed("venue_info") and not _overlay_open():
@@ -78,7 +83,8 @@ func _close_pause() -> void:
 		var p := modal_layer.get_node("ExitConfirm")
 		modal_layer.remove_child(p)          # out of the tree now: a panel reopened in the same frame (language switch) is not refused
 		p.queue_free()
-	modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if modal_layer.get_children().filter(func(c): return c.name != "Coach" and not c.is_queued_for_deletion()).is_empty():
+		modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func _focus_list() -> Array:
@@ -386,6 +392,9 @@ func _on_exit_pressed() -> void:
 	_set_paused(true)
 	stay.pressed.connect(_close_pause)
 	leave.pressed.connect(func():
+		if tutorial_mode and not Settings.tutorial_done:
+			Settings.tutorial_done = true
+			Settings.save_settings()
 		_set_paused(false)
 		exit_requested.emit())
 	stay.grab_focus()

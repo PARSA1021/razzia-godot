@@ -36,7 +36,8 @@ func _build_ui() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 
-	var panel_w: float = minf(size.x - 40.0 * u, (860.0 if landscape else 520.0) * u)
+	var avail_w: float = size.x if size.x > 100.0 else (get_viewport_rect().size.x if is_inside_tree() else 1280.0)
+	var panel_w: float = minf(avail_w - 40.0 * u, (860.0 if landscape else 520.0) * u)
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", W.deco(Color("0d0906fc"), T.GOLD, Vector4(24, 22, 24, 22), u))
 	panel.custom_minimum_size = Vector2(panel_w, 0)

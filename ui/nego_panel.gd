@@ -1098,6 +1098,8 @@ func ask_roll() -> void:
 	_action_box.add_child(sub_lbl)
 
 	var holding := [false]
+	var key_holding := [false]
+	var key_armed := [false]
 	var hold_time := [0.0]
 	var rolled := [false]
 
@@ -1110,19 +1112,21 @@ func ask_roll() -> void:
 		Audio.play("confirm")
 		decided.emit(true)
 
-	var start_shake := func():
+	var start_shake := func(from_key: bool = false):
 		if rolled[0] or holding[0]:
 			return
 		holding[0] = true
+		key_holding[0] = from_key
 		hold_time[0] = 0.0
 		b.text = tr("주사위 흔드는 중… (놓으면 굴리기)")
 
 	var stop_shake := func():
 		if holding[0]:
 			holding[0] = false
+			key_holding[0] = false
 			do_roll.call()
 
-	b.button_down.connect(func(): start_shake.call())
+	b.button_down.connect(func(): start_shake.call(false))
 	b.button_up.connect(func(): stop_shake.call())
 	b.pressed.connect(func():
 		if not rolled[0]:
@@ -1134,11 +1138,15 @@ func ask_roll() -> void:
 	var tick_timer := 0.0
 	while not rolled[0] and is_instance_valid(b) and is_visible_in_tree():
 		await get_tree().process_frame
+		if rolled[0] or not is_instance_valid(b):
+			break
 		var dt: float = get_process_delta_time()
 		var key_or_pad_held := Input.is_action_pressed("ui_accept") or Input.is_joy_button_pressed(0, JOY_BUTTON_A) or Input.is_key_pressed(KEY_SPACE)
-		if key_or_pad_held and not holding[0] and not rolled[0]:
-			start_shake.call()
-		elif not key_or_pad_held and holding[0]:
+		if b.focus_mode == Control.FOCUS_ALL and not key_or_pad_held:
+			key_armed[0] = true
+		if key_armed[0] and key_or_pad_held and not holding[0] and not rolled[0]:
+			start_shake.call(true)
+		elif not key_or_pad_held and key_holding[0]:
 			stop_shake.call()
 			break
 
@@ -1162,6 +1170,7 @@ func ask_roll() -> void:
 		_die_a.rotation = 0.0
 	if _die_b != null and is_instance_valid(_die_b):
 		_die_b.rotation = 0.0
+	_clear(_action_box)
 
 	if not rolled[0]:
 		await decided

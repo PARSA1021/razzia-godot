@@ -330,7 +330,7 @@ func _show_line(i: int) -> void:
 
 
 func _process(d: float) -> void:
-	if Settings.reduce_motion:
+	if Settings.reduce_motion or Settings.quality_effective == "BATTERY":
 		_arrow.modulate.a = 1.0
 		return
 	_t += d

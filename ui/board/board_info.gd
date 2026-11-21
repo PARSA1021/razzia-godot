@@ -17,8 +17,10 @@ func _money_card_counts_from_log() -> Dictionary:
 				count[id] = int(count.get(id, 0)) + 1
 				money[id] = int(money.get(id, 0)) + int(ev["value"])
 			"MONEY_AWARDED":
-				var id2: String = ev["barId"]
-				money[id2] = int(money.get(id2, 0)) - int(ev["amount"])
+				var id2: String = str(ev.get("barId", ""))
+				if id2 == "":
+					continue
+				money[id2] = maxi(0, int(money.get(id2, 0)) - int(ev["amount"]))
 				if int(money[id2]) <= 0:
 					count[id2] = 0
 	return count

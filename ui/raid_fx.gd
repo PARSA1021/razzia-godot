@@ -32,6 +32,13 @@ func _init() -> void:
 	_card_tex = T.art("razzia")
 
 
+func set_bar(bar_id: String) -> void:
+	var t := T.art("razzia", bar_id)
+	if t != null:
+		_card_tex = t
+	queue_redraw()
+
+
 func _s_dark(v: float) -> void:
 	dark = v
 	queue_redraw()

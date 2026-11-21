@@ -54,7 +54,7 @@ func _init() -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
-	if Settings.reduce_motion or not breathing_enabled:
+	if Settings.reduce_motion or Settings.quality_effective in ["BATTERY", "DECK_40"] or not breathing_enabled:
 		if _breath_offset != Vector2.ZERO or _blinking:
 			_breath_offset = Vector2.ZERO
 			_blinking = false
@@ -115,10 +115,13 @@ static func paint(ci: CanvasItem, c: Vector2, r: float, pers: String, character:
 	var c_face := c + p_breath_offset
 	if path != "":
 		var tex: Texture2D = _tex(path)
-		ci.draw_texture_rect(tex, Rect2(c_face - Vector2(r, r) * 0.92, Vector2(r, r) * 1.84), false)
-		if p_blinking:
-			var eye_y := c_face.y - r * 0.08
-			ci.draw_line(Vector2(c.x - r * 0.35, eye_y), Vector2(c.x + r * 0.35, eye_y), Color(0.08, 0.06, 0.05, 0.75), maxf(2.0, r * 0.06), true)
+		if tex != null:
+			ci.draw_texture_rect(tex, Rect2(c_face - Vector2(r, r) * 0.92, Vector2(r, r) * 1.84), false)
+			if p_blinking:
+				var eye_y := c_face.y - r * 0.08
+				ci.draw_line(Vector2(c.x - r * 0.35, eye_y), Vector2(c.x + r * 0.35, eye_y), Color(0.08, 0.06, 0.05, 0.75), maxf(2.0, r * 0.06), true)
+		else:
+			_figure(ci, c_face, r, col, pers, p_blinking)
 	else:
 		_figure(ci, c_face, r, col, pers, p_blinking)
 	var rw := clampf(s * 0.06, 2.0, 7.0)
@@ -133,11 +136,27 @@ static func paint(ci: CanvasItem, c: Vector2, r: float, pers: String, character:
 static var _cache := {}
 
 
+static func clear_cache() -> void:
+	_cache.clear()
+
+
 ## Portrait art as an ImageTexture: a lazily uploaded CompressedTexture2D could draw white on its very first frame.
 static func _tex(path: String) -> Texture2D:
 	if not _cache.has(path):
-		var t: Texture2D = load(path)
-		_cache[path] = ImageTexture.create_from_image(t.get_image())
+		var tex: Texture2D = null
+		if ResourceLoader.exists(path):
+			var t = load(path)
+			if t is Texture2D and (t as Texture2D).get_image() != null:
+				tex = ImageTexture.create_from_image((t as Texture2D).get_image())
+			elif t is Texture2D:
+				tex = t
+		if tex == null:
+			var real_p := ProjectSettings.globalize_path(path)
+			if FileAccess.file_exists(path) or FileAccess.file_exists(real_p):
+				var img := Image.load_from_file(real_p)
+				if img != null:
+					tex = ImageTexture.create_from_image(img)
+		_cache[path] = tex
 	return _cache[path]
 
 

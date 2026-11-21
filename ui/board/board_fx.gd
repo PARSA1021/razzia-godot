@@ -256,6 +256,8 @@ func _fx_razzia(ev: Dictionary = {}) -> void:
 	var fx := RaidFX.new()
 	fx.u = u
 	var bid := str(ev.get("barId", ""))
+	if bid != "":
+		fx.set_bar(bid)
 	if bar_views.has(bid):
 		var gr: Rect2 = bar_views[bid].get_global_rect()
 		fx.target = Rect2(gr.position - layer.global_position, Vector2(gr.size.x, bar_views[bid].venue_h if bar_views[bid].mode == "card" else gr.size.y))

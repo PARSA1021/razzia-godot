@@ -327,14 +327,7 @@ func _show_round_result(ev: Dictionary) -> void:
 		for _i in range(4):
 			await get_tree().process_frame
 	else:
-		# 1st press / tap while the board is still appearing completes it; the next press moves on
-		var done := false
-		while not done:
-			await btn.pressed
-			if tw != null and tw.is_valid() and tw.is_running():
-				finish.call()
-			else:
-				done = true
+		await btn.pressed
 	finish.call()
 	Audio.reading(false)
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -347,9 +340,9 @@ func _open_black_market(_ev: Dictionary) -> void:
 		return
 	var BlackMarketPanel = preload("res://ui/board/black_market_panel.gd")
 	var shop = BlackMarketPanel.new()
-	shop.setup(state, human_id, u, landscape)
 	dim.visible = true
 	modal_layer.add_child(shop)
+	shop.setup(state, human_id, u, landscape)
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_PASS
 	Audio.play("menu")
 	await shop.closed

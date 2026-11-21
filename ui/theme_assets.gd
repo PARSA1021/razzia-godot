@@ -13,6 +13,7 @@ static var _cache: Dictionary = {}
 ## Clear texture cache (e.g. when theme switches)
 static func clear_cache() -> void:
 	_cache.clear()
+	preload("res://ui/portrait.gd").clear_cache()
 
 
 ## Resolves and loads a texture with caching. Returns null if neither theme nor fallback exists.

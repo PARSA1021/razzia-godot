@@ -128,7 +128,7 @@ func _play_event(ev: Dictionary) -> void:
 				nego.say(ev["winnerId"], "win", int(ev.get("seq", 0)))
 				if _is_me(ev["winnerId"]):
 					nego.say(loser_id, "lose", int(ev.get("seq", 0)))
-				if me_in and not skip and not bot.is_valid():
+				if me_in and (not skip or tutorial != null) and not bot.is_valid():
 					Trace.log("duel", "result shown, waiting for the player's confirmation")
 					await nego.ask_continue()
 					# a big pot decided against the human gets a short reaction (at most twice a game, never two rounds in a row)
@@ -459,7 +459,7 @@ func _ev_duel_started(ev: Dictionary) -> void:
 	dim.visible = true
 	if not skip:
 		Audio.play("drumroll")
-	if me_in and not skip:
+	if me_in and (not skip or tutorial != null):
 		if bot.is_valid():
 			await get_tree().process_frame
 		else:

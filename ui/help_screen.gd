@@ -151,7 +151,7 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_right"):
 		if _part < _parts.size() - 1:
 			_show_part(_part + 1)
-		else:
+		elif _page < _titles.size() - 1:
 			_go(_page + 1)
 	elif event is InputEventJoypadButton and event.pressed:
 		if event.button_index == JOY_BUTTON_LEFT_SHOULDER:
@@ -273,7 +273,7 @@ func _build_cat_bar() -> Control:
 func _update_nav() -> void:
 	var more := _part < _parts.size() - 1
 	_prev.disabled = _page == 0 and _part == 0
-	_next.text = "다음  ▶" if (more or _page < _titles.size() - 1) else "시작하기"
+	_next.text = T.t("다음  ▶") if (more or _page < _titles.size() - 1) else T.t("시작하기")
 	_counter.text = ("%d / %d" % [_page + 1, _titles.size()]) + (("  (%d/%d)" % [_part + 1, _parts.size()]) if _parts.size() > 1 else "")
 	for i in range(CATEGORIES.size()):
 		if i < _cat_btns.size():

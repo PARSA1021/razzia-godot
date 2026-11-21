@@ -48,6 +48,9 @@ var _hint: Label
 var _skip_btn: Button
 var _foot: HBoxContainer
 var _choice_row: HBoxContainer
+var _block_table_accept := false
+var _last_guide_rect := Rect2()
+var _last_guide_key := ""
 
 
 func _init(p_game: Control) -> void:
@@ -65,6 +68,7 @@ func _ready() -> void:
 	guide.add_theme_stylebox_override("panel", W.deco(Color("140f0af6"), T.GOLD, Vector4(20, 14, 22, 14), _u()))
 	add_child(guide)
 	var hb := HBoxContainer.new()
+	hb.mouse_filter = Control.MOUSE_FILTER_PASS
 	hb.add_theme_constant_override("separation", int(16 * _u()))
 	guide.add_child(hb)
 	_face = Portrait.new()
@@ -75,10 +79,12 @@ func _ready() -> void:
 	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hb.add_child(_face)
 	var vb := VBoxContainer.new()
+	vb.mouse_filter = Control.MOUSE_FILTER_PASS
 	vb.add_theme_constant_override("separation", int(6 * _u()))
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(vb)
 	var top := HBoxContainer.new()
+	top.mouse_filter = Control.MOUSE_FILTER_PASS
 	top.add_theme_constant_override("separation", int(10 * _u()))
 	_name = W.label(tr("정보원 살"), int(15 * _u()), T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 800)
 	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -91,6 +97,7 @@ func _ready() -> void:
 	_text.custom_minimum_size = Vector2(440, 0) * _u()
 	vb.add_child(_text)
 	_foot = HBoxContainer.new()
+	_foot.mouse_filter = Control.MOUSE_FILTER_PASS
 	_foot.add_theme_constant_override("separation", int(12 * _u()))
 	_hint = W.label("", int(15 * _u()), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
 	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -103,6 +110,7 @@ func _ready() -> void:
 	_foot.add_child(_skip_btn)
 	vb.add_child(_foot)
 	_choice_row = HBoxContainer.new()
+	_choice_row.mouse_filter = Control.MOUSE_FILTER_PASS
 	_choice_row.alignment = BoxContainer.ALIGNMENT_END
 	_choice_row.add_theme_constant_override("separation", int(12 * _u()))
 	_choice_row.visible = false
@@ -196,7 +204,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if mode != "talk" or get_tree().paused or not visible:
+	if get_tree().paused or not visible:
 		return
 	if InputMap.has_action("pause") and event.is_action_pressed("pause"):
 		return                     # the game opens its pause panel
@@ -206,6 +214,33 @@ func _input(event: InputEvent) -> void:
 		return
 	var adv: bool = event.is_action_pressed("ui_accept") or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A) \
 		or (event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER])
+	if mode == "choice":
+		var fo := get_viewport().gui_get_focus_owner()
+		var choice_focused: bool = fo != null and _choice_row != null and _choice_row.is_ancestor_of(fo)
+		if not choice_focused:
+			if adv and not (event is InputEventKey and event.echo):
+				get_viewport().set_input_as_handled()
+				finished.emit("play")
+				return
+			for nav in ["ui_left", "ui_right", "ui_up", "ui_down"]:
+				if event.is_action_pressed(nav):
+					for c in _choice_row.get_children():
+						if c is Button and c.visible:
+							c.grab_focus()
+					get_viewport().set_input_as_handled()
+					return
+		return
+	if mode == "do" and _block_table_accept and adv and not (event is InputEventKey and event.echo):
+		if game != null and is_instance_valid(game) and game.modal_layer.has_node("BarInfo"):
+			game.modal_layer.get_node("BarInfo").queue_free()
+			game.modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			Audio.play("panel_close")
+		else:
+			_nudge()
+		get_viewport().set_input_as_handled()
+		return
+	if mode != "talk":
+		return
 	if adv and not (event is InputEventKey and event.echo):
 		_try_advance()
 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
@@ -296,6 +331,11 @@ func _place_guide() -> void:
 			best = r
 	if best == null:
 		best = Rect2(Vector2(cx, mid[1]), Vector2(full_w, gh))
+	var key := "%s|%d|%s|%s" % [mode, _step_round, _text.text, _choice_row.visible]
+	if key == _last_guide_key and best.position.distance_to(_last_guide_rect.position) < 0.5 and best.size.distance_to(_last_guide_rect.size) < 0.5:
+		return
+	_last_guide_key = key
+	_last_guide_rect = best
 	_set_guide_width(best.size.x)
 	guide.size = Vector2(best.size.x, guide.get_combined_minimum_size().y)
 	guide.position = best.position
@@ -429,6 +469,8 @@ func clear_beat(id: int) -> void:
 func clear() -> void:
 	mode = ""
 	hole = Rect2()
+	_block_table_accept = false
+	_last_guide_key = ""
 	_target_fn = Callable()
 	_hint_fn = Callable()
 	guide.visible = false
@@ -592,6 +634,7 @@ func prompt_ready(pending: Dictionary) -> void:
 
 func prompt_done(pending: Dictionary) -> void:
 	prompt_open.erase(str(pending["type"]))
+	_block_table_accept = false
 	for v in game.hand_views:
 		if is_instance_valid(v):
 			v.locked = false
@@ -610,13 +653,17 @@ func _lock_others(cid: String) -> void:
 
 
 func _r1_select(cid: String, x: String) -> void:
+	_block_table_accept = true
 	await do(T.t("%s를 눌러 봐. 이 술집 카드가 얼마나 남았는지 보여 주지.") % T.bar_name(x), func(): return _bar(x),
-		func(): return game.modal_layer.has_node("BarInfo"),
+		func(): return game.modal_layer.has_node("BarInfo") or not prompt_open.has("SELECT_CARD"),
 		func(): return (T.t("▶  %s 버튼") % _p("venue_info")) if _pad() else "▶  술집을 누르세요")
 	await do("나온 카드, 네 손, 아직 안 나온 카드. 남은 눈이 낮을수록 네 카드가 유리해.",
 		func(): return _r(game.modal_layer.get_node_or_null("BarInfo")),
-		func(): return not game.modal_layer.has_node("BarInfo"),
+		func(): return not game.modal_layer.has_node("BarInfo") or not prompt_open.has("SELECT_CARD"),
 		func(): return "▶  %s" % T.t("B 버튼으로 닫기" if _pad() else "닫기"), -1, "side")
+	_block_table_accept = false
+	if not prompt_open.has("SELECT_CARD"):
+		return
 	await _play_card_beat(cid, T.t("이 도박꾼 카드를 %s에 내. 혼자 들어가면 그 돈은 전부 네 거야.") % T.bar_name(x))
 
 
@@ -683,7 +730,7 @@ func _run_btn_beat(btn: Button, text: String, label: String, where: String = "au
 	var bid := btn.get_instance_id()          # never capture the node itself: it is freed when pressed
 	var alive := func() -> Button:
 		var o = instance_from_id(bid)
-		return o if o != null and is_instance_valid(o) and o.is_inside_tree() and not o.is_queued_for_deletion() and o.is_visible_in_tree() else null
+		return o if o != null and is_instance_valid(o) and o.is_inside_tree() and not o.is_queued_for_deletion() and o.is_visible_in_tree() and not o.disabled else null
 	if not avoid.is_valid():
 		# keep clear of the panel the button sits in (the round board), not of a full-screen dim behind it
 		var pid := 0
@@ -721,6 +768,11 @@ func finale() -> void:
 func _offer_choice() -> void:
 	mode = "choice"
 	_busy = true
+	_block_table_accept = false
+	_target_fn = Callable()
+	_avoid_fn = Callable()
+	_hole_to = Rect2()
+	hole = Rect2()
 	_foot.visible = false
 	for c in _choice_row.get_children():
 		c.queue_free()
@@ -729,8 +781,11 @@ func _offer_choice() -> void:
 	_choice_row.add_child(menu)
 	_choice_row.add_child(play)
 	_choice_row.visible = true
+	menu.focus_neighbor_right = menu.get_path_to(play)
+	play.focus_neighbor_left = play.get_path_to(menu)
 	play.pressed.connect(func(): finished.emit("play"))
 	menu.pressed.connect(func(): finished.emit("menu"))
+	_last_guide_key = ""
 	_place_guide()
 	play.grab_focus.call_deferred()
 
