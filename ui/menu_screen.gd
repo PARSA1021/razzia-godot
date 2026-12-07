@@ -100,6 +100,10 @@ func _build_backdrop() -> void:
 	vtex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	vtex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(vtex)
+	var atmo := SpeakeasyAtmosphere.new()
+	atmo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	atmo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(atmo)
 
 
 func _populate_backdrop_row() -> void:
@@ -228,7 +232,12 @@ func _build_left() -> Control:
 	# Header & Logo Section
 	var logo_box := VBoxContainer.new()
 	logo_box.add_theme_constant_override("separation", 2)
-	
+
+	var crest := HeroCrest.new()
+	crest.custom_minimum_size = Vector2(180, 44)
+	crest.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	logo_box.add_child(crest)
+
 	var t := W.label("ZOCARI", title_size, T.GOLD, "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
 	t.add_theme_color_override("font_outline_color", Color("140b04"))
 	t.add_theme_constant_override("outline_size", 14)
@@ -1051,3 +1060,92 @@ func _unhandled_input(event: InputEvent) -> void:
 				if b != null:
 					b.grab_focus.call_deferred()
 			return
+
+
+## Living 1920s Speakeasy Menu Atmosphere: soft amber spotlight cone, subtle neon shimmer, and drifting gold dust motes.
+## Respects Settings.reduce_motion and BATTERY/DECK_40 presets (freezes animation with zero idle CPU burn).
+class SpeakeasyAtmosphere extends Control:
+	const T = preload("res://ui/tokens.gd")
+	const Settings = preload("res://ui/settings.gd")
+	var _t := 0.0
+	var _motes: Array = []
+
+	func _ready() -> void:
+		add_to_group("quality_listeners")
+		for i in range(18):
+			var seed_f := float(i * 37 + 13)
+			_motes.append({
+				"x": fposmod(sin(seed_f * 1.7) * 43758.5453, 1.0),
+				"y": fposmod(cos(seed_f * 2.3) * 19283.1234, 1.0),
+				"r": 1.4 + fposmod(seed_f * 0.37, 2.4),
+				"spd": 0.014 + fposmod(seed_f * 0.11, 0.022),
+				"phase": seed_f,
+				"a": 0.14 + fposmod(seed_f * 0.19, 0.24),
+			})
+		on_quality_changed(Settings.quality_effective)
+
+	func on_quality_changed(_preset: String) -> void:
+		var anim_ok := not Settings.reduce_motion and not (Settings.quality_effective in ["BATTERY", "DECK_40"])
+		set_process(anim_ok)
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		_t += delta
+		for m in _motes:
+			m["y"] = float(m["y"]) - float(m["spd"]) * delta
+			if float(m["y"]) < -0.04:
+				m["y"] = 1.04
+		queue_redraw()
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		if w < 40.0 or h < 40.0:
+			return
+		# Subtle overhead speakeasy amber lamp cone
+		var flicker := 0.92 + 0.08 * sin(_t * 1.9) * sin(_t * 0.7)
+		var cx := w * 0.5
+		for i in range(7):
+			var rad := w * (0.14 + float(i) * 0.065)
+			var alpha := (0.042 - float(i) * 0.0052) * flicker
+			if alpha > 0.002:
+				draw_circle(Vector2(cx, h * 0.14), rad, Color(T.GOLD, alpha))
+		# Soft Art Deco frame rails along screen edges
+		var rail_a := 0.22 * flicker
+		draw_line(Vector2(18, 18), Vector2(w - 18, 18), Color(T.GOLD, rail_a), 1.2)
+		draw_line(Vector2(18, h - 18), Vector2(w - 18, h - 18), Color(T.GOLD, rail_a * 0.75), 1.2)
+		# Drifting golden dust motes
+		for m in _motes:
+			var mx := (float(m["x"]) + sin(_t * 0.65 + float(m["phase"])) * 0.018) * w
+			var my := float(m["y"]) * h
+			var edge_fade := clampf(minf(my / (h * 0.18), (h - my) / (h * 0.18)), 0.0, 1.0)
+			var tw := 0.7 + 0.3 * sin(_t * 2.2 + float(m["phase"]))
+			var col := Color(T.GOLD, float(m["a"]) * edge_fade * tw)
+			draw_circle(Vector2(mx, my), float(m["r"]), col)
+
+
+## Miniature Art Deco Card & Die Crest above the ZOCARI logo: communicates "card + dice noir game" in 1 second.
+class HeroCrest extends Control:
+	const T = preload("res://ui/tokens.gd")
+
+	func _draw() -> void:
+		var cx := size.x * 0.5
+		var cy := size.y * 0.56
+		# Left tilted crimson RAID card
+		draw_set_transform(Vector2(cx - 28.0, cy + 2.0), deg_to_rad(-16.0), Vector2.ONE)
+		draw_rect(Rect2(-12, -16, 24, 32), Color("280c0a"), true)
+		draw_rect(Rect2(-12, -16, 24, 32), Color("d45040"), false, 1.8)
+		draw_circle(Vector2(0, 0), 4.0, T.GOLD)
+		# Right tilted emerald/gold GAMBLER card
+		draw_set_transform(Vector2(cx + 28.0, cy + 2.0), deg_to_rad(16.0), Vector2.ONE)
+		draw_rect(Rect2(-12, -16, 24, 32), Color("142419"), true)
+		draw_rect(Rect2(-12, -16, 24, 32), T.GOLD, false, 1.8)
+		draw_colored_polygon(PackedVector2Array([Vector2(0, -5), Vector2(4, 0), Vector2(0, 5), Vector2(-4, 0)]), T.GOLD)
+		# Center ivory-gold die (showing 6 pips)
+		draw_set_transform(Vector2(cx, cy), 0.0, Vector2.ONE)
+		draw_rect(Rect2(-13, -13, 26, 26), Color("1d150c"), true)
+		draw_rect(Rect2(-13, -13, 26, 26), T.GOLD, false, 2.0)
+		for px in [-5.5, 5.5]:
+			for py in [-6.5, 0.0, 6.5]:
+				draw_circle(Vector2(px, py), 1.9, Color("fff2d8"))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

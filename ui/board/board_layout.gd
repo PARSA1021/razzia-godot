@@ -196,14 +196,36 @@ func on_quality_changed(preset: String) -> void:
 		m.set_shader_parameter("animated", 0.0 if (Settings.reduce_motion or preset in ["BATTERY", "DECK_40"]) else 1.0)
 
 
+func _default_felt_state() -> String:
+	if bool(disp.get("final", false)):
+		return "final"
+	var ahl = state.get("activeHeadline", null)
+	if ahl is Dictionary:
+		var hid: String = str(ahl.get("id", ""))
+		if hid == "BLACKOUT_REVERSE":
+			return "blackout"
+		elif hid == "PROHIBITION_CRACKDOWN":
+			return "crackdown"
+		elif hid == "JAZZ_GALA" or hid == "HIGH_STAKES_NIGHT":
+			return "gala"
+	return ""
+
+
 func _set_felt(state_name: String) -> void:
-	if felt == null or not is_instance_valid(felt) or state_name == felt_state:
+	var target_name := _default_felt_state() if state_name == "" else state_name
+	if felt == null or not is_instance_valid(felt) or target_name == felt_state:
 		return
-	felt_state = state_name
+	felt_state = target_name
 	var m := felt.material as ShaderMaterial
-	if state_name != "":
-		m.set_shader_parameter("tint", FELT_TINTS[state_name])
-	var to := 0.0 if state_name == "" else (0.5 if state_name == "razzia" else 0.38)
+	if target_name != "" and FELT_TINTS.has(target_name):
+		m.set_shader_parameter("tint", FELT_TINTS[target_name])
+	var to := 0.0
+	if target_name == "razzia":
+		to = 0.50
+	elif target_name in ["nego", "end"]:
+		to = 0.38
+	elif target_name in ["final", "blackout", "crackdown", "gala"]:
+		to = 0.28
 	if skip or Settings.reduce_motion:
 		felt_amount = to
 		m.set_shader_parameter("tint_amount", to)

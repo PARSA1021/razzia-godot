@@ -22,6 +22,7 @@ var hit_extend := 0.0                              # px below the card that stil
 var art_mini := false                              # card lying on a venue poster: art + die + player name (BarView sets it)
 var caption := "": set = _set_caption       # small name tag (player name) under compact cards
 var hovering := false
+var _hover_uv := Vector2(0.5, 0.5)
 var lift := 0.0: set = _set_lift                # 0..1 shadow depth, tweened by the hand fan
 var focused := false: set = _set_focused    # keyboard / gamepad focus (distinct from `selected`)
 
@@ -96,6 +97,10 @@ func _has_point(point: Vector2) -> bool:
 
 func _gui_input(event: InputEvent) -> void:
 	if not interactive:
+		return
+	if event is InputEventMouseMotion and hovering and size.x > 1.0 and size.y > 1.0:
+		_hover_uv = Vector2(clampf(event.position.x / size.x, 0.0, 1.0), clampf(event.position.y / size.y, 0.0, 1.0))
+		queue_redraw()
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.double_click:
@@ -189,8 +194,12 @@ func _draw_face(w: float, h: float) -> void:
 	# body + bar-coloured frame (the border colour tells which bar the card belongs to)
 	_sb(Color("1a140d") if not razzia else Color("14100c"), col, 4.0 * k, 9.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, h))
 	if razzia:
-		# police inner warning border matching venue color
-		draw_rect(Rect2(3.5 * k, 3.5 * k, w - 7.0 * k, h - 7.0 * k), Color(col.lightened(0.25), 0.65), false, maxf(1.0, 1.4 * k))
+		# police inner warning border + metallic crimson-gold bevel & corner warning accents
+		draw_rect(Rect2(3.5 * k, 3.5 * k, w - 7.0 * k, h - 7.0 * k), Color(T.DANGER, 0.78), false, maxf(1.2, 1.8 * k))
+		draw_rect(Rect2(5.5 * k, 5.5 * k, w - 11.0 * k, h - 11.0 * k), Color(T.GOLD, 0.35), false, maxf(1.0, 1.0 * k))
+		# Subtle crimson diagonal alert sheen across top-left / bottom-right corners
+		draw_colored_polygon(PackedVector2Array([Vector2(4 * k, 4 * k), Vector2(22 * k, 4 * k), Vector2(4 * k, 22 * k)]), Color(T.DANGER, 0.28))
+		draw_colored_polygon(PackedVector2Array([Vector2(w - 4 * k, h - 4 * k), Vector2(w - 22 * k, h - 4 * k), Vector2(w - 4 * k, h - 22 * k)]), Color(T.DANGER, 0.28))
 	# header
 	var hf := T.font("title", 700)
 	var header_rect := Rect2(5 * k, 5 * k, w - 10 * k, 22 * k)
@@ -271,6 +280,25 @@ func _draw_face(w: float, h: float) -> void:
 			v_sz -= 1
 		draw_string(tf, Vector2(ix + isz + 4.0 * k + 1, iy + 15.0 * k + 1), v_name, HORIZONTAL_ALIGNMENT_LEFT, avail_w, v_sz, Color(0, 0, 0, 0.85))
 		draw_string(tf, Vector2(ix + isz + 4.0 * k, iy + 15.0 * k), v_name, HORIZONTAL_ALIGNMENT_LEFT, avail_w, v_sz, T.GOLD)
+
+	# Tactile foil specular sheen on hovered / selected playable cards (event-driven, zero idle cost)
+	if interactive and (hovering or selected) and not locked:
+		var sx: float = lerpf(0.18, 0.82, _hover_uv.x if hovering else 0.35) * w
+		var band_w: float = w * 0.24
+		var skew: float = h * 0.28
+		var sheen_col := Color("ffe8a6", 0.16 if selected else 0.13) if not razzia else Color("ff9e8a", 0.16)
+		var x1 := clampf(sx - band_w * 0.5, 4.0 * k, w - 4.0 * k)
+		var x2 := clampf(sx + band_w * 0.5, 4.0 * k, w - 4.0 * k)
+		var x3 := clampf(sx + band_w * 0.5 - skew, 4.0 * k, w - 4.0 * k)
+		var x4 := clampf(sx - band_w * 0.5 - skew, 4.0 * k, w - 4.0 * k)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(x1, 4.0 * k),
+			Vector2(x2, 4.0 * k),
+			Vector2(x3, h - 4.0 * k),
+			Vector2(x4, h - 4.0 * k),
+		]), sheen_col)
+		# Crisp top edge highlight catchlight
+		draw_line(Vector2(8.0 * k, 4.0 * k), Vector2(w - 8.0 * k, 4.0 * k), Color(1.0, 0.96, 0.84, 0.38), maxf(1.0, 1.4 * k))
 
 
 func _draw_police_star(center: Vector2, r: float, color: Color) -> void:

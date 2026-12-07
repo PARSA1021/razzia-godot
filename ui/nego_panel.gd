@@ -1393,29 +1393,39 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 			var rx_col: Color = T.TEXT_DIM
 			var face_rot := 0.0
 			var face_mod := Color.WHITE
+			var face_emo := "NEUTRAL"
+			var face_scale := Vector2.ONE
 
 			if ratio < 0.75:
 				rx_col = T.DANGER
-				face_rot = -3.5
-				face_mod = Color(1.0, 0.78, 0.78)
+				face_rot = -4.0
+				face_mod = Color(1.04, 0.76, 0.76)
+				face_emo = "ANGRY"
+				face_scale = Vector2(1.04, 1.04)
 				var lines := [tr("장난하나? 결투를 원하는 건가?"), tr("이딴 푼돈으로 날 매수하겠다고?"), tr("장부를 덮고 결투로 가지.")]
 				rx_line = lines[absi(s_seed + int(n["symbols"][o])) % lines.size()]
 			elif ratio < 1.10:
 				rx_col = Color("e0b468")
 				face_rot = 0.0
 				face_mod = Color.WHITE
+				face_emo = "NERVOUS"
 				var lines := [tr("흠... 고민되는 제안이군."), tr("장부를 좀 더 꼼꼼히 봐야겠어."), tr("만족스럽진 않지만... 생각해보지.")]
 				rx_line = lines[absi(s_seed + int(n["symbols"][o])) % lines.size()]
 			else:
 				rx_col = T.OK
 				face_rot = 2.0
 				face_mod = Color(1.06, 1.06, 1.0)
+				face_emo = "CONFIDENT"
+				face_scale = Vector2(1.06, 1.06)
 				var lines := [tr("합리적인 제안이군."), tr("이 정도면 서로 웃으며 악수할 수 있지."), tr("신사적인 거래야.")]
 				rx_line = lines[absi(s_seed + int(n["symbols"][o])) % lines.size()]
 
 			if _row_faces.has(o) and is_instance_valid(_row_faces[o]):
 				_row_faces[o].rotation_degrees = face_rot
 				_row_faces[o].modulate = face_mod
+				_row_faces[o].scale = face_scale
+				if "emotion" in _row_faces[o]:
+					_row_faces[o].emotion = face_emo
 
 			if reaction_labels.has(o) and is_instance_valid(reaction_labels[o]):
 				reaction_labels[o].text = "\"%s\"" % rx_line

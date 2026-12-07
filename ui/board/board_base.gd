@@ -170,11 +170,15 @@ var _tutorial_halted := false
 
 ## ===================================================================== layout
 
-## State tint of the felt: the whole table subtly shifts mood (police blue/red, tense amber, gold at the end).
+## State tint of the felt: the whole table subtly shifts mood (police blue/red, tense amber, gold at the end, climax & headlines).
 const FELT_TINTS := {
 	"razzia": Color("1b3a6b"),
 	"nego": Color("6b4a14"),
 	"end": Color("7a5f1c"),
+	"final": Color("691c18"),
+	"blackout": Color("101b3d"),
+	"crackdown": Color("591722"),
+	"gala": Color("6b4f18"),
 }
 
 

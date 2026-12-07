@@ -41,6 +41,7 @@ func _play_event(ev: Dictionary) -> void:
 			Audio.play("final_round")
 			Audio.intensity(1)                 # the last round keeps a quiet tension bed under the music
 			disp["final"] = true
+			_set_felt("")
 			_update_hud()
 			_now("FINAL ROUND — 마지막 라운드입니다")
 			await _wait(0.7)
@@ -152,6 +153,7 @@ func _play_event(ev: Dictionary) -> void:
 			var hl_desc: String = str(ev.get("desc_en" if Settings.language == "en" else "desc_ko", ""))
 			if nego != null and is_instance_valid(nego):
 				nego.state_headline_id = str(ev.get("headlineId", ""))
+			_set_felt("")
 			var taxed_pid: String = str(ev.get("taxedPlayerId", ""))
 			if taxed_pid != "" and disp["money"].has(taxed_pid):
 				_set_player_money(taxed_pid, maxi(0, int(disp["money"][taxed_pid]) - 10000), 0.3)
@@ -243,6 +245,7 @@ func _ev_round_started(ev: Dictionary) -> void:
 	strip_views.clear()
 	my_selected_id = ""
 	_clear_highlights()
+	_set_felt("")
 	_update_hud()
 	_now_live(func(): return tr("ROUND %d — %s 딜러") % [int(ev["round"]), _nm(ev["croupierId"])])
 	if int(ev["round"]) == 1:

@@ -500,8 +500,43 @@ func _draw_card_mode() -> void:
 	var money_str := T.money(int(round(shown)))
 	_text(money_str, Vector2(0, vault_rect.position.y + 30.0 * k), mf, ms, T.GOLD.lerp(Color.WHITE, flash * 0.6), w, HORIZONTAL_ALIGNMENT_CENTER)
 
-	# Money clip badge with card count
+	# Money clip badge with card count + physical casino chip stacks flanking it
 	_draw_money_badge(Vector2(w / 2.0, vault_rect.position.y + 50.0 * k), k, true)
+	_draw_chip_stacks(vault_rect, int(round(shown)), k)
+
+
+## Visualizes the pot physically as layered golden & emerald casino chips flanking the vault badge (1~5 tiers).
+func _draw_chip_stacks(vault_rect: Rect2, amount: int, k: float) -> void:
+	if amount < 5000:
+		return
+	var tier := clampi(1 + int(amount / 20000), 1, 5)
+	var cw := 16.0 * k
+	var ch := 4.4 * k
+	var step_y := 3.1 * k
+	var base_y := vault_rect.end.y - 7.5 * k
+	var left_x := vault_rect.position.x + 16.0 * k
+	var right_x := vault_rect.end.x - 16.0 * k
+	# Left stack (golden casino chips) + Right stack (greenback/brass chips for big pots >= $20k)
+	var stacks := [[left_x, tier, T.GOLD, Color("7a5a18")]]
+	if tier >= 2:
+		stacks.append([right_x, maxi(1, tier - 1), Color("58d68d"), Color("1c5230")])
+	if tier >= 4:
+		stacks.append([left_x + cw * 0.92, tier - 2, Color("f0c975"), Color("6e4d12")])
+		stacks.append([right_x - cw * 0.92, tier - 2, T.GOLD, Color("7a5a18")])
+	for st in stacks:
+		var sx: float = float(st[0])
+		var cnt: int = int(st[1])
+		var top_col: Color = st[2]
+		var rim_col: Color = st[3]
+		for i in range(cnt):
+			var cy := base_y - float(i) * step_y
+			var r_bot := Rect2(sx - cw * 0.5, cy - ch * 0.3, cw, ch)
+			var r_top := Rect2(sx - cw * 0.5, cy - ch * 0.6, cw, ch * 0.72)
+			_sb(rim_col, Color(0, 0, 0, 0.55), maxf(0.8, 0.9 * k), ch * 0.45).draw(get_canvas_item(), r_bot)
+			_sb(top_col, Color(1, 0.97, 0.85, 0.45), maxf(0.8, 0.8 * k), ch * 0.45).draw(get_canvas_item(), r_top)
+			# Center casino stripe accent on top chip
+			if i == cnt - 1:
+				draw_line(Vector2(sx - cw * 0.22, cy - ch * 0.25), Vector2(sx + cw * 0.22, cy - ch * 0.25), Color(0.12, 0.09, 0.04, 0.55), maxf(1.0, 1.1 * k))
 
 
 ## Banknote strap / money clip badge showing number of money cards
