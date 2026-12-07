@@ -44,8 +44,8 @@ const RELICS := {
 		"type": "INFO",
 		"rarity": "UNCOMMON",
 		"price": 10000,
-		"desc": "각 라운드 카드 선택 시, AI 1명이 방문할 술집 위치를 사전 입수합니다.",
-		"desc_en": "Reveals the destination bar of 1 AI player before you choose your card.",
+		"desc": "각 라운드 카드 선택 시, 라이벌 1명이 방문할 술집 위치를 사전 입수합니다.",
+		"desc_en": "Reveals the destination bar of 1 rival before you choose your card.",
 	},
 	"swiss_account": {
 		"id": "swiss_account",

@@ -448,6 +448,11 @@ func _ev_game_ended(ev: Dictionary) -> void:
 		for id in new_achievements:
 			ach.add_child(W.label("%s — %s" % [tr(Records.ACHIEVEMENTS[id][0]), tr(Records.ACHIEVEMENTS[id][1])], int(14 * u), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600))
 		vb.add_child(ach)
+	var RelicMgr = preload("res://engine/relic_manager.gd")
+	if not RelicMgr.is_relic_mode(state):
+		var synd_tip := W.label(tr("다음엔 14종 유물과 시카고 호외가 기다리는 '신디케이트 런'에 도전해 보세요!"), int(13 * u), Color(T.GOLD, 0.9), "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
+		synd_tip.autowrap_mode = TextServer.AUTOWRAP_WORD
+		vb.add_child(synd_tip)
 	var again := W.button(tr("한 판 더"), "primary", int(21 * u), Vector2(200.0 * u, 54.0 * u))
 	again.name = "RematchButton"
 	var menu := W.button(tr("메인 메뉴"), "secondary", int(18 * u), Vector2(170.0 * u, 54.0 * u))

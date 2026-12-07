@@ -55,11 +55,12 @@ func _process(_d: float) -> bool:
 
 func _run() -> void:
 	Settings.load_settings()
-	var saved := [Settings.music_on, Settings.sfx_on, Settings.dialogue_on, Settings.tutorial_done, Settings.speed_name, Settings.theme, Settings.language, Settings.last_game_mode]
+	var saved := [Settings.music_on, Settings.sfx_on, Settings.dialogue_on, Settings.tutorial_done, Settings.speed_name, Settings.theme, Settings.language, Settings.last_game_mode, Settings.coach_on]
 	Settings.music_on = false
 	Settings.sfx_on = false
 	Settings.dialogue_on = false
 	Settings.tutorial_done = true
+	Settings.coach_on = false
 	Settings.speed_name = "FAST"
 	Settings.set_language("ko")
 	Settings.theme = "noir"
@@ -189,11 +190,20 @@ func _run() -> void:
 			await _frames(10)
 			continue
 		if game.nego != null and game.nego.visible:
+			var clicked_nego := false
 			for b in game.nego._action_box.find_children("*", "Button", true, false):
-				if b.is_visible_in_tree() and not b.disabled and ("제안 전달" in b.text or "수락" in b.text or "주사위" in b.text or "결과 확인" in b.text):
+				if not b.is_visible_in_tree() or b.disabled:
+					continue
+				var txt: String = str(b.text)
+				for lbl in b.find_children("*", "Label", true, false):
+					txt += " " + str(lbl.text)
+				if "제안 전달" in txt or "수락" in txt or "주사위" in txt or "결과 확인" in txt:
 					await _click(b)
 					await _frames(8)
+					clicked_nego = true
 					break
+			if clicked_nego:
+				continue
 			continue
 		if game._awaiting_bar:
 			await _click(game.bar_views[game.bar_order[0]])
@@ -221,6 +231,7 @@ func _run() -> void:
 	Settings.theme = saved[5]
 	Settings.set_language(saved[6])
 	Settings.last_game_mode = saved[7]
+	Settings.coach_on = saved[8]
 	Settings.save_settings()
 	SaveStore.clear()
 	print("QA RELIC & MENU: checks=%d failed=%d -> %s" % [checks, fails.size(), "PASS" if fails.is_empty() else "FAIL"])

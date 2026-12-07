@@ -41,7 +41,7 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 	var labels: Array = []
 	var pages: Array = []
 
-	# --- 게임
+	# --- 게임 (심플 4줄 구성 + 선택적 세부 조정)
 	var g := _page(u)
 	if not menu:
 		var lgseg := W.segmented(["한국어", "English"], 0 if Settings.language == "ko" else 1, func(i):
@@ -56,31 +56,66 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 			if b is Button:
 				b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED     # each language names itself
 		g.add_child(_row(u, "언어", lgseg))
-	if menu:
-		g.add_child(_row(u, "연출 속도", W.segmented(["보통 (1.0x)", "빠르게 (2.0x)"], 1 if Settings.speed_name == "FAST" else 0, func(i):
-			Settings.speed_name = "FAST" if i == 1 else "NORMAL"
-			Settings.save_settings(), int(16 * u))))
-	g.add_child(_row(u, "모션 줄이기", W.segmented(["OFF", "ON  (움직임만 줄임)"], 1 if Settings.reduce_motion else 0, func(i):
-		Settings.reduce_motion = i == 1
+
+	# ① 진행 스타일 1줄 프리셋 (연출 속도 + 대화 + 상대 결투 + 라운드 정산을 하나로 통합)
+	var style_idx := 1
+	if Settings.speed_name == "FAST" or Settings.nonstop_tempo:
+		style_idx = 2
+	elif Settings.dialogue_on and Settings.dialogue_mid and Settings.ai_duel_mode == "FULL":
+		style_idx = 0
+	var style_desc := W.label("", int(13 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+	style_desc.autowrap_mode = TextServer.AUTOWRAP_WORD
+	style_desc.custom_minimum_size = Vector2(380.0 * u, 0)
+	var set_style_desc := func(idx: int) -> void:
+		if idx == 0:
+			style_desc.text = T.t("스토리: 모든 대화와 결투 연출을 여유롭게 감상합니다.")
+		elif idx == 2:
+			style_desc.text = T.t("쾌속: 2배속 연출·논스톱 라운드 정산으로 속도감 있게 플레이합니다.")
+		else:
+			style_desc.text = T.t("표준: 핵심 연출만 깔끔하게 유지하는 추천 밸런스입니다.")
+	set_style_desc.call(style_idx)
+
+	g.add_child(_row(u, "진행 스타일", W.segmented(["스토리", "표준 (추천)", "쾌속"], style_idx, func(i):
+		if i == 0:
+			Settings.speed_name = "NORMAL"
+			Settings.dialogue_on = true
+			Settings.dialogue_mid = true
+			Settings.ai_duel_mode = "FULL"
+			Settings.nonstop_tempo = false
+		elif i == 2:
+			Settings.speed_name = "FAST"
+			Settings.dialogue_on = false
+			Settings.dialogue_mid = false
+			Settings.ai_duel_mode = "COMPACT"
+			Settings.nonstop_tempo = true
+		else:
+			Settings.speed_name = "NORMAL"
+			Settings.dialogue_on = true
+			Settings.dialogue_mid = false
+			Settings.ai_duel_mode = "COMPACT"
+			Settings.nonstop_tempo = false
+		Settings.save_settings()
+		set_style_desc.call(i), int(15 * u))))
+	g.add_child(style_desc)
+
+	# ② 플레이 가이드 (초보자 힌트 + 처음 안내 통합)
+	var guide_on: bool = Settings.beginner_hints or Settings.coach_on
+	g.add_child(_row(u, "플레이 가이드", W.segmented(["ON", "OFF"], 0 if guide_on else 1, func(i):
+		var on: bool = int(i) == 0
+		Settings.beginner_hints = on
+		Settings.coach_on = on
+		Settings.save_settings(), int(15 * u))))
+
+	# ③ 편안한 화면 (모션 줄이기 + 화면 흔들림 통합)
+	g.add_child(_row(u, "편안한 화면", W.segmented(["기본", "모션 최소"], 1 if Settings.reduce_motion else 0, func(i):
+		var calm: bool = int(i) == 1
+		Settings.reduce_motion = calm
+		Settings.screen_shake = not calm
 		Settings.save_settings()
 		if tree != null:
 			tree.call_group("quality_listeners", "on_quality_changed", Settings.quality_effective), int(15 * u))))
-	g.add_child(_row(u, "대화 장면", W.segmented(["전체", "핵심만", "OFF"], 2 if not Settings.dialogue_on else (0 if Settings.dialogue_mid else 1), func(i):
-		Settings.dialogue_on = i != 2
-		Settings.dialogue_mid = i == 0
-		Settings.save_settings(), int(15 * u))))
-	g.add_child(_row(u, "다른 플레이어 결투", W.segmented(["축약", "크게 보기"], 0 if Settings.ai_duel_mode == "COMPACT" else 1, func(i):
-		Settings.ai_duel_mode = "COMPACT" if i == 0 else "FULL"
-		Settings.save_settings(), int(15 * u))))
-	g.add_child(_row(u, "라운드 정산", W.segmented(["상세 보기", "논스톱 (빠름)"], 1 if Settings.nonstop_tempo else 0, func(i):
-		Settings.nonstop_tempo = i == 1
-		Settings.save_settings(), int(15 * u))))
-	g.add_child(_row(u, "화면 흔들림", W.segmented(["ON", "OFF"], 0 if Settings.screen_shake else 1, func(i):
-		Settings.screen_shake = i == 0
-		Settings.save_settings(), int(15 * u))))
-	g.add_child(_row(u, "초보자 힌트", W.segmented(["OFF", "ON"], 1 if Settings.beginner_hints else 0, func(i):
-		Settings.beginner_hints = i == 1
-		Settings.save_settings(), int(15 * u))))
+
+	# ④ 비주얼 테마 (메뉴에서 즉시 전환)
 	if menu:
 		g.add_child(_row(u, "테마", W.segmented(["누아르", "서커스"], 0 if Settings.theme == "noir" else 1, func(i):
 			Settings.theme = "noir" if i == 0 else "circus"
@@ -88,15 +123,34 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 			Settings.save_settings()
 			var on_theme = ctx.get("on_theme", Callable())
 			if on_theme is Callable and (on_theme as Callable).is_valid():
-				(on_theme as Callable).call(), int(16 * u))))
-		g.add_child(_row(u, "처음 안내", W.segmented(["ON", "OFF"], 0 if Settings.coach_on else 1, func(i):
-			Settings.coach_on = i == 0
-			Settings.save_settings(), int(16 * u))))
-	var rmh := W.label("모션 줄이기를 켜면 카드 이동·깜빡임 연출이 줄어 진행이 빨라져요. 평소엔 OFF 권장.", int(13 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
-	rmh.autowrap_mode = TextServer.AUTOWRAP_WORD
-	rmh.custom_minimum_size = Vector2(380.0 * u, 0)
-	g.add_child(rmh)
-	labels.append("게임 진행")
+				(on_theme as Callable).call(), int(15 * u))))
+
+	# 세부 조정 (기본 접힘 — 원할 때만 개별 토글)
+	var adv_box := VBoxContainer.new()
+	adv_box.add_theme_constant_override("separation", int(8 * u))
+	adv_box.visible = false
+	adv_box.add_child(_row(u, "연출 속도", W.segmented(["보통 (1.0x)", "빠르게 (2.0x)"], 1 if Settings.speed_name == "FAST" else 0, func(i):
+		Settings.speed_name = "FAST" if i == 1 else "NORMAL"
+		Settings.save_settings(), int(14 * u))))
+	adv_box.add_child(_row(u, "대화 장면", W.segmented(["전체", "핵심만", "OFF"], 2 if not Settings.dialogue_on else (0 if Settings.dialogue_mid else 1), func(i):
+		Settings.dialogue_on = i != 2
+		Settings.dialogue_mid = i == 0
+		Settings.save_settings(), int(14 * u))))
+	adv_box.add_child(_row(u, "상대 결투", W.segmented(["축약", "크게 보기"], 0 if Settings.ai_duel_mode == "COMPACT" else 1, func(i):
+		Settings.ai_duel_mode = "COMPACT" if i == 0 else "FULL"
+		Settings.save_settings(), int(14 * u))))
+	adv_box.add_child(_row(u, "라운드 정산", W.segmented(["상세 보기", "논스톱 (빠름)"], 1 if Settings.nonstop_tempo else 0, func(i):
+		Settings.nonstop_tempo = i == 1
+		Settings.save_settings(), int(14 * u))))
+
+	var adv_toggle := W.button(T.t("세부 조정 펼치기 ▾"), "ghost", int(13 * u), Vector2(0, 32 * u))
+	adv_toggle.pressed.connect(func():
+		adv_box.visible = not adv_box.visible
+		adv_toggle.text = T.t("세부 조정 접기 ▴") if adv_box.visible else T.t("세부 조정 펼치기 ▾"))
+	g.add_child(adv_toggle)
+	g.add_child(adv_box)
+
+	labels.append("게임")
 	pages.append(g)
 
 	# --- 소리

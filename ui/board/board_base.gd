@@ -373,6 +373,19 @@ func _update_relic_tray() -> void:
 		relic_tray.add_child(badge)
 
 
+func _update_hot_bars() -> void:
+	var max_m := 0
+	for bid in bar_views:
+		var m := int(disp.get("bar_money", {}).get(bid, 0))
+		if m > max_m:
+			max_m = m
+	for bid in bar_views:
+		var bv: BarView = bar_views[bid]
+		if is_instance_valid(bv):
+			var m := int(disp.get("bar_money", {}).get(bid, 0))
+			bv.is_hot = (max_m >= 25000 and m == max_m)
+
+
 func _set_bar_money(id: String, amount: int, dur: float = 0.25) -> void:
 	disp["bar_money"][id] = amount
 	var bv: BarView = bar_views[id]
@@ -382,6 +395,7 @@ func _set_bar_money(id: String, amount: int, dur: float = 0.25) -> void:
 			bv.set_extra(0, "")          # paid out: this round's extra money has left the venue with the rest
 	bv.money_cards = int(disp["bar_cards"][id])
 	bv.set_money(amount, Settings.dur(dur) if not skip else 0.0)
+	_update_hot_bars()
 	_update_hud()
 
 

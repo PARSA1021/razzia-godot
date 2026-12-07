@@ -147,7 +147,7 @@ func _build_content() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.add_child(center)
 	var left := _build_left()
-	left.custom_minimum_size = Vector2(minf(480.0, maxf(320.0, size.x - 56.0)), 0)
+	left.custom_minimum_size = Vector2(minf(500.0, maxf(320.0, size.x - 56.0)), 0)
 	center.add_child(left)
 	
 	if not keep_card_in_modal:
@@ -245,84 +245,94 @@ func _build_left() -> Control:
 	orn.custom_minimum_size = Vector2(0, 14)
 	logo_box.add_child(orn)
 	
-	logo_box.add_child(W.label(T.t("시카고 루프의 마지막 한 판"), 16, T.BRASS, "title", HORIZONTAL_ALIGNMENT_CENTER, 700))
-	var sub := W.label(T.t("여섯 술집, 한 번의 단속 · 3~8인 카드 게임"), 14, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 500)
-	logo_box.add_child(sub)
+	logo_box.add_child(W.label(T.t("시카고의 6개 술집, 단 한 장의 카드로 승부하세요"), 15, T.BRASS, "title", HORIZONTAL_ALIGNMENT_CENTER, 700))
 	v.add_child(logo_box)
 	
 	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 8)
+	gap.custom_minimum_size = Vector2(0, 10)
 	v.add_child(gap)
 	
 	var first: Button = null
 	
-	# ① QUICK START (가장 크고 눈에 띄게, 기본 포커스)
-	var quick_start := W.button(T.t("빠른 시작"), "primary", 22, Vector2(0, 62))
+	# ① 단일 메인 플레이 버튼 (첫 화면의 시선을 한 곳에 집중)
+	var play_text := T.t("첫 게임 시작") if not Settings.tutorial_done else T.t("게임 시작")
+	var quick_start := W.button(play_text, "primary", 23, Vector2(0, 64))
 	quick_start.name = "NewGameButton"
 	quick_start.pressed.connect(_on_quick_start)
 	v.add_child(quick_start)
 	first = quick_start
 
-	# ①-b SYNDICATE RUN (유물 14종 + 시카고 호외 신문 + 원한 시스템 — 1클릭 진입)
-	var synd_btn := W.button(T.t("신디케이트 런 · 유물 & 호외"), "active", 18, Vector2(0, 52))
-	synd_btn.name = "SyndicateButton"
-	synd_btn.pressed.connect(_on_syndicate_start)
-	v.add_child(synd_btn)
-	
-	if not Settings.tutorial_done:
-		var tut_hint := W.label(T.t("처음이라면 튜토리얼을 추천해요 (3분)"), 13, Color(T.GOLD, 0.95), "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
-		v.add_child(tut_hint)
-	
 	# ② 이어하기 (저장된 게임이 있을 때만 표시)
 	var any := SaveStore.any_save()
 	if any:
-		var c := W.button(T.t("이어하기"), "secondary", 19, Vector2(0, 52))
+		var c := W.button(T.t("이어하기"), "secondary", 18, Vector2(0, 48))
 		c.name = "ContinueButton"
 		c.pressed.connect(_show_slots)
 		v.add_child(c)
-	
-	# ③ 튜토리얼
-	var tut_btn := W.button(T.t("튜토리얼"), "secondary", 18, Vector2(0, 48))
+
+	# ③ 신디케이트 런 · 맞춤 게임 (2열 컴팩트 행)
+	var mode_row := HBoxContainer.new()
+	mode_row.add_theme_constant_override("separation", 10)
+
+	var synd_btn := W.button(T.t("★ 신디케이트 런"), "active", 16, Vector2(0, 48))
+	synd_btn.name = "SyndicateButton"
+	synd_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	synd_btn.pressed.connect(_on_syndicate_start)
+	mode_row.add_child(synd_btn)
+
+	var custom_btn := W.button(T.t("맞춤 게임"), "secondary", 16, Vector2(0, 48))
+	custom_btn.name = "CustomGameButton"
+	custom_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	custom_btn.pressed.connect(_show_custom_game)
+	mode_row.add_child(custom_btn)
+
+	v.add_child(mode_row)
+
+	var sub_hint_txt := T.t("처음이라면 튜토리얼(3분)으로 바로 익혀보세요") if not Settings.tutorial_done else T.t("신디케이트 런: 14종 암시장 유물 · 시카고 호외 · 원한 현상금")
+	var sub_hint := W.label(sub_hint_txt, 12, Color(T.GOLD, 0.88) if not Settings.tutorial_done else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 500)
+	sub_hint.autowrap_mode = TextServer.AUTOWRAP_WORD
+	v.add_child(sub_hint)
+
+	var gap2 := Control.new()
+	gap2.custom_minimum_size = Vector2(0, 4)
+	v.add_child(gap2)
+
+	# ④ 하단 유틸리티 바 (4열 컴팩트)
+	var util_row := HBoxContainer.new()
+	util_row.add_theme_constant_override("separation", 8)
+
+	var tut_btn := W.button(T.t("튜토리얼"), "secondary", 14, Vector2(0, 42))
 	tut_btn.name = "TutorialButton"
+	tut_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tut_btn.pressed.connect(func():
 		Audio.play("card_snap")
 		tutorial_requested.emit(_config())
 	)
-	v.add_child(tut_btn)
-	
-	# ④ 사용자 지정 게임
-	var custom_btn := W.button(T.t("사용자 지정 게임"), "secondary", 18, Vector2(0, 48))
-	custom_btn.name = "CustomGameButton"
-	custom_btn.pressed.connect(_show_custom_game)
-	v.add_child(custom_btn)
-	
-	# ⑤ 게임 방법 및 기록
-	var util_row := HBoxContainer.new()
-	util_row.add_theme_constant_override("separation", 10)
-	
-	var how := W.button(T.t("게임 방법"), "secondary", 16, Vector2(0, 44))
+	util_row.add_child(tut_btn)
+
+	var how := W.button(T.t("게임 방법"), "secondary", 14, Vector2(0, 42))
 	how.name = "HowToPlayButton"
 	how.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	how.pressed.connect(_toggle_help)
 	util_row.add_child(how)
-	
-	var rec := W.button(T.t("기록"), "secondary", 16, Vector2(0, 44))
+
+	var rec := W.button(T.t("기록"), "secondary", 14, Vector2(0, 42))
 	rec.name = "RecordsButton"
 	rec.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rec.pressed.connect(func(): add_child(RecordsScreen.new()))
 	util_row.add_child(rec)
-	
-	v.add_child(util_row)
-	
-	# ⑥ 설정
-	var settings_btn := W.button(T.t("설정"), "secondary", 17, Vector2(0, 46))
+
+	var settings_btn := W.button(T.t("설정"), "secondary", 14, Vector2(0, 42))
 	settings_btn.name = "SettingsButton"
+	settings_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	settings_btn.pressed.connect(_show_settings)
-	v.add_child(settings_btn)
-	
-	# ⑦ 종료 (PC에서만)
+	util_row.add_child(settings_btn)
+
+	v.add_child(util_row)
+
+	# ⑤ 종료 (PC에서만 — 초미니 링크)
 	if OS.get_name() in ["macOS", "Windows", "Linux", "FreeBSD"] and not OS.has_feature("mobile"):
-		var quit_btn := W.button(T.t("게임 종료"), "ghost", 15, Vector2(0, 38))
+		var quit_btn := W.button(T.t("게임 종료"), "ghost", 14, Vector2(0, 34))
 		quit_btn.name = "QuitButton"
 		quit_btn.pressed.connect(func(): get_tree().quit())
 		v.add_child(quit_btn)
@@ -464,14 +474,25 @@ func _build_card() -> Control:
 	head_row.add_child(_chip("CHICAGO 1920s", Color(T.BRASS, 0.8), 11))
 	v.add_child(head_row)
 	v.add_child(W.rule(1.0, 1))
-	# players: seat dots + − / +
+	# players: quick presets + − / + fine control
 	var pr := VBoxContainer.new()
 	pr.add_theme_constant_override("separation", 8)
+	var preset_row := HBoxContainer.new()
+	preset_row.add_theme_constant_override("separation", 8)
+	for pp in [[3, T.t("3인 · 빠른 판")], [4, T.t("4인 · 추천")], [6, T.t("6인 · 치열함")]]:
+		var pb := W.button(str(pp[1]), "secondary", 13, Vector2(0, 34))
+		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var cnt: int = int(pp[0])
+		pb.pressed.connect(func():
+			Audio.play("click")
+			_set_count(cnt))
+		preset_row.add_child(pb)
+	pr.add_child(preset_row)
 	var prow := HBoxContainer.new()
 	prow.add_theme_constant_override("separation", 10)
-	var minus := W.button("−", "secondary", 26, Vector2(56, 50))
-	var plus := W.button("+", "secondary", 26, Vector2(56, 50))
-	_count_label = W.label("", 22, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
+	var minus := W.button("−", "secondary", 26, Vector2(56, 46))
+	var plus := W.button("+", "secondary", 26, Vector2(56, 46))
+	_count_label = W.label("", 20, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
 	_count_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	minus.pressed.connect(func(): _set_count(player_count - 1))
@@ -481,7 +502,7 @@ func _build_card() -> Control:
 	prow.add_child(plus)
 	pr.add_child(prow)
 	_dots = SeatDots.new()
-	_dots.custom_minimum_size = Vector2(0, 32)
+	_dots.custom_minimum_size = Vector2(0, 28)
 	pr.add_child(_dots)
 	_roster_lbl = W.label("", 12, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 500)
 	_roster_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -493,7 +514,7 @@ func _build_card() -> Control:
 	var dkeys := ["EASY", "NORMAL", "HARD"]
 	var dhint := W.label(_diff_hint(difficulty), 13, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 500)
 	dhint.autowrap_mode = TextServer.AUTOWRAP_WORD
-	v.add_child(_row("AI 난이도", W.segmented(["쉬움", "보통", "어려움"], maxi(0, dkeys.find(difficulty)), func(i):
+	v.add_child(_row("라이벌 수준", W.segmented(["쉬움", "보통", "어려움"], maxi(0, dkeys.find(difficulty)), func(i):
 		difficulty = dkeys[i]
 		dhint.text = _diff_hint(difficulty), 16)))
 	v.add_child(dhint)
@@ -501,7 +522,7 @@ func _build_card() -> Control:
 	mode_hint.autowrap_mode = TextServer.AUTOWRAP_WORD
 	v.add_child(_row("게임 모드", W.segmented([T.t("클래식"), T.t("유물 모드")], 0 if game_mode == "CLASSIC" else 1, func(i):
 		game_mode = "CLASSIC" if i == 0 else "RELIC"
-		mode_hint.text = T.t("정통 1920s 시카고 룰") if game_mode == "CLASSIC" else T.t("라운드 사이 암시장에서 유물 구매 & 빌드업")
+		mode_hint.text = T.t("정통 1920s 시카고 룰") if game_mode == "CLASSIC" else T.t("14종 암시장 유물 · 시카고 호외 · 원한 현상금")
 	, 16)))
 	v.add_child(mode_hint)
 	# my name at the table (personal only: the rules, the seats and the saves of other games are not touched)
@@ -594,7 +615,7 @@ func _set_count(n: int) -> void:
 func _refresh() -> void:
 	if _count_label == null or not is_instance_valid(_count_label):
 		return
-	_count_label.text = T.t("%d명  (나 + AI %d)") % [player_count, player_count - 1]
+	_count_label.text = T.t("%d명  (나 + 라이벌 %d명)") % [player_count, player_count - 1]
 	if _dots != null and is_instance_valid(_dots):
 		_dots.count = player_count
 	if _roster_lbl != null and is_instance_valid(_roster_lbl):
@@ -605,11 +626,11 @@ func _refresh() -> void:
 		_roster_lbl.text = " · ".join(who)
 	if _rule_hint != null and is_instance_valid(_rule_hint):
 		if player_count == 3:
-			_rule_hint.text = T.t("3인: 술집 4곳(Lincoln's, Jazz House 제외), 돈 카드 5장 분배, 빠른 게임 (RULE-030)")
+			_rule_hint.text = T.t("술집 4곳 · 약 5분 만에 끝나는 속도감 있는 한 판")
 		elif player_count <= 6:
-			_rule_hint.text = T.t("4~6인: 술집 6곳, 돈 카드 7장 분배, 18장 제외, 결투 토너먼트 (RULE-029)")
+			_rule_hint.text = T.t("술집 6곳 · 눈치싸움과 결투가 균형 잡힌 정통 테이블")
 		else:
-			_rule_hint.text = T.t("7~8인: 술집 6곳, 전체 카드 사용, 돈 카드 7장 분배 (RULE-031)")
+			_rule_hint.text = T.t("술집 6곳 · 전 좌석이 가득 차는 대혼전 마피아 테이블")
 
 
 func _config() -> Dictionary:
@@ -651,7 +672,7 @@ func _show_custom_game() -> void:
 	if has_node("CustomGameModal"):
 		return
 	var vb := _modal("CustomGameModal")
-	vb.add_child(W.label(T.t("사용자 지정 게임"), 22, T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 800))
+	vb.add_child(W.label(T.t("맞춤 게임"), 22, T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 800))
 	if _custom_card == null or not is_instance_valid(_custom_card):
 		_custom_card = _build_card()
 	if _custom_card.get_parent() != null:

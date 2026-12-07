@@ -16,6 +16,7 @@ var money := 0                   # target amount (engine truth as last replayed)
 var shown := 0.0                 # animated amount
 var money_cards := 0: set = _set_money_cards
 var highlight := false: set = _set_highlight
+var is_hot := false: set = _set_is_hot
 var clickable := false: set = _set_clickable
 var flash := 0.0: set = _set_flash
 var venue_h := 200.0             # card mode: height of the venue card, the rest of `size.y` holds the stack
@@ -58,6 +59,12 @@ func _set_highlight(v: bool) -> void:
 	highlight = v
 	queue_redraw()
 	_redraw_tag()
+
+
+func _set_is_hot(v: bool) -> void:
+	if is_hot != v:
+		is_hot = v
+		queue_redraw()
 
 
 func set_extra(amount: int, by: String) -> void:
@@ -388,6 +395,8 @@ func _draw_card_mode() -> void:
 	_sb(Color(0, 0, 0, 0.55), Color(0, 0, 0, 0), 0, 9.0 * k).draw(get_canvas_item(), Rect2(2.5 * k, 4.5 * k, w, vh))
 
 	# 2. Signature venue aura & targeting glow
+	if is_hot and money >= 25000 and not highlight:
+		_sb(Color(0, 0, 0, 0), Color(T.GOLD, 0.24), 4.0 * k, 11.0 * k).draw(get_canvas_item(), Rect2(-3 * k, -3 * k, w + 6 * k, vh + 6 * k))
 	if highlight or flash > 0.0 or (clickable and hovering):
 		# Outer diffuse club-color bloom
 		_sb(Color(0, 0, 0, 0), Color(col, 0.40 + 0.35 * flash), 7.0 * k, 13.0 * k).draw(get_canvas_item(), Rect2(-5 * k, -5 * k, w + 10 * k, vh + 10 * k))
@@ -465,6 +474,18 @@ func _draw_card_mode() -> void:
 	# Art bevel frame with inner depth
 	draw_rect(art, Color(T.BRASS, 0.9), false, maxf(1.0, 1.4 * k))
 	draw_rect(art.grow(-1.2 * k), Color(0, 0, 0, 0.4), false, maxf(1.0, 1.0 * k))
+
+	# Highest-pot hotspot ribbon (instant visual hierarchy for players)
+	if is_hot and money >= 25000 and minis.is_empty():
+		var hot_txt := tr("★ 최고 판돈")
+		var hf := T.font("ui", 800)
+		var hfs := int(round(T.fs(11.0 * k)))
+		var htw := hf.get_string_size(hot_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, hfs).x
+		var pill_w := minf(art.size.x - 10.0 * k, htw + 14.0 * k)
+		var pill_h := 19.0 * k
+		var pill_rect := Rect2(art.end.x - pill_w - 4.0 * k, art.position.y + 4.0 * k, pill_w, pill_h)
+		_sb(Color("1c1409ee"), Color(T.GOLD, 0.95), maxf(1.0, 1.3 * k), 5.0 * k).draw(get_canvas_item(), pill_rect)
+		_text(hot_txt, Vector2(pill_rect.position.x, pill_rect.position.y + pill_h * 0.76), hf, 11.0 * k, T.GOLD, pill_w, HORIZONTAL_ALIGNMENT_CENTER)
 
 	# 6. Casino Vault / Pot Plaque (Headline Pot Amount + Money Clip Badge)
 	_sb(Color("0d0a07"), Color(T.BRASS, 0.75), maxf(1.0, 1.4 * k), 5.0 * k).draw(get_canvas_item(), vault_rect)
