@@ -163,7 +163,14 @@ static func _round_to_step(x: float) -> int:
 
 static func _duel_win_prob(view: Dictionary, a_id: String, sym_a: int, b_id: String, sym_b: int, a_is_challenger: bool) -> float:
 	if view.has("relics") and (view["relics"] is Dictionary):
-		return RelicManager.duel_win_probability(view["relics"], a_id, sym_a, b_id, sym_b, a_is_challenger)
+		var neg = view.get("negotiation", null)
+		var hl = view.get("activeHeadline", null)
+		var opts := {
+			"prize": int(neg.get("prize", 0)) if (neg is Dictionary) else 0,
+			"headlineId": str(hl.get("id", "")) if (hl is Dictionary) else "",
+			"bloodPactStacks": view.get("bloodPactStacks", {}),
+		}
+		return RelicManager.duel_win_probability(view["relics"], a_id, sym_a, b_id, sym_b, a_is_challenger, opts)
 	return Eng.duel_win_probability(sym_a, sym_b, a_is_challenger)
 
 
@@ -222,6 +229,10 @@ static func respond_to_proposal(view: Dictionary, rng: Dictionary) -> String:
 			prize -= int(neg["proposal"][id])    # assume the others accept
 	var prop_id: String = str(neg["proposerId"])
 	var duel_ev := _duel_win_prob(view, me, neg["symbols"][me], prop_id, neg["symbols"][prop_id], true) * float(prize)
+	# Vendetta: rivals holding a grudge against the proposer are fiercer and more likely to call DUEL
+	var vmap = view.get("vendettas", null)
+	if vmap is Dictionary and vmap.has(me) and vmap[me] is Dictionary and str(vmap[me].get("target", "")) == prop_id:
+		duel_ev *= 1.18
 	var jitter := 0.0
 	if cfg["noise"] > 0.3:
 		jitter = (Rng.rng_float(rng) - 0.5) * 0.3 * float(neg["prize"])

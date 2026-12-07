@@ -257,11 +257,17 @@ func _build_left() -> Control:
 	var first: Button = null
 	
 	# ① QUICK START (가장 크고 눈에 띄게, 기본 포커스)
-	var quick_start := W.button(T.t("빠른 시작"), "primary", 22, Vector2(0, 64))
+	var quick_start := W.button(T.t("빠른 시작"), "primary", 22, Vector2(0, 62))
 	quick_start.name = "NewGameButton"
 	quick_start.pressed.connect(_on_quick_start)
 	v.add_child(quick_start)
 	first = quick_start
+
+	# ①-b SYNDICATE RUN (유물 14종 + 시카고 호외 신문 + 원한 시스템 — 1클릭 진입)
+	var synd_btn := W.button(T.t("신디케이트 런 · 유물 & 호외"), "active", 18, Vector2(0, 52))
+	synd_btn.name = "SyndicateButton"
+	synd_btn.pressed.connect(_on_syndicate_start)
+	v.add_child(synd_btn)
 	
 	if not Settings.tutorial_done:
 		var tut_hint := W.label(T.t("처음이라면 튜토리얼을 추천해요 (3분)"), 13, Color(T.GOLD, 0.95), "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
@@ -624,6 +630,17 @@ func _on_quick_start() -> void:
 	if Settings.is_test_run() and not Settings.tutorial_done:
 		_ask_tutorial()
 		return
+	if SaveStore.slot_info(save_slot)["exists"]:
+		_confirm_overwrite(SaveStore.slot_info(save_slot))
+		return
+	start_requested.emit(_config())
+
+
+func _on_syndicate_start() -> void:
+	Audio.play("relic_chime")
+	game_mode = "RELIC"
+	Settings.last_game_mode = "RELIC"
+	Settings.save_settings()
 	if SaveStore.slot_info(save_slot)["exists"]:
 		_confirm_overwrite(SaveStore.slot_info(save_slot))
 		return

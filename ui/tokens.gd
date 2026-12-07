@@ -252,6 +252,12 @@ const RELIC_ICONS := {
 	"loaded_dice": "res://assets/icons/relics/loaded_dice.svg",
 	"dirty_cop": "res://assets/icons/relics/dirty_cop.svg",
 	"syndicate_crest": "res://assets/icons/relics/syndicate_crest.svg",
+	"blood_pact": "res://assets/icons/system/challenger.svg",
+	"corrupt_chief": "res://assets/icons/system/police_raid.svg",
+	"black_ledger": "res://assets/icons/relics/protection_racket.svg",
+	"vendetta_contract": "res://assets/icons/system/defender.svg",
+	"high_roller": "res://assets/icons/relics/lucky_coin.svg",
+	"bootleg_truck": "res://assets/icons/relics/swiss_account.svg",
 }
 
 const SYSTEM_ICONS := {

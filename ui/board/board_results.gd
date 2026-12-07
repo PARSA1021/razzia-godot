@@ -74,7 +74,13 @@ func _ev_round_ended(ev: Dictionary) -> void:
 	for pid in ev["money"]:
 		_set_player_money(pid, int(ev["money"][pid]), 0.0)
 	var prev_leader := _leader_id
-	await _show_round_result(ev)
+	if Settings.nonstop_tempo and not bool(ev.get("finalRound", false)) and tutorial == null and not bot.is_valid():
+		var note := _my_round_note(ev)
+		if note != "":
+			_toast(tr("ROUND %d 정산 · %s") % [int(ev.get("round", disp.get("round", 1))), note], 2.2)
+		await _wait(0.65)
+	else:
+		await _show_round_result(ev)
 	var RelicManager = preload("res://engine/relic_manager.gd")
 	if RelicManager.is_relic_mode(state) and not bool(ev.get("finalRound", false)) and not bot.is_valid():
 		await _open_black_market(ev)

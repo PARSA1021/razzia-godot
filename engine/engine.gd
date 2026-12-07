@@ -517,6 +517,8 @@ static func _resolve_bar(s: Dictionary, bar: Dictionary, cards: Array) -> String
 		kind = "RAZZIA"
 		claimants = rs
 		_emit(s, "RAZZIA_ACTIVATED", {"barId": bar["id"], "razzias": _ids(rs), "shutOut": _ids(zs), "money": bar["money"]})
+		if RelicManager.is_relic_mode(s):
+			RelicManager.handle_raid_success(s, bar, _ids(rs), _ids(zs))
 	else:    # RULE-012
 		kind = "ZOCKER"
 		claimants = zs
@@ -675,9 +677,10 @@ static func _run_duel(s: Dictionary, a_id: String, b_id: String, challenger_id: 
 		roll_b = RelicManager.apply_duel_die_bonus(s, b_id, roll_b)
 	var score_a: int = int(card_a["dieSymbol"]) + roll_a
 	var score_b: int = int(card_b["dieSymbol"]) + roll_b
+	var pot_val: int = int(s["activeNegotiation"]["prize"]) if s.get("activeNegotiation", null) is Dictionary else int(get_bar(s, bar_id).get("money", 0))
 	if RelicManager.is_relic_mode(s):
-		score_a += RelicManager.apply_duel_score_bonus(s, a_id)
-		score_b += RelicManager.apply_duel_score_bonus(s, b_id)
+		score_a += RelicManager.apply_duel_score_bonus(s, a_id, pot_val)
+		score_b += RelicManager.apply_duel_score_bonus(s, b_id, pot_val)
 	var d: Dictionary = s["activeDuel"]
 	d["rollA"] = roll_a
 	d["rollB"] = roll_b
@@ -696,6 +699,10 @@ static func _run_duel(s: Dictionary, a_id: String, b_id: String, challenger_id: 
 		"barId": bar_id, "playerA": a_id, "playerB": b_id, "rollA": roll_a, "rollB": roll_b, "scoreA": score_a, "scoreB": score_b,
 		"tie": score_a == score_b, "challengerId": challenger_id, "winnerId": winner,
 	})
+	if RelicManager.is_relic_mode(s):
+		var loser: String = b_id if winner == a_id else a_id
+		var w_roll: int = roll_a if winner == a_id else roll_b
+		RelicManager.handle_duel_outcome(s, winner, loser, bar_id, w_roll)
 	s["activeDuel"] = null
 	return winner
 
@@ -721,6 +728,8 @@ static func _resolve_negotiation(s: Dictionary) -> void:
 		outcome = "DEAL"
 		for pid in neg["claimantIds"]:
 			award_money(s, pid, int(neg["proposal"][pid]), bar["id"])
+		if RelicManager.is_relic_mode(s):
+			RelicManager.handle_deal_outcome(s, neg["claimantIds"], bar["id"])
 	elif neg["claimantIds"].size() == 2:
 		outcome = "DUEL"
 		var w2 := _run_duel(s, proposer, rejecters[0], rejecters[0], bar["id"])
@@ -788,6 +797,8 @@ static func _round_cleanup(s: Dictionary) -> void:
 
 ## RULE-001, RULE-028
 static func _final_score(s: Dictionary) -> void:
+	if RelicManager.is_relic_mode(s):
+		RelicManager.liquidate_relics_at_game_end(s)
 	var ranking := []
 	for p in s["players"]:
 		ranking.append({"playerId": p["id"], "money": p["money"]})
@@ -917,6 +928,12 @@ static func get_public_view(s: Dictionary, pid: String) -> Dictionary:
 		}
 	if RelicManager.is_relic_mode(s):
 		view["relics"] = Util.clone(s["relics"])
+		if s.get("activeHeadline", null) is Dictionary:
+			view["activeHeadline"] = Util.clone(s["activeHeadline"])
+		if s.get("vendettas", null) is Dictionary:
+			view["vendettas"] = Util.clone(s["vendettas"])
+		if s.get("bloodPactStacks", null) is Dictionary:
+			view["bloodPactStacks"] = Util.clone(s["bloodPactStacks"])
 	return view
 
 

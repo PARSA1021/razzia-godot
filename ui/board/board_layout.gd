@@ -256,6 +256,9 @@ func _relayout() -> void:
 		if not pl.get("isHuman", false) and pl.get("personality") != null:
 			nego.personalities[pl["id"]] = pl["personality"]
 	nego.state_relics = state.get("relics", {}) if (state.get("relics", null) is Dictionary) else {}
+	var active_hl = state.get("activeHeadline", null)
+	nego.state_headline_id = str(active_hl.get("id", "")) if (active_hl is Dictionary) else ""
+	nego.state_blood_pact = state.get("bloodPactStacks", {}) if (state.get("bloodPactStacks", null) is Dictionary) else {}
 	nego.setup(names, human_id, u, minf(W_ - 2.0 * m, (560.0 if landscape else 720.0) * u))
 	nego.dock_limit_y = _grid_bottom + 8.0 * u
 	nego.landscape = landscape

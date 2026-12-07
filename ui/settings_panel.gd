@@ -72,6 +72,9 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 	g.add_child(_row(u, "다른 플레이어 결투", W.segmented(["축약", "크게 보기"], 0 if Settings.ai_duel_mode == "COMPACT" else 1, func(i):
 		Settings.ai_duel_mode = "COMPACT" if i == 0 else "FULL"
 		Settings.save_settings(), int(15 * u))))
+	g.add_child(_row(u, "라운드 정산", W.segmented(["상세 보기", "논스톱 (빠름)"], 1 if Settings.nonstop_tempo else 0, func(i):
+		Settings.nonstop_tempo = i == 1
+		Settings.save_settings(), int(15 * u))))
 	g.add_child(_row(u, "화면 흔들림", W.segmented(["ON", "OFF"], 0 if Settings.screen_shake else 1, func(i):
 		Settings.screen_shake = i == 0
 		Settings.save_settings(), int(15 * u))))

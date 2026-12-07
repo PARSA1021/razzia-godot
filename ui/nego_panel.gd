@@ -343,12 +343,27 @@ func _present(show_it: bool) -> void:
 
 var personalities := {}      # playerId -> personality (AI only; display label only)
 var state_relics := {}       # playerId -> [relicId, ...] when in Relic Mode
+var state_headline_id := ""  # active Chicago Headline ID in Relic Mode
+var state_blood_pact := {}   # playerId -> blood_pact stacks in Relic Mode
 
 
-func _duel_prob(a_id: String, sym_a: int, b_id: String, sym_b: int, a_is_challenger: bool, view_relics = null) -> float:
+func _duel_prob(a_id: String, sym_a: int, b_id: String, sym_b: int, a_is_challenger: bool, view_relics = null, prize: int = 0, view_ref = null) -> float:
 	var rmap: Dictionary = view_relics if (view_relics is Dictionary and not view_relics.is_empty()) else state_relics
-	if not rmap.is_empty():
-		return RelicManager.duel_win_probability(rmap, a_id, sym_a, b_id, sym_b, a_is_challenger)
+	var hl_id := state_headline_id
+	var bp: Dictionary = state_blood_pact
+	if view_ref is Dictionary:
+		var ahl = view_ref.get("activeHeadline", null)
+		if ahl is Dictionary:
+			hl_id = str(ahl.get("id", ""))
+		var vbp = view_ref.get("bloodPactStacks", null)
+		if vbp is Dictionary:
+			bp = vbp
+	if not rmap.is_empty() or hl_id != "" or not bp.is_empty():
+		return RelicManager.duel_win_probability(rmap, a_id, sym_a, b_id, sym_b, a_is_challenger, {
+			"prize": prize,
+			"headlineId": hl_id,
+			"bloodPactStacks": bp,
+		})
 	return Eng.duel_win_probability(sym_a, sym_b, a_is_challenger)
 
 
@@ -740,7 +755,7 @@ func begin_duel(ev: Dictionary) -> void:
 		vb.add_child(W.label(T.t("카드 눈 %d") % int(ev["symbol" + side]), _fs(14), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600))
 		var other_sym: int = int(ev["symbolB" if side == "A" else "symbolA"])
 		var other_pid: String = str(ev["playerB" if side == "A" else "playerA"])
-		var chance := _duel_prob(pid, int(ev["symbol" + side]), other_pid, other_sym, is_ch)
+		var chance := _duel_prob(pid, int(ev["symbol" + side]), other_pid, other_sym, is_ch, null, _stake)
 		if Settings.beginner_hints:
 			vb.add_child(W.label(T.t("이길 확률 약 %d%%") % int(round(chance * 100.0)), _fs(15), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
 		vb.add_child(Control.new())
@@ -786,7 +801,9 @@ func begin_duel(ev: Dictionary) -> void:
 	_duel_box.add_child(_duel_tag)
 	set_stage(2)
 	Audio.tension(true)
-	if session_first_duel:
+	if state_headline_id == "BLACKOUT_REVERSE":
+		set_status(tr("결투! [대정전 호외] 주사위 눈이 역전됩니다 (1↔6, 2↔5, 3↔4)!"))
+	elif session_first_duel:
 		session_first_duel = false
 		set_status(tr("결투! 각자 주사위를 한 번 굴려 카드의 눈과 더합니다. 점수가 높은 쪽이 남은 돈을 가져가요."))
 	else:
@@ -944,8 +961,9 @@ func finish_duel(ev: Dictionary) -> void:
 		win_face.emotion = "TRIUMPHANT"
 	if lose_face != null:
 		lose_face.emotion = Characters.emotion_for("lose", str(personalities.get(loser_id, "")))
-	var chance_w := _duel_prob(str(ev["winnerId"]), int(_duel_ev["symbol" + win_side]), loser_id, int(_duel_ev["symbol" + ("B" if win_side == "A" else "A")]), ev["winnerId"] == _duel_ev["challengerId"])
+	var chance_w := _duel_prob(str(ev["winnerId"]), int(_duel_ev["symbol" + win_side]), loser_id, int(_duel_ev["symbol" + ("B" if win_side == "A" else "A")]), ev["winnerId"] == _duel_ev["challengerId"], null, _stake)
 	var upset := chance_w < 0.3 and not bool(ev["tie"])
+	var photo_finish := absi(score_a - score_b) == 1
 	var big_pot := _stake >= 40000
 	# verdict: words + arrows, never colour alone; the winner's gain counts up
 	for side in ["A", "B"]:
@@ -955,7 +973,7 @@ func finish_duel(ev: Dictionary) -> void:
 		lbl.text = T.t("▲ 승리" if won else "▼ 패배") + ("  $0" if (not won and _stake > 0) else "")
 	var who := _nm(ev["winnerId"]) + (_me_tag(ev["winnerId"]))
 	_duel_banner.text = "%s WINS THE DUEL" % who.to_upper()
-	_duel_tag.text = T.t("역전승!  승률 %d%%였던 쪽이 이겼어요") % int(round(chance_w * 100.0)) if upset else (T.t("큰 판돈의 승부") if big_pot else " ")
+	_duel_tag.text = T.t("역전승!  승률 %d%%였던 쪽이 이겼어요") % int(round(chance_w * 100.0)) if upset else (T.t("아슬아슬한 1점 차 극적 승부!") if photo_finish else (T.t("큰 판돈의 승부") if big_pot else " "))
 	var d := Settings.dur(0.7)
 	var win_lbl: Label = _verdict_a if win_side == "A" else _verdict_b
 	var motion := not Settings.reduce_motion and not _skip() and d > 0.0 and is_inside_tree()
@@ -981,7 +999,7 @@ func finish_duel(ev: Dictionary) -> void:
 		create_tween().tween_property(winner_card, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		loser_card.pivot_offset = loser_card.size / 2.0
 		create_tween().tween_property(loser_card, "scale", Vector2(0.95, 0.95), 0.3).set_trans(Tween.TRANS_QUAD)
-		if upset or big_pot:
+		if upset or big_pot or photo_finish:
 			_flash = 1.0
 			create_tween().tween_property(self, "_flash", 0.0, 0.8)
 		_duel_banner.pivot_offset = _duel_banner.size / 2.0
@@ -1183,7 +1201,7 @@ func ask_response(view: Dictionary) -> String:
 	var offer: int = n["proposal"][me]
 	var prop_id: String = n["proposerId"]
 	var pot: int = int(n["proposal"][me]) + int(n["proposal"][prop_id])
-	var chance := _duel_prob(me, int(n["symbols"][me]), prop_id, int(n["symbols"][prop_id]), true, view.get("relics", null))
+	var chance := _duel_prob(me, int(n["symbols"][me]), prop_id, int(n["symbols"][prop_id]), true, view.get("relics", null), pot, view)
 	var ev_duel := int(round(chance * float(pot) / float(Eng.MONEY_STEP))) * Eng.MONEY_STEP
 	var duel_better := ev_duel > offer
 	_clear(_action_box)
@@ -1364,7 +1382,7 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 				if other_id != o:
 					contested_prize -= int(alloc.get(other_id, 0))
 			contested_prize = maxi(Eng.MONEY_STEP, contested_prize)
-			var p_o := _duel_prob(o, int(n["symbols"][o]), me, int(n["symbols"][me]), true, view.get("relics", null))
+			var p_o := _duel_prob(o, int(n["symbols"][o]), me, int(n["symbols"][me]), true, view.get("relics", null), contested_prize, view)
 			var base_ev := p_o * float(contested_prize)
 			var pers: String = str(personalities.get(o, "CONSERVATIVE"))
 			var pers_shift: float = 0.15 if pers == "AGGRESSIVE" else (0.05 if pers == "OPPORTUNIST" else 0.0)

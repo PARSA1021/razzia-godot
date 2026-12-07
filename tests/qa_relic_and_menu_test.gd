@@ -127,18 +127,10 @@ func _run() -> void:
 	await _frames(8)
 	_ok("SettingsClose click works after menu rebuild (not blocked by MenuFit)", not menu.has_node("SettingsModal"))
 
-	# 3. Custom Game -> Relic Mode -> Start -> StarterRelicModal -> Round 1 -> BlackMarketPanel -> Round 2
-	await _click(menu.find_child("CustomGameButton", true, false))
-	await _frames(8)
-	var relic_mode_btn: Button = null
-	for b in menu.get_node("CustomGameModal").find_children("*", "Button", true, false):
-		if "유물 모드" in b.text:
-			relic_mode_btn = b
-	_ok("Relic Mode button found in CustomGameModal", relic_mode_btn != null)
-	await _click(relic_mode_btn)
-	await _frames(4)
-	var start_custom: Button = menu.find_child("CustomStartButton", true, false)
-	await _click(start_custom)
+	# 3. 1-Click SyndicateButton -> Relic Mode -> StarterRelicModal -> Round 1 -> BlackMarketPanel -> Round 2
+	var synd_btn: Button = menu.find_child("SyndicateButton", true, false)
+	_ok("SyndicateButton exists on Main Menu", synd_btn != null and synd_btn.is_visible_in_tree())
+	await _click(synd_btn)
 	await _frames(25)
 
 	var game: Control = main.current
@@ -159,20 +151,33 @@ func _run() -> void:
 
 	# Play through Round 1 until BlackMarketPanel opens and closes
 	var saw_market := false
+	var saw_sell_strip := false
+	var saw_headline := false
 	var reached_r2 := false
-	for step in range(400):
+	for step in range(450):
 		await _frames(4)
 		if not is_instance_valid(game) or main.current != game:
 			break
+		if game.state.get("activeHeadline", null) != null:
+			saw_headline = true
 		if int(game.disp.get("round", 0)) >= 2 and game._awaiting_select:
 			reached_r2 = true
 			break
+		# Skip HeadlineBanner if it's playing
+		for c in game.get_children():
+			if c.get_script() != null and str(c.get_script().resource_path).ends_with("headline_banner.gd"):
+				saw_headline = true
+				await _click_at(Vector2(640, 360))
+				await _frames(6)
+				break
 		# Check BlackMarketPanel
 		var market_close: Button = null
 		for b in game.modal_layer.find_children("*", "Button", true, false):
 			if b.is_visible_in_tree() and not b.disabled:
 				if "물품 새로고침" in b.text or "구매" in b.text:
 					saw_market = true
+				if "매각" in b.text:
+					saw_sell_strip = true
 				if "암시장 방문" in b.text or "다음 라운드로" in b.text or "최종 결과" in b.text:
 					market_close = b
 		if market_close != null:
@@ -203,6 +208,8 @@ func _run() -> void:
 				await _frames(8)
 			continue
 	_ok("BlackMarketPanel opened after Round 1 in Relic Mode", saw_market)
+	_ok("BlackMarketPanel displays owned relic 70% sell strip", saw_sell_strip)
+	_ok("Round 2 Chicago Headline triggered cleanly", saw_headline)
 	_ok("Closed BlackMarketPanel and reached Round 2 SELECT_CARD cleanly", reached_r2)
 
 	# Restore settings

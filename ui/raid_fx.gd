@@ -13,6 +13,7 @@ const T = preload("res://ui/tokens.gd")
 var target := Rect2()          # the raided venue (this control's coordinates); empty = centre of the screen
 var caption := ""              # e.g. "도박꾼 2명 퇴장  ·  판돈 $45,000 → 경찰 1명"
 var venue := ""                # venue name for the stamp's top line
+var bust_count := 1            # number of gamblers busted (2+ = DOUBLE BUST, 3+ = MEGA RAID)
 var u := 1.0
 
 var dark := 0.0: set = _s_dark            # 0..1 the street goes dark
@@ -160,7 +161,12 @@ func _draw() -> void:
 		if venue != "":
 			var vf := T.font("title", 800)
 			var vp := int(round(22.0 * u))
-			draw_string(vf, Vector2(outer.position.x, outer.position.y + 12.0 * u + vp), venue.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, outer.size.x, vp, ink_col)
+			var head_txt := venue.to_upper()
+			if bust_count >= 3:
+				head_txt += "  ·  MEGA RAID!"
+			elif bust_count == 2:
+				head_txt += "  ·  DOUBLE BUST!"
+			draw_string(vf, Vector2(outer.position.x, outer.position.y + 12.0 * u + vp), head_txt, HORIZONTAL_ALIGNMENT_CENTER, outer.size.x, vp, Color(T.GOLD, 0.96 * al) if bust_count >= 2 else ink_col)
 		T.note_text(self, px, word)
 		draw_string(sf, Vector2(-tw / 2.0, outer.end.y - 22.0 * u), word, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ink_col)
 		# worn ink: a fixed scatter of paper-coloured specks (same every time, so it never flickers)

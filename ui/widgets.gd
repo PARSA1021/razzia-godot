@@ -277,6 +277,7 @@ class PlayerChip extends Control:
 	var is_me := false
 	var dealer := false: set = _set_dealer
 	var is_ready := false: set = _set_ready
+	var vendetta := false: set = _set_vendetta
 	var hand_size := 5
 	var personality := ""        # AI characters get their portrait instead of the initial
 	var money := 0
@@ -292,6 +293,10 @@ class PlayerChip extends Control:
 
 	func _set_ready(v: bool) -> void:
 		is_ready = v
+		queue_redraw()
+
+	func _set_vendetta(v: bool) -> void:
+		vendetta = v
 		queue_redraw()
 
 	func set_money(n: int, dur: float = 0.0) -> void:
@@ -370,6 +375,18 @@ class PlayerChip extends Control:
 			var cs := h * 0.16
 			draw_line(Vector2(cx - cs, cy), Vector2(cx - cs * 0.2, cy + cs), T.OK, 2.0, true)
 			draw_line(Vector2(cx - cs * 0.2, cy + cs), Vector2(cx + cs * 1.2, cy - cs), T.OK, 2.0, true)
+		if vendetta:
+			var vfs := maxi(9, int(h * 0.19))
+			var vtxt := T.t("원한")
+			var vtw := T.font("ui", 800).get_string_size(vtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, vfs).x + 10.0
+			var vr := Rect2(size.x - vtw - 8.0, size.y - vfs * 1.45 - 4.0, vtw, vfs * 1.35)
+			var vp := StyleBoxFlat.new()
+			vp.bg_color = Color("7a1c14ee")
+			vp.border_color = Color("ff7866")
+			vp.set_border_width_all(1)
+			vp.set_corner_radius_all(int(vr.size.y * 0.45))
+			vp.draw(get_canvas_item(), vr)
+			draw_string(T.font("ui", 800), Vector2(vr.position.x, vr.position.y + vr.size.y * 0.78), vtxt, HORIZONTAL_ALIGNMENT_CENTER, vr.size.x, vfs, Color("fff0e0"))
 
 
 ## A six-sided die face (used by the duel scene). `value` 0 = blank ("?" while `idle`).

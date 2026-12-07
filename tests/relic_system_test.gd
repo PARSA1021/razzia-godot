@@ -25,6 +25,7 @@ func _init() -> void:
 	test_save_load_persistence()
 	test_classic_mode_isolation()
 	test_duel_win_probability_and_stats()
+	test_new_relics_sell_liquidation_headlines_and_vendettas()
 
 	print("\nRELIC TEST SUMMARY: %d checks, %d failed" % [_checks, _failed])
 	if _failed > 0:
@@ -52,7 +53,7 @@ func assert_true(cond: bool, msg: String) -> void:
 func test_relic_definitions_and_common() -> void:
 	print("\n[Group 1: Relic Definitions & Common Management]")
 	var all_ids: Array = RelicManager.all_relic_ids()
-	assert_eq(all_ids.size(), 8, "Exactly 8 relics defined in catalog")
+	assert_eq(all_ids.size(), 14, "Exactly 14 relics defined in catalog")
 	var seen := {}
 	for id in all_ids:
 		assert_true(not seen.has(id), "Relic ID '%s' is not duplicated" % id)
@@ -291,3 +292,88 @@ func test_duel_win_probability_and_stats() -> void:
 	var stats: Dictionary = RelicManager.get_relic_stats(s, "P1", "dirty_cop")
 	assert_eq(int(stats["triggers"]), 1, "get_relic_stats tracks trigger count")
 	assert_eq(int(stats["amount"]), 9000, "get_relic_stats tracks cumulative money earned")
+
+
+func _check_inv002(s: Dictionary, label: String) -> void:
+	var sum := 0
+	for c in s.get("moneyDeck", []):
+		sum += int(c.get("value", 0))
+	for b in s.get("bars", []):
+		sum += int(b.get("money", 0))
+	for p in s.get("players", []):
+		sum += int(p.get("money", 0))
+	if s.get("extraMoneyCard", null) != null:
+		sum += int(s["extraMoneyCard"].get("value", 0))
+	sum += int(s.get("blackMarketVault", 0))
+	assert_eq(sum, int(s.get("totalMoney", 0)), "INV-002 money conservation: %s" % label)
+
+
+func test_new_relics_sell_liquidation_headlines_and_vendettas() -> void:
+	print("\n[Group 14: New Relics, Sell 70%, 100% Liquidation, Headlines & Vendetta]")
+	var s: Dictionary = Eng.create_game({
+		"playerCount": 3, "seed": 2027,
+		"relics": ["blood_pact", "corrupt_chief", "black_ledger", "vendetta_contract", "high_roller", "bootleg_truck"],
+		"humanPlayerId": "P1",
+	})
+
+	# 1. Blood Pact stacking on duel win + reset on peaceful deal
+	assert_eq(RelicManager.get_blood_pact_stacks(s, "P1"), 0, "Blood Pact starts at 0 stacks")
+	RelicManager.handle_duel_outcome(s, "P1", "P2", "COLIBRI", 4)
+	assert_eq(RelicManager.get_blood_pact_stacks(s, "P1"), 1, "Blood Pact increments to 1 on duel win")
+	assert_eq(RelicManager.apply_duel_score_bonus(s, "P1", 20000), 1, "Blood Pact adds +1 duel score")
+	# High Roller's Ring adds +2 on $50k+ pot (1 + 2 = 3)
+	assert_eq(RelicManager.apply_duel_score_bonus(s, "P1", 50000), 3, "Blood Pact (+1) + High Roller (+2) = +3 on $50k pot")
+	var hr_prob_low: float = RelicManager.duel_win_probability({"P1": ["high_roller"]}, "P1", 3, "P2", 3, false, {"prize": 30000})
+	var hr_prob_high: float = RelicManager.duel_win_probability({"P1": ["high_roller"]}, "P1", 3, "P2", 3, false, {"prize": 50000})
+	assert_true(hr_prob_high > hr_prob_low, "High Roller increases duel probability on $50k+ pot")
+
+	# 2. Black Ledger + Blood Pact reset on peaceful deal
+	var p1_before_deal: int = int(s["players"][0]["money"])
+	RelicManager.handle_deal_outcome(s, ["P1", "P2"], "COLIBRI")
+	assert_eq(RelicManager.get_blood_pact_stacks(s, "P1"), 0, "Blood Pact resets to 0 on peaceful deal")
+	assert_true(int(s["players"][0]["money"]) >= p1_before_deal + 6000, "Black Ledger pays at least +$6,000 on peaceful deal")
+	_check_inv002(s, "after deal")
+
+	# 3. Corrupt Chief + Vendetta Bounty on multi-bust raid
+	RelicManager.register_vendetta(s, "P1", "P2")
+	assert_eq(RelicManager.get_vendetta_target(s, "P1"), "P2", "Vendetta target registered")
+	var p1_before_raid: int = int(s["players"][0]["money"])
+	RelicManager.handle_raid_success(s, s["bars"][0], ["P1"], ["P2", "P3"])
+	# Corrupt Chief: $10k + 2*$5k = $20k; Vendetta bounty: $10k + $15k contract = $25k => at least +$45k
+	assert_true(int(s["players"][0]["money"]) >= p1_before_raid + 45000, "Corrupt Chief + Vendetta Contract pay full raid/bounty bonuses")
+	_check_inv002(s, "after raid")
+
+	# 4. Bootleg Truck ($0 round salvage)
+	s["roundStartMoney"] = {}
+	for p in s["players"]:
+		s["roundStartMoney"][p["id"]] = int(p["money"])
+	var p1_before_truck: int = int(s["players"][0]["money"])
+	RelicManager.handle_round_cleanup(s)
+	assert_true(int(s["players"][0]["money"]) >= p1_before_truck + 6000, "Bootleg Truck salvages +$6,000 on $0 round")
+	_check_inv002(s, "after bootleg truck")
+
+	# 5. Chicago Headline: BLACKOUT_REVERSE die inversion
+	s["activeHeadline"] = RelicManager.HEADLINES["BLACKOUT_REVERSE"].duplicate(true)
+	assert_eq(RelicManager.apply_duel_die_bonus(s, "P2", 1), 6, "BLACKOUT_REVERSE inverts die 1 -> 6")
+	assert_eq(RelicManager.apply_duel_die_bonus(s, "P2", 6), 1, "BLACKOUT_REVERSE inverts die 6 -> 1")
+	s["activeHeadline"] = null
+
+	# 6. Sell Relic (70% refund) & 100% Asset Liquidation at Game End
+	var s2: Dictionary = Eng.create_game({"playerCount": 3, "seed": 2028, "relics": [], "humanPlayerId": "P1"})
+	s2["players"][0]["money"] = 100000
+	s2["totalMoney"] += 100000
+	var b1: Dictionary = RelicManager.buy_relic(s2, "P1", "lucky_coin")
+	var b2: Dictionary = RelicManager.buy_relic(s2, "P1", "high_roller")
+	assert_true(bool(b1["ok"]) and bool(b2["ok"]), "Bought two relics cleanly")
+	_check_inv002(s2, "after buying 2 relics")
+	var sell_res: Dictionary = RelicManager.sell_relic(s2, "P1", "lucky_coin")
+	assert_true(bool(sell_res["ok"]), "sell_relic succeeds")
+	assert_eq(int(sell_res["refund"]), RelicManager.sell_price("lucky_coin"), "sell_relic refunds 70% rounded to $1,000")
+	assert_true(not RelicManager.has_relic(s2, "P1", "lucky_coin"), "Sold relic removed from player")
+	_check_inv002(s2, "after selling relic")
+
+	var p1_pre_liq: int = int(s2["players"][0]["money"])
+	var liq_evs: Array = RelicManager.liquidate_relics_at_game_end(s2)
+	assert_true(liq_evs.size() >= 1, "End-of-game liquidation triggers for remaining relics")
+	assert_eq(int(s2["players"][0]["money"]), p1_pre_liq + int(RelicManager.get_definition("high_roller")["price"]), "100% relic value added to final player money")
+	_check_inv002(s2, "after end-of-game liquidation")

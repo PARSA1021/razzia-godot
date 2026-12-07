@@ -264,6 +264,7 @@ func _fx_razzia(ev: Dictionary = {}) -> void:
 		fx.venue = T.bar_name(bid)
 	if not ev.is_empty():
 		fx.caption = _raid_caption(ev)
+		fx.bust_count = (ev.get("shutOut", []) as Array).size()
 	layer.add_child(fx)
 	var siren_end := 0.18 + 0.12 * 4.0
 	Audio.siren_start()

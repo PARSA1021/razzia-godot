@@ -299,10 +299,17 @@ func _update_hud() -> void:
 	stat_round.short_title = "FINAL" if is_final else ""
 	stat_round.accent = is_final
 	final_badge.visible = false
+	var RelicManager = preload("res://engine/relic_manager.gd")
+	var my_v_target: String = RelicManager.get_vendetta_target(state, human_id) if RelicManager.is_relic_mode(state) else ""
 	for pid in chips:
 		var c = chips[pid]
 		c.dealer = pid == disp["croupier"]
 		c.is_ready = bool(disp["ready"].get(pid, false))
+		if RelicManager.is_relic_mode(state):
+			var their_target: String = RelicManager.get_vendetta_target(state, pid)
+			c.vendetta = (pid != human_id) and (their_target == human_id or my_v_target == pid)
+		else:
+			c.vendetta = false
 	_update_relic_tray()
 
 
@@ -316,10 +323,24 @@ func _update_relic_tray() -> void:
 		relic_tray.visible = false
 		return
 	var relics: Array = RelicManager.get_player_relics(state, human_id)
-	if relics.is_empty():
+	var hl = state.get("activeHeadline", null)
+	var has_hl: bool = hl is Dictionary and not hl.is_empty()
+	if relics.is_empty() and not has_hl:
 		relic_tray.visible = false
 		return
 	relic_tray.visible = true
+	if has_hl:
+		var hl_title: String = str(hl.get("title_en" if Settings.language == "en" else "title_ko", ""))
+		var hl_desc: String = str(hl.get("desc_en" if Settings.language == "en" else "desc_ko", ""))
+		var hl_btn := Button.new()
+		hl_btn.text = "★ " + hl_title
+		hl_btn.tooltip_text = hl_desc
+		hl_btn.focus_mode = Control.FOCUS_NONE
+		hl_btn.mouse_filter = Control.MOUSE_FILTER_PASS
+		W.set_kind(hl_btn, "danger", int(11 * u))
+		hl_btn.custom_minimum_size = Vector2(0, 24.0 * u)
+		hl_btn.pressed.connect(func(): _toast("[%s] %s" % [hl_title, hl_desc], 3.2))
+		relic_tray.add_child(hl_btn)
 	for r in relics:
 		var rid: String = str(r.get("id", ""))
 		var r_name: String = str(r.get("name" if Settings.language == "en" else "name_ko", r.get("name", "")))

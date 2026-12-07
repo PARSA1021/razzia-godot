@@ -147,6 +147,39 @@ func _play_event(ev: Dictionary) -> void:
 			await _ev_round_ended(ev)
 		"GAME_ENDED":
 			await _ev_game_ended(ev)
+		"HEADLINE_ANNOUNCED":
+			var hl_title: String = str(ev.get("title_en" if Settings.language == "en" else "title_ko", ""))
+			var hl_desc: String = str(ev.get("desc_en" if Settings.language == "en" else "desc_ko", ""))
+			if nego != null and is_instance_valid(nego):
+				nego.state_headline_id = str(ev.get("headlineId", ""))
+			var taxed_pid: String = str(ev.get("taxedPlayerId", ""))
+			if taxed_pid != "" and disp["money"].has(taxed_pid):
+				_set_player_money(taxed_pid, maxi(0, int(disp["money"][taxed_pid]) - 10000), 0.3)
+			_update_relic_tray()
+			if not bot.is_valid() and not skip and is_inside_tree():
+				var HeadlineBanner = preload("res://ui/headline_banner.gd")
+				var hb = HeadlineBanner.new()
+				add_child(hb)
+				hb.play_headline(int(ev.get("round", disp.get("round", 2))), hl_title, hl_desc, u)
+				await hb.finished
+			else:
+				_toast("[%s] %s" % [hl_title, hl_desc], 2.4)
+		"VENDETTA_SET":
+			_update_hud()
+			var vic_id: String = str(ev.get("victimId", ""))
+			var tgt_id: String = str(ev.get("targetId", ""))
+			if _is_me(vic_id) or _is_me(tgt_id):
+				_toast(tr("[원한] %s → %s (제압 시 +$10,000 현상금)") % [_nm(vic_id), _nm(tgt_id)], 2.4)
+		"RELIC_PURCHASED":
+			var b_pid: String = str(ev.get("playerId", ""))
+			var b_price: int = int(ev.get("price", 0))
+			if b_pid != "" and not _is_me(b_pid):
+				if disp["money"].has(b_pid):
+					_set_player_money(b_pid, maxi(0, int(disp["money"][b_pid]) - b_price), 0.25)
+				var RelicManager = preload("res://engine/relic_manager.gd")
+				var rdef: Dictionary = RelicManager.get_definition(str(ev.get("relicId", "")))
+				var rtitle: String = str(rdef.get("name" if Settings.language == "en" else "name_ko", str(ev.get("relicId", ""))))
+				_toast(tr("[암시장] %s이(가) [%s]을(를) 손에 넣었습니다!") % [_nm(b_pid), rtitle], 2.2)
 		"RELIC_TRIGGERED":
 			Audio.play("coin")
 			_update_relic_tray()
@@ -154,20 +187,35 @@ func _play_event(ev: Dictionary) -> void:
 			var rid: String = str(ev.get("relicId", ""))
 			var r_pid: String = str(ev.get("playerId", ""))
 			var r_amt: int = int(ev.get("amount", 0))
-			if rid == "bribed_judge":
+			var r_det: String = str(ev.get("detail", ""))
+			if r_pid != "" and r_amt >= 1000 and disp["money"].has(r_pid):
+				_set_player_money(r_pid, int(disp["money"][r_pid]) + r_amt, 0.25)
+			if r_det == "ASSET_LIQUIDATION" and _is_me(r_pid) and r_amt > 0:
+				_toast(tr("[유물 자산 정산] +%s 환급!") % T.money(r_amt), 2.5)
+			elif r_det == "VENDETTA_BOUNTY" and _is_me(r_pid) and r_amt > 0:
+				_toast(tr("[원한 현상금] +%s 획득!") % T.money(r_amt), 2.4)
+			elif rid == "bribed_judge":
 				_toast(tr("[매수한 판사] 판사가 매수되어 결투 동점에서 승리했습니다!"), 2.2)
 			elif rid == "dirty_cop":
 				_toast(tr("[부패한 경관] 단속 실패 뇌물 %s 수취!") % T.money(r_amt), 2.2)
+			elif rid == "headline" and _is_me(r_pid) and r_amt > 0:
+				_toast(tr("[시카고 호외 보너스] +%s") % T.money(r_amt), 2.2)
+			elif rid == "char_passive" and r_amt > 0:
+				_toast("[%s] +%s" % [_nm(r_pid), T.money(r_amt)], 1.8)
 			elif _is_me(r_pid):
 				var RelicManager = preload("res://engine/relic_manager.gd")
 				var r_def: Dictionary = RelicManager.get_definition(rid)
 				var r_title: String = str(r_def.get("name" if Settings.language == "en" else "name_ko", rid))
-				if rid in ["protection_racket", "swiss_account", "syndicate_crest"] and r_amt > 0:
+				if r_amt >= 1000:
 					_toast("[%s] +%s" % [r_title, T.money(r_amt)], 2.0)
 				elif rid == "loaded_dice":
 					_toast("[%s] %d → 3" % [r_title, r_amt], 1.8)
 				elif rid == "lucky_coin":
 					_toast("[%s] +1" % r_title, 1.8)
+				elif rid == "blood_pact" and r_det == "STACK_GAINED":
+					_toast("[%s] +%d" % [r_title, r_amt], 2.0)
+				elif rid == "high_roller":
+					_toast("[%s] +2" % r_title, 2.0)
 		_:
 			pass
 
@@ -454,6 +502,10 @@ func _ev_duel_started(ev: Dictionary) -> void:
 		await _wait(0.3)
 		return
 
+	nego.state_relics = state.get("relics", {}) if (state.get("relics", null) is Dictionary) else {}
+	var active_hl = state.get("activeHeadline", null)
+	nego.state_headline_id = str(active_hl.get("id", "")) if (active_hl is Dictionary) else ""
+	nego.state_blood_pact = state.get("bloodPactStacks", {}) if (state.get("bloodPactStacks", null) is Dictionary) else {}
 	nego.begin_duel(ev)
 	dim.color = Color(0.01, 0.03, 0.02, 0.78)          # the duel stage: the table steps back
 	dim.visible = true

@@ -21,6 +21,7 @@ var landscape: bool = true
 var _money_label: Label = null
 var _reroll_btn: Button = null
 var _offerings_box: BoxContainer = null
+var _owned_box: HBoxContainer = null
 var _card_containers: Array = []
 var _buy_btns: Array = []
 var _close_btn: Button = null
@@ -117,6 +118,11 @@ func _build_ui() -> void:
 
 	_rebuild_cards()
 
+	_owned_box = HBoxContainer.new()
+	_owned_box.add_theme_constant_override("separation", int(8 * u))
+	vb.add_child(_owned_box)
+	_rebuild_owned_strip()
+
 	vb.add_child(W.rule(u, 1))
 
 	# --- Footer ---
@@ -125,7 +131,7 @@ func _build_ui() -> void:
 	vb.add_child(footer)
 
 	var hint_lbl := W.label(
-		tr("※ 맺은 연줄은 이번 게임이 끝날 때까지 유지됩니다."),
+		tr("※ 보유 유물 가치는 게임 종료 시 100% 자산으로 자동 정산됩니다."),
 		int(13 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500
 	)
 	hint_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -333,6 +339,7 @@ func _refresh_views() -> void:
 
 	_update_reroll_button()
 	_rebuild_cards()
+	_rebuild_owned_strip()
 	_wire_focus_neighbors()
 
 	# 컨트롤러 포커스 복구: 구매 버튼이 재생성되거나 새로고침 버튼이 비활성화되었을 때 포커스가 사라지지 않도록 보장
@@ -349,6 +356,35 @@ func _refresh_views() -> void:
 				target = _close_btn
 			if target != null:
 				target.grab_focus.call_deferred()
+
+
+func _rebuild_owned_strip() -> void:
+	if _owned_box == null or not is_instance_valid(_owned_box):
+		return
+	for c in _owned_box.get_children():
+		c.queue_free()
+	var owned: Array = RelicManager.get_player_relics(state, human_id)
+	_owned_box.visible = not owned.is_empty()
+	if owned.is_empty():
+		return
+	var lbl := W.label(tr("보유 유물 (매각 70%):"), int(12 * u), T.GOLD_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_owned_box.add_child(lbl)
+	for item in owned:
+		var rid: String = str(item.get("id", ""))
+		var nm: String = tr(str(item.get("name" if Settings.language == "en" else "name_ko", rid)))
+		var refund: int = RelicManager.sell_price(rid)
+		var sb_btn := W.button("%s  ·  %s +%s" % [nm, tr("매각"), T.money(refund)], "secondary", int(11 * u), Vector2(0, 30.0 * u))
+		sb_btn.pressed.connect(func(): _on_sell_pressed(rid))
+		_owned_box.add_child(sb_btn)
+
+
+func _on_sell_pressed(relic_id: String) -> void:
+	var res: Dictionary = RelicManager.sell_relic(state, human_id, relic_id)
+	if not res.get("ok", false):
+		return
+	Audio.play("coin")
+	_refresh_views()
 
 
 func _on_close_pressed() -> void:
