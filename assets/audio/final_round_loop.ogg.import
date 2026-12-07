@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/final_round_loop.ogg-8a7c8a5d0253ddb4f8110f67
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0
 bpm=0
 beat_count=0

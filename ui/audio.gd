@@ -26,14 +26,14 @@ const AMBIENCE_PATH := "res://assets/audio/ambience_loop.ogg"
 const MUSIC_DB := -14.0
 const AMBIENCE_DB := -36.0
 const TENSION_DB := -19.0
-const FOCUS_CUT_HZ := 1500.0           # music low-pass while a negotiation / duel is open
-const THINK_CUT_HZ := 3200.0           # gentler muffle while the player is deciding
-const FOCUS_DUCK_DB := -3.0
-const SIREN_DUCK_DB := -12.0
-const STINGER_DUCK_DB := -7.0
-const READ_DUCK_DB := -8.0             # a cutscene / result board is on screen: let the text be read
-const THINK_DUCK_DB := -5.0            # the player's own move: the room goes quiet around them
-const AMBIENCE_THINK_DB := -4.0        # the room tone steps back with the music while deciding
+const FOCUS_CUT_HZ := 2200.0           # warm low-pass while a negotiation / duel is open
+const THINK_CUT_HZ := 4200.0           # gentler top-end softening while the player is deciding
+const FOCUS_DUCK_DB := -2.5
+const SIREN_DUCK_DB := -9.0
+const STINGER_DUCK_DB := -4.5
+const READ_DUCK_DB := -5.0             # a cutscene / result board is on screen: gentle step back without dropping out
+const THINK_DUCK_DB := -3.5            # subtle calm while deciding
+const AMBIENCE_THINK_DB := -3.0        # the room tone steps back gently with the music
 ## name -> [path, volume dB, minimum gap in seconds, group ("sfx" | "ui"), pitch variation (+-fraction)]
 ## Level policy (Phase 16): cues the player hears many times a round sit low (clicks, cards, coins); the rare dramatic ones
 ## (duel, raid, round / game end, achievement) keep their weight. That headroom is what makes a long session restful.
@@ -206,6 +206,8 @@ static func cue(name: String) -> void:
 	var h := _host()
 	if h != null:
 		h._cue = name if CUES.has(name) else "table"
+		if h._cue != "final":
+			h._intensity = 0
 		h._apply_music()
 
 
@@ -321,6 +323,16 @@ func _loop_player(bus: String, db: float) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.bus = bus
 	p.volume_db = db
+	p.finished.connect(func():
+		# Safety net: if a looping OGG ever finishes (e.g. stale .import cache), seamlessly replay immediately
+		if not is_inside_tree() or not _want_music or not Settings.music_on:
+			return
+		if p == _music and _cue_path != "":
+			p.play()
+		elif p == _ambience and _cue != "menu":
+			p.play()
+		elif p == _tension and _tension_on:
+			p.play())
 	add_child(p)
 	return p
 
@@ -351,6 +363,11 @@ static var mute_feedback: Callable = Callable()
 
 
 func _ready() -> void:
+	# Pre-warm looping BGM streams once so cue switches never hitch the audio buffer on disk load
+	for p in [CUES["menu"], CUES["table"], CUES["final"], AMBIENCE_PATH, TENSION_PATH]:
+		var st := _stream(p)
+		if st != null and "loop" in st:
+			st.loop = true
 	_apply_music()
 
 
@@ -511,10 +528,10 @@ func _process(d: float) -> void:
 	elif _thinking:
 		want_duck = THINK_DUCK_DB
 	_stinger_left = maxf(0.0, _stinger_left - d)
-	_duck_db = move_toward(_duck_db, want_duck, 30.0 * d)
+	_duck_db = move_toward(_duck_db, want_duck, 24.0 * d)
 	_music_target = _music_base() + _duck_db
-	if _music.playing and not is_equal_approx(_music.volume_db, _music_target):
-		_music.volume_db = move_toward(_music.volume_db, _music_target, (XFADE_IN_DB_S if _music_old.playing else 40.0) * d)
+	if _music.playing and absf(_music.volume_db - _music_target) > 0.05:
+		_music.volume_db = move_toward(_music.volume_db, _music_target, (XFADE_IN_DB_S if _music_old.playing else 32.0) * d)
 	if _music_old.playing:
 		_music_old.volume_db = move_toward(_music_old.volume_db, -60.0, XFADE_OUT_DB_S * d)
 		if _music_old.volume_db <= -59.0:
@@ -525,22 +542,25 @@ func _process(d: float) -> void:
 		var amb := AMBIENCE_DB + _db(Settings.music_vol) + _db(Settings.master_eff())
 		if _thinking or _reading:
 			amb += AMBIENCE_THINK_DB
-		_ambience.volume_db = move_toward(_ambience.volume_db, amb, 40.0 * d)
+		if absf(_ambience.volume_db - amb) > 0.05:
+			_ambience.volume_db = move_toward(_ambience.volume_db, amb, 30.0 * d)
 	if _tension.playing:
 		var tt := -60.0
 		if _tension_on:
 			tt = TENSION_DB + _db(Settings.music_vol) + _db(Settings.master_eff())
-		_tension.volume_db = move_toward(_tension.volume_db, tt, 14.0 * d)
+		if absf(_tension.volume_db - tt) > 0.05:
+			_tension.volume_db = move_toward(_tension.volume_db, tt, 14.0 * d)
 		if not _tension_on and _tension.volume_db <= -58.0:
 			_tension.stop()
-	# muffle the music while a negotiation / duel is open, lightly while the player decides (the cutoff glides: never a click)
+	# Smooth low-pass glide (only touches the DSP parameter when cutoff actually shifts, preventing audio buffer glitches)
 	if _lp != null:
 		var cut := 20000.0
 		if _focus or _ducked or _reading:
 			cut = FOCUS_CUT_HZ
 		elif _thinking:
 			cut = THINK_CUT_HZ
-		_lp.cutoff_hz = clampf(exp(move_toward(log(_lp.cutoff_hz), log(cut), 5.0 * d)), FOCUS_CUT_HZ, 20000.0)
+		if absf(_lp.cutoff_hz - cut) > 25.0:
+			_lp.cutoff_hz = clampf(exp(move_toward(log(_lp.cutoff_hz), log(cut), 5.0 * d)), FOCUS_CUT_HZ, 20000.0)
 	if _siren_fade > 0.0 and _siren.playing:
 		_siren.volume_db -= _siren_fade * d
 		if _siren.volume_db <= -40.0:

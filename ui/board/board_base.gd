@@ -251,15 +251,47 @@ func _refresh_now() -> void:
 		now_label.text = str(_now_fn.call())
 
 
-func _toast(text: String, sec: float = 2.2) -> void:
+var _toast_token := 0
+var _toast_queue: Array = []
+
+
+func _toast(text: String, sec: float = 3.4) -> void:
+	var hold := maxf(sec, 3.4)
+	if toast_label == null or not is_instance_valid(toast_label):
+		return
+	if toast_label.visible and toast_label.text != text:
+		if _toast_queue.size() < 3:
+			_toast_queue.append({"text": text, "sec": maxf(2.6, sec)})
+		return
+	_show_toast_now(text, hold)
+
+
+func _show_toast_now(text: String, sec: float) -> void:
+	if toast_label == null or not is_instance_valid(toast_label):
+		return
+	_toast_token += 1
+	var tok := _toast_token
 	toast_label.text = text
-	toast_label.visible = true
+	var max_w := minf(760.0 * u, maxf(260.0, size.x - 40.0))
+	toast_label.custom_minimum_size = Vector2(0, 0)
+	toast_label.size = Vector2(max_w, 0)
 	toast_label.reset_size()
-	toast_label.position = Vector2((size.x - toast_label.size.x) / 2.0, size.y * 0.42)
-	toast_label.z_index = 50
-	# a scene-tree timer, not a tween: a toast must also clear itself while the game is paused
+	if toast_label.size.x > max_w:
+		toast_label.custom_minimum_size = Vector2(max_w, 0)
+		toast_label.reset_size()
+	toast_label.visible = true
+	toast_label.modulate.a = 1.0
+	var top_y := clampf(size.y * 0.08, 16.0, 68.0)
+	toast_label.position = Vector2((size.x - toast_label.size.x) / 2.0, top_y)
+	toast_label.z_index = 54
+	# Token-guarded timer: older toasts can NEVER wipe out newer toasts early
 	get_tree().create_timer(sec, true, false, true).timeout.connect(func():
-		if is_instance_valid(toast_label):
+		if tok != _toast_token or not is_instance_valid(toast_label):
+			return
+		if not _toast_queue.is_empty():
+			var nxt: Dictionary = _toast_queue.pop_front()
+			_show_toast_now(str(nxt["text"]), float(nxt["sec"]))
+		else:
 			toast_label.visible = false)
 
 
@@ -329,10 +361,15 @@ func _update_relic_tray() -> void:
 	var relics: Array = RelicManager.get_player_relics(state, human_id)
 	var hl = state.get("activeHeadline", null)
 	var has_hl: bool = hl is Dictionary and not hl.is_empty()
+	var was_vis := relic_tray.visible
 	if relics.is_empty() and not has_hl:
 		relic_tray.visible = false
+		if was_vis and _built and has_method("_layout"):
+			call("_layout")
 		return
 	relic_tray.visible = true
+	if not was_vis and _built and has_method("_layout"):
+		call_deferred("_layout")
 	if has_hl:
 		var hl_title: String = str(hl.get("title_en" if Settings.language == "en" else "title_ko", ""))
 		var hl_desc: String = str(hl.get("desc_en" if Settings.language == "en" else "desc_ko", ""))
@@ -341,9 +378,9 @@ func _update_relic_tray() -> void:
 		hl_btn.tooltip_text = hl_desc
 		hl_btn.focus_mode = Control.FOCUS_NONE
 		hl_btn.mouse_filter = Control.MOUSE_FILTER_PASS
-		W.set_kind(hl_btn, "danger", int(11 * u))
-		hl_btn.custom_minimum_size = Vector2(0, 24.0 * u)
-		hl_btn.pressed.connect(func(): _toast("[%s] %s" % [hl_title, hl_desc], 3.2))
+		W.set_kind(hl_btn, "danger", int(14 * u))
+		hl_btn.custom_minimum_size = Vector2(0, 30.0 * u)
+		hl_btn.pressed.connect(func(): _toast("[%s] %s" % [hl_title, hl_desc], 4.2))
 		relic_tray.add_child(hl_btn)
 	for r in relics:
 		var rid: String = str(r.get("id", ""))
@@ -364,8 +401,8 @@ func _update_relic_tray() -> void:
 		badge.tooltip_text = tr(r_desc)
 		badge.focus_mode = Control.FOCUS_NONE
 		badge.mouse_filter = Control.MOUSE_FILTER_PASS
-		W.set_kind(badge, "active", int(11 * u))
-		badge.custom_minimum_size = Vector2(0, 24.0 * u)
+		W.set_kind(badge, "active", int(14 * u))
+		badge.custom_minimum_size = Vector2(0, 30.0 * u)
 		badge.pressed.connect(func():
 			var s_now: Dictionary = RelicManager.get_relic_stats(state, human_id, rid)
 			var extra_txt := ""
@@ -373,7 +410,7 @@ func _update_relic_tray() -> void:
 				extra_txt = "  ·  +" + T.money(int(s_now["amount"]))
 			elif int(s_now.get("triggers", 0)) > 0:
 				extra_txt = "  ·  ×%d" % int(s_now["triggers"])
-			_toast((tr("[%s] %s") % [r_name, r_desc]) + extra_txt, 3.0))
+			_toast((tr("[%s] %s") % [r_name, r_desc]) + extra_txt, 4.2))
 		relic_tray.add_child(badge)
 
 

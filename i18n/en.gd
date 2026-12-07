@@ -828,6 +828,7 @@ const EN := {
 	"클래식": "Classic",
 	"클래식 모드: 유물과 호외 없이 1992년 정통 보드게임 규칙 그대로 깔끔하게 즐길 수 있습니다.": "Classic Mode: Pure 1992 board game rules with no relics or headlines.",
 	"클릭 / Space 길게 누르면 흔들기 · 놓으면 굴리기": "Hold Click / Space to shake · release to roll",
+	"클릭 / Space 로 바로 닫기": "Click / Space to dismiss",
 	"타이밍이 좋았지.": "Good timing.",
 	"탭": "Tap",
 	"테두리 없는 창": "Borderless",

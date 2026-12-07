@@ -181,105 +181,129 @@ func _draw() -> void:
 		_text(lock_text, Vector2(w * 0.12, h * 0.42 + 16.0 * k2), T.font("title", 700), 12.0 * k2, T.GOLD, w * 0.76, HORIZONTAL_ALIGNMENT_CENTER)
 
 
+static func _on_color_ink(col: Color) -> Color:
+	return Color("100c07") if col.get_luminance() > 0.40 else Color("fff8eb")
+
+
 ## ----- full face (hand / big) -----
 func _draw_face(w: float, h: float) -> void:
 	var k := w / 130.0
 	var col := T.bar_color(card["barId"])
 	var razzia := is_razzia()
+	var on_col := _on_color_ink(col)
 	# drop shadow (deeper and softer while lifted: the card reads as hovering above the table)
 	var sh := 4.0 * k + 10.0 * k * lift
-	_sb(Color(0, 0, 0, 0.45 + 0.1 * lift), Color(0, 0, 0, 0), 0, 9.0 * k).draw(get_canvas_item(), Rect2(2.5 * k + 3.0 * k * lift, sh, w, h))
+	_sb(Color(0, 0, 0, 0.48 + 0.1 * lift), Color(0, 0, 0, 0), 0, 9.0 * k).draw(get_canvas_item(), Rect2(2.5 * k + 3.0 * k * lift, sh, w, h))
 	if lift > 0.01:
-		_sb(Color(0, 0, 0, 0.18 * lift), Color(0, 0, 0, 0), 0, 14.0 * k).draw(get_canvas_item(), Rect2(-3.0 * k, sh + 3.0 * k, w + 8.0 * k, h + 6.0 * k))
-	# body + bar-coloured frame (the border colour tells which bar the card belongs to)
-	_sb(Color("1a140d") if not razzia else Color("14100c"), col, 4.0 * k, 9.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, h))
+		_sb(Color(0, 0, 0, 0.20 * lift), Color(0, 0, 0, 0), 0, 14.0 * k).draw(get_canvas_item(), Rect2(-3.0 * k, sh + 3.0 * k, w + 8.0 * k, h + 6.0 * k))
+
 	if razzia:
-		# police inner warning border + metallic crimson-gold bevel & corner warning accents
-		draw_rect(Rect2(3.5 * k, 3.5 * k, w - 7.0 * k, h - 7.0 * k), Color(T.DANGER, 0.78), false, maxf(1.2, 1.8 * k))
-		draw_rect(Rect2(5.5 * k, 5.5 * k, w - 11.0 * k, h - 11.0 * k), Color(T.GOLD, 0.35), false, maxf(1.0, 1.0 * k))
-		# Subtle crimson diagonal alert sheen across top-left / bottom-right corners
-		draw_colored_polygon(PackedVector2Array([Vector2(4 * k, 4 * k), Vector2(22 * k, 4 * k), Vector2(4 * k, 22 * k)]), Color(T.DANGER, 0.28))
-		draw_colored_polygon(PackedVector2Array([Vector2(w - 4 * k, h - 4 * k), Vector2(w - 22 * k, h - 4 * k), Vector2(w - 4 * k, h - 22 * k)]), Color(T.DANGER, 0.28))
+		# POLICE CARD: Unmistakable deep police-navy body + red/blue split siren outer frame
+		_sb(Color("0b1526"), T.DANGER, 4.8 * k, 9.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, h))
+		# Left-half Police Blue siren frame accent so police cards have a distinct red+blue dual silhouette
+		draw_rect(Rect2(0, 0, w * 0.5, 4.8 * k), T.POLICE_BLUE)
+		draw_rect(Rect2(0, 0, 4.8 * k, h), T.POLICE_BLUE)
+		draw_rect(Rect2(0, h - 4.8 * k, w * 0.5, 4.8 * k), T.POLICE_BLUE)
+		# Crisp inner gold badge rim
+		draw_rect(Rect2(5.2 * k, 5.2 * k, w - 10.4 * k, h - 10.4 * k), Color(T.GOLD, 0.55), false, maxf(1.0, 1.2 * k))
+	else:
+		# GAMBLER CARD: Warm espresso body + thick vivid venue-color frame
+		_sb(Color("1c160e"), col, 5.0 * k, 9.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, h))
+		draw_rect(Rect2(5.2 * k, 5.2 * k, w - 10.4 * k, h - 10.4 * k), Color(col.lightened(0.35), 0.55), false, maxf(1.0, 1.2 * k))
+
 	# header
-	var hf := T.font("title", 700)
-	var header_rect := Rect2(5 * k, 5 * k, w - 10 * k, 22 * k)
+	var hf := T.font("title", 800)
+	var header_rect := Rect2(5.5 * k, 5.5 * k, w - 11.0 * k, 23.0 * k)
 	if razzia:
-		draw_rect(header_rect, Color("3d0d0b", 0.90))
-		draw_rect(header_rect, Color(T.DANGER, 0.85), false, maxf(1.0, k))
+		# Split Police Blue / Siren Red top banner: reads "POLICE RAID" in 0.1s
+		draw_rect(Rect2(header_rect.position.x, header_rect.position.y, header_rect.size.x * 0.5, header_rect.size.y), Color("1648a8"))
+		draw_rect(Rect2(header_rect.position.x + header_rect.size.x * 0.5, header_rect.position.y, header_rect.size.x * 0.5, header_rect.size.y), Color("b8221c"))
+		draw_rect(header_rect, Color(T.GOLD, 0.90), false, maxf(1.0, 1.2 * k))
 		var p_icon: Texture2D = T.police_icon()
 		if p_icon != null:
-			draw_texture_rect(p_icon, Rect2(8 * k, 8 * k, 16 * k, 16 * k), false, Color("ffd770"))
-			draw_texture_rect(p_icon, Rect2(w - 24 * k, 8 * k, 16 * k, 16 * k), false, Color("ffd770"))
+			draw_texture_rect(p_icon, Rect2(8.5 * k, 9.0 * k, 15.0 * k, 15.0 * k), false, Color("ffe484"))
+			draw_texture_rect(p_icon, Rect2(w - 23.5 * k, 9.0 * k, 15.0 * k, 15.0 * k), false, Color("ffe484"))
 		else:
-			_draw_police_star(Vector2(14 * k, 16.0 * k), 4.5 * k, T.GOLD)
-			_draw_police_star(Vector2(w - 14 * k, 16.0 * k), 4.5 * k, T.GOLD)
+			_draw_police_star(Vector2(14.5 * k, 17.0 * k), 4.8 * k, Color("ffe484"))
+			_draw_police_star(Vector2(w - 14.5 * k, 17.0 * k), 4.8 * k, Color("ffe484"))
+		var r_hdr := T.t("경찰 단속")
+		var r_px := int(round(T.fs(11.5 * k, 1.4)))
+		while r_px > int(round(8.5 * k)) and hf.get_string_size(r_hdr, HORIZONTAL_ALIGNMENT_LEFT, -1, r_px).x > w - 50.0 * k:
+			r_px -= 1
+		T.note_text(self, r_px, r_hdr)
+		draw_string(hf, Vector2(25.0 * k + 1, 22.0 * k + 1), r_hdr, HORIZONTAL_ALIGNMENT_CENTER, w - 50.0 * k, r_px, Color(0, 0, 0, 0.9))
+		draw_string(hf, Vector2(25.0 * k, 22.0 * k), r_hdr, HORIZONTAL_ALIGNMENT_CENTER, w - 50.0 * k, r_px, Color("fff8e0"))
 	else:
-		draw_rect(header_rect, Color(col, 0.32).darkened(0.25))
-		draw_rect(header_rect, Color(col.lightened(0.3), 0.7), false, maxf(1.0, k))
+		# Solid vivid venue-color top banner so matching card -> bar is effortless
+		draw_rect(header_rect, col)
+		draw_rect(header_rect, Color(col.lightened(0.45), 0.9), false, maxf(1.0, 1.2 * k))
 		var v_icon: Texture2D = T.venue_icon(str(card.get("barId", "")))
 		if v_icon != null:
-			draw_texture_rect(v_icon, Rect2(8 * k, 8 * k, 16 * k, 16 * k), false, Color(col.lightened(0.45), 0.95))
-			draw_texture_rect(v_icon, Rect2(w - 24 * k, 8 * k, 16 * k, 16 * k), false, Color(col.lightened(0.45), 0.95))
+			draw_texture_rect(v_icon, Rect2(8.5 * k, 9.0 * k, 15.0 * k, 15.0 * k), false, on_col)
+			draw_texture_rect(v_icon, Rect2(w - 23.5 * k, 9.0 * k, 15.0 * k, 15.0 * k), false, on_col)
 		else:
-			_draw_police_star(Vector2(14 * k, 16.0 * k), 3.5 * k, T.GOLD)
-			_draw_police_star(Vector2(w - 14 * k, 16.0 * k), 3.5 * k, T.GOLD)
-	# the venue is the card's identity: fitted title text between flanking icons
-	var fit := T.fit_bar_name(str(card["barId"]), hf, int(round(T.fs(12.5 * k, 1.5))), int(round(9.0 * k)), w - 52 * k)
-	T.note_text(self, fit["px"], fit["text"])
-	draw_string(hf, Vector2(26 * k, 21.0 * k), fit["text"], HORIZONTAL_ALIGNMENT_CENTER, w - 52 * k, int(fit["px"]), Color("fff2d8") if razzia else T.GOLD)
+			_draw_police_star(Vector2(14.5 * k, 17.0 * k), 3.6 * k, on_col)
+			_draw_police_star(Vector2(w - 14.5 * k, 17.0 * k), 3.6 * k, on_col)
+		var fit := T.fit_bar_name(str(card["barId"]), hf, int(round(T.fs(12.5 * k, 1.45))), int(round(9.0 * k)), w - 50.0 * k)
+		T.note_text(self, fit["px"], fit["text"])
+		draw_string(hf, Vector2(25.0 * k, 22.0 * k), fit["text"], HORIZONTAL_ALIGNMENT_CENTER, w - 50.0 * k, int(fit["px"]), on_col)
 
-	# art window
-	var art := Rect2(9 * k, 31 * k, w - 18 * k, 98 * k)
+	# art window (slightly shorter on Police card to fit the bold venue target ribbon cleanly)
+	var art_h := 80.0 * k if razzia else 96.0 * k
+	var art := Rect2(9 * k, 32 * k, w - 18 * k, art_h)
 	var tex: Texture2D = T.art("razzia", str(card.get("barId", ""))) if razzia else T.art("zocker", str(card["barId"]))
 	if tex != null:
 		T.draw_cover(self, tex, art, 0.35)
 	else:
 		_draw_art_fallback(art, col, razzia, k)
-	# art frame
-	draw_rect(art, Color(Color(col.lightened(0.2), 0.85) if razzia else Color(T.BRASS, 0.8)), false, maxf(1.0, 1.4 * k))
+	draw_rect(art, Color(T.DANGER, 0.9) if razzia else Color(col, 0.9), false, maxf(1.2, 1.6 * k))
 
-	# footer: Venue symbol + Name + 28px Die (NO repeated RAZZIA/ZOCKER except police cards)
-	draw_line(Vector2(7 * k, 131 * k), Vector2(w - 7 * k, 131 * k), Color(col if razzia else T.BRASS, 0.7 if razzia else 0.5), maxf(1.0, 1.2 * k))
-
-	# 28px+ Die box
-	var die_sz := 31.0 * k
-	var die_rect := Rect2(w - die_sz - 6.0 * k, 137.0 * k, die_sz, die_sz)
+	# On Police cards: bold vivid venue-color target ribbon directly below art so target bar is unmistakable
 	if razzia:
-		_draw_die_police(die_rect, int(card["dieSymbol"]), k, col)
+		var bar_band := Rect2(9 * k, art.end.y + 3.0 * k, w - 18 * k, 17.0 * k)
+		draw_rect(bar_band, col)
+		draw_rect(bar_band, Color(0, 0, 0, 0.55), false, maxf(1.0, k))
+		var v_ico2: Texture2D = T.venue_icon(str(card.get("barId", "")))
+		var btxt_x := bar_band.position.x + 4.0 * k
+		var btxt_w := bar_band.size.x - 8.0 * k
+		if v_ico2 != null:
+			draw_texture_rect(v_ico2, Rect2(bar_band.position.x + 3.5 * k, bar_band.position.y + 2.5 * k, 12.0 * k, 12.0 * k), false, on_col)
+			btxt_x += 14.0 * k
+			btxt_w -= 14.0 * k
+		var fit_r := T.fit_bar_name(str(card["barId"]), hf, int(round(T.fs(11.0 * k, 1.35))), int(round(8.5 * k)), btxt_w)
+		T.note_text(self, fit_r["px"], fit_r["text"])
+		draw_string(hf, Vector2(btxt_x, bar_band.position.y + 13.0 * k), fit_r["text"], HORIZONTAL_ALIGNMENT_CENTER, btxt_w, int(fit_r["px"]), on_col)
+
+	# footer separator
+	draw_line(Vector2(7 * k, 134 * k), Vector2(w - 7 * k, 134 * k), Color(T.GOLD if razzia else col, 0.75), maxf(1.0, 1.3 * k))
+
+	# 31px Die box (High-contrast ivory die for Gambler; Crimson-Gold die for Police!)
+	var die_sz := 31.0 * k
+	var die_rect := Rect2(w - die_sz - 7.0 * k, 138.0 * k, die_sz, die_sz)
+	if razzia:
+		_draw_die_police(die_rect, int(card["dieSymbol"]), k, T.DANGER)
 	else:
 		_draw_die(die_rect, int(card["dieSymbol"]), k)
 
-	# Left/middle info section (icon + 1~3 word label / stamp)
-	var isz := 20.0 * k
-	var ix := 6.0 * k
-	var iy := 142.0 * k
-	var avail_w := die_rect.position.x - (ix + isz + 4.0 * k)
+	# Left/middle role pill (unmistakable role distinction: "도박꾼" vs "RAID 단속")
+	var pill_rect := Rect2(7.0 * k, 141.0 * k, die_rect.position.x - 13.0 * k, 25.0 * k)
 	if razzia:
-		# Police Card: Badge icon + RAZZIA stamp text
-		var p_icon: Texture2D = T.police_icon()
-		if p_icon != null:
-			draw_texture_rect(p_icon, Rect2(ix, iy, isz, isz), false, Color("ffd770"))
-		else:
-			_draw_police_star(Vector2(ix + isz * 0.5, iy + isz * 0.5), 6.5 * k, Color("ffd770"))
+		_sb(Color("7d1614"), T.GOLD, maxf(1.2, 1.5 * k), 5.0 * k).draw(get_canvas_item(), pill_rect)
 		var sf := T.font("stamp")
 		var s_text := "RAID"
-		var s_sz := int(round(12.0 * k))
-		while s_sz > int(round(8.5 * k)) and sf.get_string_size(s_text, HORIZONTAL_ALIGNMENT_LEFT, -1, s_sz).x > avail_w:
+		var s_sz := int(round(12.5 * k))
+		while s_sz > int(round(8.5 * k)) and sf.get_string_size(s_text, HORIZONTAL_ALIGNMENT_LEFT, -1, s_sz).x > pill_rect.size.x - 8.0 * k:
 			s_sz -= 1
-		draw_string(sf, Vector2(ix + isz + 4.0 * k + 1, iy + 15.0 * k + 1), s_text, HORIZONTAL_ALIGNMENT_LEFT, avail_w, s_sz, Color(0, 0, 0, 0.85))
-		draw_string(sf, Vector2(ix + isz + 4.0 * k, iy + 15.0 * k), s_text, HORIZONTAL_ALIGNMENT_LEFT, avail_w, s_sz, Color("ffd770"))
+		draw_string(sf, Vector2(pill_rect.position.x, pill_rect.position.y + 17.5 * k), s_text, HORIZONTAL_ALIGNMENT_CENTER, pill_rect.size.x, s_sz, Color("ffe894"))
 	else:
-		# Gambler Card: Venue unique vector icon + Venue name (NO "ZOCKER", NO "RAZZIA")
-		var v_icon: Texture2D = T.venue_icon(str(card.get("barId", "")))
-		if v_icon != null:
-			draw_texture_rect(v_icon, Rect2(ix, iy, isz, isz), false, Color(col.lightened(0.4), 0.95))
-		var tf := T.font("title", 700)
-		var v_name: String = str(T.BAR_SHORT.get(str(card.get("barId", "")), str(card.get("barId", ""))))
-		var v_sz := int(round(11.5 * k))
-		while v_sz > int(round(8.0 * k)) and tf.get_string_size(v_name, HORIZONTAL_ALIGNMENT_LEFT, -1, v_sz).x > avail_w:
-			v_sz -= 1
-		draw_string(tf, Vector2(ix + isz + 4.0 * k + 1, iy + 15.0 * k + 1), v_name, HORIZONTAL_ALIGNMENT_LEFT, avail_w, v_sz, Color(0, 0, 0, 0.85))
-		draw_string(tf, Vector2(ix + isz + 4.0 * k, iy + 15.0 * k), v_name, HORIZONTAL_ALIGNMENT_LEFT, avail_w, v_sz, T.GOLD)
+		_sb(Color("162b1c"), Color(T.OK, 0.85), maxf(1.2, 1.4 * k), 5.0 * k).draw(get_canvas_item(), pill_rect)
+		var gf := T.font("ui", 800)
+		var g_text := T.t("도박꾼")
+		var g_sz := int(round(T.fs(11.5 * k, 1.3)))
+		while g_sz > int(round(8.5 * k)) and gf.get_string_size(g_text, HORIZONTAL_ALIGNMENT_LEFT, -1, g_sz).x > pill_rect.size.x - 8.0 * k:
+			g_sz -= 1
+		T.note_text(self, g_sz, g_text)
+		draw_string(gf, Vector2(pill_rect.position.x, pill_rect.position.y + 17.0 * k), g_text, HORIZONTAL_ALIGNMENT_CENTER, pill_rect.size.x, g_sz, Color("d8ffe4"))
 
 	# Tactile foil specular sheen on hovered / selected playable cards (event-driven, zero idle cost)
 	if interactive and (hovering or selected) and not locked:
@@ -310,10 +334,10 @@ func _draw_police_star(center: Vector2, r: float, color: Color) -> void:
 	draw_colored_polygon(pts, color)
 
 
-func _draw_die_police(r: Rect2, n: int, k: float, col: Color = Color("c9402f")) -> void:
-	_sb(Color("16100d"), Color(col.lightened(0.25), 0.95), maxf(1.0, 1.8 * k), 5.0 * k).draw(get_canvas_item(), r)
-	var cream := Color("fff2d8")
-	var pr := r.size.x * 0.085
+func _draw_die_police(r: Rect2, n: int, k: float, col: Color = Color("f05245")) -> void:
+	_sb(Color("8a1814"), T.GOLD, maxf(1.2, 1.8 * k), 5.0 * k).draw(get_canvas_item(), r)
+	var cream := Color("fff7db")
+	var pr := r.size.x * 0.095
 	var m := r.size.x * 0.27
 	var l := r.position.x + m
 	var rr := r.end.x - m
@@ -425,9 +449,9 @@ func _draw_badge(center: Vector2, k: float) -> void:
 
 
 func _draw_die(r: Rect2, n: int, k: float) -> void:
-	_sb(Color("0e0b08"), T.BRASS, maxf(1.0, 1.4 * k), 5.0 * k).draw(get_canvas_item(), r)
-	var cream := Color("efe6cf")
-	var pr := r.size.x * 0.085
+	_sb(Color("faf3e0"), T.BRASS, maxf(1.2, 1.6 * k), 5.0 * k).draw(get_canvas_item(), r)
+	var ink := Color("16100a")
+	var pr := r.size.x * 0.095
 	var m := r.size.x * 0.27
 	var l := r.position.x + m
 	var rr := r.end.x - m
@@ -444,7 +468,7 @@ func _draw_die(r: Rect2, n: int, k: float) -> void:
 		5: pts = [Vector2(l, t), Vector2(rr, t), Vector2(cxm, cym), Vector2(l, b), Vector2(rr, b)]
 		_: pts = [Vector2(l, t), Vector2(rr, t), Vector2(l, cym), Vector2(rr, cym), Vector2(l, b), Vector2(rr, b)]
 	for p in pts:
-		draw_circle(p, maxf(1.4, pr), cream)
+		draw_circle(p, maxf(1.5, pr), ink)
 
 
 ## ----- poster face: a card lying on a venue poster. Keeps the artwork, the die, ZOCKER/RAZZIA and the PLAYER NAME legible.
@@ -453,9 +477,10 @@ func _draw_mini_face(w: float, h: float) -> void:
 	var col := T.bar_color(card["barId"])
 	var razzia := is_razzia()
 	_sb(Color(0, 0, 0, 0.5), Color(0, 0, 0, 0), 0, 7.0 * k).draw(get_canvas_item(), Rect2(2.0 * k, 3.5 * k, w, h))
-	_sb(Color("1a140d") if not razzia else Color("14100c"), col, maxf(2.0, 3.0 * k), 7.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, h))
+	_sb(Color("1c160e") if not razzia else Color("0b1526"), T.DANGER if razzia else col, maxf(2.2, 3.2 * k), 7.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, h))
 	if razzia:
-		draw_rect(Rect2(2.5 * k, 2.5 * k, w - 5.0 * k, h - 5.0 * k), Color(col.lightened(0.25), 0.6), false, maxf(1.0, 1.2 * k))
+		draw_rect(Rect2(0, 0, w * 0.5, maxf(2.2, 3.2 * k)), T.POLICE_BLUE)
+		draw_rect(Rect2(0, 0, maxf(2.2, 3.2 * k), h), T.POLICE_BLUE)
 	var nfs := T.fs(10.5 * k, 1.6)
 	var nb := nfs * 1.35
 	var r1 := maxf(nfs * 1.5, h * 0.17)
@@ -465,7 +490,13 @@ func _draw_mini_face(w: float, h: float) -> void:
 		T.draw_cover(self, tex, art, 0.35)
 	else:
 		_draw_art_fallback(art, col, razzia, art.size.x / 130.0)
-	draw_rect(art, Color(Color(col.lightened(0.2), 0.85) if razzia else Color(T.BRASS, 0.8)), false, maxf(1.0, 1.2 * k))
+	draw_rect(art, Color(T.DANGER, 0.9) if razzia else Color(col, 0.9), false, maxf(1.0, 1.3 * k))
+	if razzia:
+		# Unmistakable top red/blue siren band across mini police cards on the venue
+		var sbh := maxf(8.0, art.size.y * 0.22)
+		draw_rect(Rect2(art.position.x, art.position.y, art.size.x * 0.5, sbh), Color("1648a8ee"))
+		draw_rect(Rect2(art.position.x + art.size.x * 0.5, art.position.y, art.size.x * 0.5, sbh), Color("b8221cee"))
+		_draw_police_star(Vector2(art.position.x + art.size.x * 0.5, art.position.y + sbh * 0.5), sbh * 0.38, Color("ffe894"))
 	var y1 := art.end.y + 3.0 * k
 	var d := minf(r1, w * 0.4)
 	if razzia:
@@ -510,13 +541,18 @@ func _draw_compact(w: float, h: float) -> void:
 	var col := T.bar_color(card["barId"])
 	var razzia := is_razzia()
 	_sb(Color(0, 0, 0, 0.45), Color(0, 0, 0, 0), 0, 6.0 * k).draw(get_canvas_item(), Rect2(1.5 * k, 2.5 * k, w, h))
-	_sb(Color("1a140d") if not razzia else Color("14100c"), col, 2.6 * k, 6.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, h))
+	_sb(Color("1c160e") if not razzia else Color("0b1526"), T.DANGER if razzia else col, 2.8 * k, 6.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, h))
 	if razzia:
-		draw_rect(Rect2(1.8 * k, 1.8 * k, w - 3.6 * k, h - 3.6 * k), Color(col.lightened(0.25), 0.5), false, maxf(1.0, k))
+		draw_rect(Rect2(0, 0, w * 0.5, 2.8 * k), T.POLICE_BLUE)
+		draw_rect(Rect2(0, 0, 2.8 * k, h), T.POLICE_BLUE)
 	var f := T.font("stamp" if razzia else "title", 800)
-	var label: String = "RAZZIA" if razzia else str(T.BAR_SHORT.get(str(card.get("barId", "")), ""))
-	var tcol := Color("ffd770") if razzia else T.GOLD
-	draw_rect(Rect2(3 * k, 3 * k, w - 6 * k, 11 * k), Color(col, 0.40) if razzia else Color(col, 0.30))
+	var label: String = "RAID" if razzia else str(T.BAR_SHORT.get(str(card.get("barId", "")), ""))
+	var tcol := Color("ffe894") if razzia else _on_color_ink(col)
+	if razzia:
+		draw_rect(Rect2(3 * k, 3 * k, (w - 6 * k) * 0.5, 11 * k), Color("1648a8"))
+		draw_rect(Rect2(3 * k + (w - 6 * k) * 0.5, 3 * k, (w - 6 * k) * 0.5, 11 * k), Color("b8221c"))
+	else:
+		draw_rect(Rect2(3 * k, 3 * k, w - 6 * k, 11 * k), col)
 	var phys := T.phys(self)
 	var words_ok: bool = 8.2 * k * phys >= 6.0          # too small to read (a played card beside a rail chip on a phone)?
 	if words_ok:
@@ -530,7 +566,10 @@ func _draw_compact(w: float, h: float) -> void:
 		if v_ico != null:
 			draw_texture_rect(v_ico, Rect2((w - 9.0 * k) / 2.0, 4.0 * k, 9.0 * k, 9.0 * k), false, Color(col.lightened(0.4), 0.95))
 	var d := minf(w - 14 * k, h * (0.32 if caption != "" else 0.40))
-	_draw_die(Rect2((w - d) / 2.0, 17 * k, d, d), int(card["dieSymbol"]), k * 0.9)
+	if razzia:
+		_draw_die_police(Rect2((w - d) / 2.0, 17 * k, d, d), int(card["dieSymbol"]), k * 0.9, T.DANGER)
+	else:
+		_draw_die(Rect2((w - d) / 2.0, 17 * k, d, d), int(card["dieSymbol"]), k * 0.9)
 	if h > 56.0 * k and words_ok:
 		var cf := T.font("title", 600)
 		var fit := T.fit_bar_name(str(card["barId"]), cf, int(round(T.fs(6.4 * k, 1.6))), int(round(5.0 * k)), w - 4 * k)

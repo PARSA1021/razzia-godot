@@ -403,14 +403,12 @@ func _draw_card_mode() -> void:
 		# Inner crisp gold ring
 		_sb(Color(0, 0, 0, 0), Color(T.GOLD, 0.85 + 0.15 * flash), 2.5 * k, 10.0 * k).draw(get_canvas_item(), Rect2(-2 * k, -2 * k, w + 4 * k, vh + 4 * k))
 
-	# 3. Base Card Plaque (Deep mahogany/noir body + double frame)
-	var base_frame_col: Color = _frame_color()
-	if highlight:
-		base_frame_col = Color(col.lightened(0.3), 0.95)
-	_sb(Color("14100b"), base_frame_col, maxf(2.0, 2.6 * k), 8.5 * k).draw(get_canvas_item(), Rect2(0, 0, w, vh))
+	# 3. Base Card Plaque (Deep mahogany/noir body + vivid venue-color frame)
+	var base_frame_col: Color = col if not highlight else col.lightened(0.35)
+	_sb(Color("14100b"), base_frame_col, maxf(2.6, 3.4 * k), 8.5 * k).draw(get_canvas_item(), Rect2(0, 0, w, vh))
 
 	# Inner club-tinted accent hairline
-	draw_rect(Rect2(3.5 * k, 3.5 * k, w - 7.0 * k, vh - 7.0 * k), Color(col, 0.42), false, maxf(1.0, 1.2 * k))
+	draw_rect(Rect2(4.0 * k, 4.0 * k, w - 8.0 * k, vh - 8.0 * k), Color(col, 0.65), false, maxf(1.0, 1.4 * k))
 
 	# Art Deco corner accents on the outer plaque
 	var bracket_len := 10.0 * k
@@ -423,16 +421,17 @@ func _draw_card_mode() -> void:
 	for b in b_pts:
 		var p: Vector2 = b[0]
 		var d: Vector2 = b[1]
-		draw_line(p, p + Vector2(bracket_len * d.x, 0), Color(T.GOLD, 0.65), maxf(1.0, 1.2 * k))
-		draw_line(p, p + Vector2(0, bracket_len * d.y), Color(T.GOLD, 0.65), maxf(1.0, 1.2 * k))
+		draw_line(p, p + Vector2(bracket_len * d.x, 0), Color(T.GOLD, 0.75), maxf(1.0, 1.2 * k))
+		draw_line(p, p + Vector2(0, bracket_len * d.y), Color(T.GOLD, 0.75), maxf(1.0, 1.2 * k))
 
-	# 4. Embossed Nameplate Header
-	var header_rect := Rect2(5.0 * k, 5.0 * k, w - 10.0 * k, 25.0 * k)
-	draw_rect(header_rect, Color(col, 0.40).darkened(0.25))
-	draw_rect(header_rect, Color(col.lightened(0.3), 0.65), false, maxf(1.0, k))
-	draw_line(Vector2(6 * k, header_rect.end.y), Vector2(w - 6 * k, header_rect.end.y), Color(T.GOLD, 0.75), maxf(1.0, 1.4 * k))
+	# 4. High-Contrast Vivid Venue Nameplate Header (1:1 instant color match with hand cards)
+	var header_rect := Rect2(5.0 * k, 5.0 * k, w - 10.0 * k, 26.0 * k)
+	var on_col := Color("100c07") if col.get_luminance() > 0.40 else Color("fff8eb")
+	draw_rect(header_rect, col)
+	draw_rect(header_rect, Color(col.lightened(0.4), 0.9), false, maxf(1.0, 1.2 * k))
+	draw_line(Vector2(6 * k, header_rect.end.y), Vector2(w - 6 * k, header_rect.end.y), Color(0, 0, 0, 0.65), maxf(1.2, 1.6 * k))
 
-	var tf := T.font("title", 700)
+	var tf := T.font("title", 800)
 	var fit := T.fit_bar_name(bar_id, tf, int(T.fs(14.0 * k, 1.35)), int(minf(14.0 * k, T.fs(11.0 * k, 1.35))), w - 36.0 * k)
 	var hs: int = fit["px"]
 	var title: String = fit["text"]
@@ -440,15 +439,12 @@ func _draw_card_mode() -> void:
 	T.note_text(self, hs, title)
 
 	# Art Deco diamond pins flanking the club title
-	var mid_y := 17.5 * k
-	_draw_deco_diamond(Vector2(14 * k, mid_y), 3.8 * k, T.GOLD)
-	_draw_deco_diamond(Vector2(w - 14 * k, mid_y), 3.8 * k, T.GOLD)
-	draw_line(Vector2(20 * k, mid_y), Vector2((w - tw) / 2.0 - 6 * k, mid_y), Color(T.BRASS, 0.6), maxf(1.0, k))
-	draw_line(Vector2((w + tw) / 2.0 + 6 * k, mid_y), Vector2(w - 20 * k, mid_y), Color(T.BRASS, 0.6), maxf(1.0, k))
+	var mid_y := 18.0 * k
+	_draw_deco_diamond(Vector2(14 * k, mid_y), 3.8 * k, on_col)
+	_draw_deco_diamond(Vector2(w - 14 * k, mid_y), 3.8 * k, on_col)
 
-	# Club Title with subtle drop shadow
-	draw_string(tf, Vector2((w - tw) / 2.0 + 1, 22.0 * k + 1), title, HORIZONTAL_ALIGNMENT_LEFT, -1, hs, Color(0, 0, 0, 0.85))
-	draw_string(tf, Vector2((w - tw) / 2.0, 22.0 * k), title, HORIZONTAL_ALIGNMENT_LEFT, -1, hs, T.GOLD)
+	# Club Title in high-contrast ink on solid vivid venue header
+	draw_string(tf, Vector2((w - tw) / 2.0, 22.5 * k), title, HORIZONTAL_ALIGNMENT_LEFT, -1, hs, on_col)
 
 	# 5. Recessed Poster Artwork Window (reduced to elevate pot hierarchy)
 	var vault_h := 66.0 * k

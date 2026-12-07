@@ -108,7 +108,7 @@ func _build_ui() -> void:
 
 func _build_starter_card(item: Dictionary) -> Control:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", W.sb(Color("140f0af6"), T.BRASS, 1, int(8 * u), Vector4(14, 12, 14, 12)))
+	p.add_theme_stylebox_override("panel", W.sb(Color("120e0afc"), T.GOLD, 2, int(8 * u), Vector4(16, 14, 16, 14)))
 
 	var cv := VBoxContainer.new()
 	cv.add_theme_constant_override("separation", int(8 * u))
@@ -117,25 +117,25 @@ func _build_starter_card(item: Dictionary) -> Control:
 	# Archetype Tag
 	var type_str: String = str(item.get("type", ""))
 	var tag: String = "[정보 특화]" if type_str == "INFO" else ("[결투 특화]" if type_str == "DUEL" else "[경제 특화]")
-	var tag_lbl := W.label(tag, int(11 * u), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
+	var tag_lbl := W.label(tag, int(13 * u), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
 	cv.add_child(tag_lbl)
 
 	# Icon (Monochrome vector from game-icons.net CC BY 3.0)
 	var icon_tex: Texture2D = T.relic_icon(str(item.get("id", "")))
-	var icon_img := W.icon_rect(icon_tex, Vector2(36.0 * u, 36.0 * u), T.GOLD)
+	var icon_img := W.icon_rect(icon_tex, Vector2(40.0 * u, 40.0 * u), T.GOLD)
 	icon_img.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	cv.add_child(icon_img)
 
 	# Name
 	var name_txt: String = tr(str(item.get("name" if Settings.language == "en" else "name_ko", item.get("name", ""))))
-	var name_lbl := W.label(name_txt, int(16 * u), T.TEXT, "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	var name_lbl := W.label(name_txt, int(18 * u), Color("fff8e8"), "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
 	cv.add_child(name_lbl)
 
-	# Description
+	# Description (high-contrast 14px ivory text)
 	var desc_txt: String = tr(str(item.get("desc_en" if Settings.language == "en" else "desc", "")))
-	var desc_lbl := W.label(desc_txt, int(12 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 500)
+	var desc_lbl := W.label(desc_txt, int(14 * u), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 500)
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-	desc_lbl.custom_minimum_size = Vector2(0, 56.0 * u)
+	desc_lbl.custom_minimum_size = Vector2(0, 62.0 * u)
 	cv.add_child(desc_lbl)
 
 	cv.add_child(W.rule(u, 1))

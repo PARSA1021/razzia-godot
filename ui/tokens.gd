@@ -5,23 +5,24 @@ const BG_DEEP := Color("0a0907")
 const BG_PANEL := Color("15110c")
 const BG_PANEL_2 := Color("1f1810")
 const FELT := Color("0f1a14")
-const BRASS := Color("a8854a")
-const GOLD := Color("d6b274")
-const GOLD_DIM := Color("7d6743")
-const TEXT := Color("ece0c4")
-const TEXT_DIM := Color("a89674")
-const DANGER := Color("c9402f")
-const POLICE_BLUE := Color("2f6fd0")
-const OK := Color("3ecf6e")
+const BRASS := Color("be9858")
+const GOLD := Color("f0c869")
+const GOLD_DIM := Color("9e8455")
+const TEXT := Color("f7f1e1")
+const TEXT_DIM := Color("d2c3a4")
+const DANGER := Color("f05245")
+const POLICE_BLUE := Color("3b82f6")
+const OK := Color("3ee07a")
 const INK := Color("120d09")
 
+## 6 high-contrast, maximally separated venue hues (zero yellow/orange muddiness on dark felt)
 const BAR_COLORS := {
-	"COLIBRI": Color("2f6fb0"),
-	"COTTON_CLUB": Color("b23a3a"),
-	"HAVANA_BAR": Color("c9a431"),
-	"THE_JUNGLE": Color("2f9e55"),
-	"LINCOLNS": Color("8a4fb0"),
-	"JAZZ_HOUSE": Color("d9731f"),
+	"COLIBRI": Color("38bdf8"),      # Sky Cyan
+	"COTTON_CLUB": Color("ef4444"),  # Ruby Red
+	"HAVANA_BAR": Color("facc15"),   # Golden Yellow
+	"THE_JUNGLE": Color("22c55e"),   # Emerald Green
+	"LINCOLNS": Color("c084fc"),     # Vivid Violet
+	"JAZZ_HOUSE": Color("f472b6"),   # Hot Magenta Rose
 }
 const BAR_NAMES := {
 	"COLIBRI": "COLIBRI", "COTTON_CLUB": "COTTON CLUB", "HAVANA_BAR": "HAVANA BAR",

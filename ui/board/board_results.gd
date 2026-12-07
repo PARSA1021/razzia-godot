@@ -360,8 +360,7 @@ func _open_black_market(_ev: Dictionary) -> void:
 
 
 func _ev_game_ended(ev: Dictionary) -> void:
-	Audio.intensity(0)
-	Audio.cue("menu")                 # the final round's drive settles into the slow theme under the results
+	Audio.cue("menu")                 # single smooth cross-fade into the slow theme under the results (no double-cue cut)
 	_coach_hide()
 	if Settings.coach_on and human_id != "" and not bot.is_valid():
 		Settings.coach_on = false              # one guided game is enough; the menu can switch it back on

@@ -58,12 +58,14 @@ func _build_ui() -> void:
 		bar_views[id] = bv
 
 	# strip (face-down cards before the reveal) + narration
-	now_label = W.label("", 20, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
+	now_label = W.label("", 20, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
 	now_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	now_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	# the line sits straight on the felt now: a dark outline keeps it readable without a panel
-	now_label.add_theme_color_override("font_outline_color", Color(0.02, 0.05, 0.03, 0.95))
-	now_label.add_theme_constant_override("outline_size", 5)
+	# High-contrast dark backing plate so narration text NEVER blends into the table felt
+	var now_sb := W.sb(Color("0e0b07e6"), Color(T.GOLD, 0.55), 1, 10, Vector4(16, 6, 16, 6))
+	now_label.add_theme_stylebox_override("normal", now_sb)
+	now_label.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02, 0.95))
+	now_label.add_theme_constant_override("outline_size", 3)
 	add_child(now_label)
 
 	# hand tray
@@ -163,8 +165,14 @@ func _build_ui() -> void:
 	fx_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fx_layer.z_index = 30
 	add_child(fx_layer)
-	toast_label = W.label("", 18, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
-	toast_label.add_theme_stylebox_override("normal", W.sb(Color("1a1208ee"), T.BRASS, 1, 10, Vector4(16, 8, 16, 8)))
+	toast_label = W.label("", 20, Color("fff8e8"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	var t_sb := W.sb(Color("100c08fa"), T.GOLD, 3, 12, Vector4(24, 12, 24, 12))
+	t_sb.shadow_color = Color(0, 0, 0, 0.78)
+	t_sb.shadow_size = 14
+	toast_label.add_theme_stylebox_override("normal", t_sb)
+	toast_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	toast_label.add_theme_constant_override("outline_size", 3)
 	toast_label.visible = false
 	add_child(toast_label)
 	_built = true
@@ -332,8 +340,6 @@ func _layout_landscape(W_: float, H: float, m: float) -> void:
 	opp_rail_pos = Vector2(rx, ry)
 	opp_rail_w = rail_w
 	var me_h := 58.0 * u * _chip_k
-	if relic_tray != null and is_instance_valid(relic_tray):
-		_place(relic_tray, Vector2(rx, H - 12.0 * u - me_h - 28.0 * u), Vector2(rail_w, 24.0 * u))
 	_place(me_chip, Vector2(rx, H - 12.0 * u - me_h), Vector2(rail_w, me_h))
 	final_badge.position = Vector2(rx + rail_w - 110.0 * u, 10.0 * u + bh - 6.0 * u)
 	opp_btn.visible = false
@@ -341,6 +347,9 @@ func _layout_landscape(W_: float, H: float, m: float) -> void:
 	var played_w := (46.0 * u * _chip_k / 1.38 + 14.0 * u) if compact else 0.0     # the face-down card column beside the rail
 	var bx0 := rx + rail_w + 16.0 * u + played_w
 	var bw := cx0 + cw_max - m - bx0
+	var has_tray := relic_tray != null and is_instance_valid(relic_tray) and relic_tray.visible
+	if relic_tray != null and is_instance_valid(relic_tray):
+		_place(relic_tray, Vector2(bx0, 10.0 * u), Vector2(bw, 32.0 * u))
 	var pad := 12.0 * u
 	var hand_h := clampf(H * 0.29, 136.0 * u, 280.0)
 	if compact:
@@ -371,7 +380,7 @@ func _layout_landscape(W_: float, H: float, m: float) -> void:
 	if compact:
 		strip_h = 0.0
 		strip_y = now_y
-	var y0 := 12.0 * u
+	var y0 := 46.0 * u if has_tray else 12.0 * u
 	# the PLAY button sits right beside the hand (short thumb / stick travel); it is the only big button on the board
 	confirm_btn.custom_minimum_size = Vector2(btn_w, 68.0 * u)
 	_place(confirm_btn, Vector2(gx + hand_total + btn_gap, hand_y + hand_h * 0.5 - 34.0 * u), Vector2(btn_w, 68.0 * u))

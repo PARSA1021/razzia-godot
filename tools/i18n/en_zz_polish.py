@@ -351,4 +351,5 @@ T = {
 "모션 최소": "Reduced",
 "세부 조정 펼치기 ▾": "Advanced Options ▾",
 "세부 조정 접기 ▴": "Hide Advanced ▴",
+"클릭 / Space 로 바로 닫기": "Click / Space to dismiss",
 }

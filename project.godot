@@ -30,3 +30,7 @@ window/handheld/orientation=6
 [internationalization]
 
 locale/fallback="ko"
+
+[audio]
+
+driver/output_latency=30

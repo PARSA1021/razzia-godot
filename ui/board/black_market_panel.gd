@@ -217,10 +217,10 @@ func _build_relic_card(item: Dictionary) -> Control:
 		border_col = T.BRASS
 
 	var bw: int = 2 if (is_owned or rarity == "RARE") else 1
-	p.add_theme_stylebox_override("panel", W.sb(Color("140f0af6"), border_col, bw, int(8 * u), Vector4(12, 10, 12, 10)))
+	p.add_theme_stylebox_override("panel", W.sb(Color("120e0afc"), border_col, bw, int(8 * u), Vector4(14, 12, 14, 12)))
 
 	var cv := VBoxContainer.new()
-	cv.add_theme_constant_override("separation", int(6 * u))
+	cv.add_theme_constant_override("separation", int(7 * u))
 	p.add_child(cv)
 
 	# Top Badges: Rarity & Type
@@ -229,13 +229,13 @@ func _build_relic_card(item: Dictionary) -> Control:
 	cv.add_child(badge_row)
 
 	var r_name: String = "[일반]" if rarity == "COMMON" else ("[고급]" if rarity == "UNCOMMON" else "[희귀]")
-	var r_col: Color = T.BRASS if rarity == "COMMON" else (Color("8cb0d0") if rarity == "UNCOMMON" else T.GOLD)
-	var r_lbl := W.label(r_name, int(11 * u), r_col, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
+	var r_col: Color = T.GOLD if rarity == "RARE" else (Color("7cc4ff") if rarity == "UNCOMMON" else Color("e0c080"))
+	var r_lbl := W.label(r_name, int(13 * u), r_col, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
 	badge_row.add_child(r_lbl)
 
 	var type_str: String = str(item.get("type", ""))
 	var type_name: String = "[정보]" if type_str == "INFO" else ("[결투]" if type_str == "DUEL" else ("[시너지]" if type_str == "SYNERGY" else "[경제]"))
-	var type_lbl := W.label(type_name, int(11 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+	var type_lbl := W.label(type_name, int(13 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
 	badge_row.add_child(type_lbl)
 
 	# Icon + Name
@@ -244,20 +244,20 @@ func _build_relic_card(item: Dictionary) -> Control:
 	cv.add_child(head)
 
 	var icon_tex: Texture2D = T.relic_icon(str(item.get("id", "")))
-	var icon_img := W.icon_rect(icon_tex, Vector2(26.0 * u, 26.0 * u), T.GOLD)
+	var icon_img := W.icon_rect(icon_tex, Vector2(30.0 * u, 30.0 * u), T.GOLD)
 	head.add_child(icon_img)
 
 	var name_txt: String = tr(str(item.get("name" if Settings.language == "en" else "name_ko", item.get("name", ""))))
-	var name_lbl := W.label(name_txt, int(15 * u), T.GOLD if (is_owned or rarity == "RARE") else T.TEXT, "title", HORIZONTAL_ALIGNMENT_LEFT, 800)
+	var name_lbl := W.label(name_txt, int(17 * u), T.GOLD if (is_owned or rarity == "RARE") else Color("fff8e8"), "title", HORIZONTAL_ALIGNMENT_LEFT, 800)
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	head.add_child(name_lbl)
 
-	# Description
+	# Description (bright, crisp 14px ivory text for effortless reading)
 	var desc_txt: String = tr(str(item.get("desc_en" if Settings.language == "en" else "desc", "")))
-	var desc_lbl := W.label(desc_txt, int(12 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+	var desc_lbl := W.label(desc_txt, int(14 * u), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-	desc_lbl.custom_minimum_size = Vector2(0, 50.0 * u)
+	desc_lbl.custom_minimum_size = Vector2(0, 56.0 * u)
 	cv.add_child(desc_lbl)
 
 	cv.add_child(W.rule(u, 1))

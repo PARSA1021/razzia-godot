@@ -14,8 +14,15 @@ var _done := false
 
 func play_headline(round_num: int, title_text: String, desc_text: String, u: float = 1.0) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = 55
+
+	# Soft backdrop dim so the vintage newspaper headline pops cleanly off the board
+	var bg_dim := ColorRect.new()
+	bg_dim.color = Color(0, 0, 0, 0.56)
+	bg_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg_dim)
 
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -70,10 +77,15 @@ func play_headline(round_num: int, title_text: String, desc_text: String, u: flo
 	rule2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(rule2)
 
+	var dismiss_hint := W.label(tr("클릭 / Space 로 바로 닫기"), int(12 * u), Color("5c4228"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
+	dismiss_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(dismiss_hint)
+
 	Audio.play("stamp")
-	var hold := Settings.dur(1.65)
+	# Comfortable reading duration (3.4s real-time, never halved to a blur; always instant-skippable on click/Space)
+	var hold := 0.0 if Settings.reduce_motion else 3.4
 	if hold <= 0.0:
-		await get_tree().process_frame
+		await get_tree().create_timer(1.8, false).timeout
 		_finish()
 		return
 
