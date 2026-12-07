@@ -79,7 +79,16 @@ func _build_ui() -> void:
 	add_child(skip_btn)
 
 	# HUD
-	exit_btn = W.button("⎋", "secondary", 22, Vector2(46, 46))
+	exit_btn = W.button("⎋", "secondary", 22, Vector2(38, 38))
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var orig_sb := exit_btn.get_theme_stylebox(st)
+		if orig_sb is StyleBoxFlat:
+			var cp := (orig_sb as StyleBoxFlat).duplicate() as StyleBoxFlat
+			cp.content_margin_left = 4.0
+			cp.content_margin_right = 4.0
+			cp.content_margin_top = 2.0
+			cp.content_margin_bottom = 2.0
+			exit_btn.add_theme_stylebox_override(st, cp)
 	exit_btn.set_meta("no_auto_focus", true)
 	exit_btn.pressed.connect(_on_exit_pressed)
 	add_child(exit_btn)
@@ -286,8 +295,9 @@ func _layout_landscape(W_: float, H: float, m: float) -> void:
 	var gap_x := 8.0 * u
 	var gap_y := 8.0 * u
 	exit_btn.custom_minimum_size = Vector2(bh, bh)
-	_place(exit_btn, Vector2(rx, ry), Vector2(bh, bh))
-	_place(stat_round, Vector2(rx + bh + gap_x, ry), Vector2(rail_w - bh - gap_x, bh))
+	var exit_w := maxf(bh, exit_btn.get_combined_minimum_size().x)
+	_place(exit_btn, Vector2(rx, ry), Vector2(exit_w, bh))
+	_place(stat_round, Vector2(rx + exit_w + gap_x, ry), Vector2(maxf(40.0 * u, rail_w - exit_w - gap_x), bh))
 	ry += bh + gap_y
 	stat_deck.visible = false                    # the deck is a real pile of cards in the table area (landscape)
 	pile.visible = true
@@ -393,8 +403,10 @@ func _layout_landscape(W_: float, H: float, m: float) -> void:
 func _layout_portrait(W_: float, H: float, m: float) -> void:
 	var y := 10.0 * u
 	var h1 := 50.0 * u
-	_place(exit_btn, Vector2(m, y), Vector2(h1, h1))
-	_place(stat_round, Vector2(m + h1 + 8.0 * u, y), Vector2(W_ - 2.0 * m - h1 - 232.0 * u - 16.0 * u, h1))
+	exit_btn.custom_minimum_size = Vector2(h1, h1)
+	var p_exit_w := maxf(h1, exit_btn.get_combined_minimum_size().x)
+	_place(exit_btn, Vector2(m, y), Vector2(p_exit_w, h1))
+	_place(stat_round, Vector2(m + p_exit_w + 8.0 * u, y), Vector2(maxf(40.0 * u, W_ - 2.0 * m - p_exit_w - 232.0 * u - 16.0 * u), h1))
 	_place(me_chip, Vector2(W_ - m - 232.0 * u, y), Vector2(232.0 * u, h1 + 4.0 * u))
 	if relic_tray != null and is_instance_valid(relic_tray):
 		_place(relic_tray, Vector2(W_ - m - 232.0 * u, y + h1 + 6.0 * u), Vector2(232.0 * u, 24.0 * u))
@@ -551,6 +563,10 @@ func _card_hint(card: Dictionary) -> String:
 		return tr("RAZZIA %s · 도박꾼을 쫓아내고 이 바의 돈을 차지 · 도박꾼 없으면 돈 유지") % bn
 	# "RAZZIA에" would wrap between the Latin word and the Korean particle on a narrow screen: keep a real space there
 	return tr("%s 도박꾼 · 혼자면 전부 · 여럿이면 협상 · RAZZIA 단속 시 쫓겨남") % bn
+
+
+func _venue_census(_bar_id: String) -> Dictionary:
+	return {}
 
 
 func _update_hint() -> void:

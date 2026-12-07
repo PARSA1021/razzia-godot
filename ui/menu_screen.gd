@@ -66,6 +66,9 @@ func _on_resized() -> void:
 
 ## ------------------------------------------------------------------ backdrop
 
+var _backdrop_row: HBoxContainer
+
+
 func _build_backdrop() -> void:
 	var bg := ColorRect.new()
 	bg.color = T.BG_DEEP
@@ -77,17 +80,8 @@ func _build_backdrop() -> void:
 	row.add_theme_constant_override("separation", 0)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
-	for id in BARS:
-		var tex := T.art("bar", id)
-		var tr := TextureRect.new()
-		tr.texture = tex
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		tr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tr.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		tr.modulate = Color(0.62, 0.54, 0.46, 1.0)
-		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(tr)
+	_backdrop_row = row
+	_populate_backdrop_row()
 	# vignette: dark edges, calmer centre; plus a vertical fade so the lower buttons stay readable
 	var vg := Gradient.new()
 	vg.colors = PackedColorArray([Color(0.04, 0.03, 0.02, 0.22), Color(0.04, 0.03, 0.02, 0.62), Color(0.02, 0.015, 0.01, 0.94)])
@@ -106,6 +100,24 @@ func _build_backdrop() -> void:
 	vtex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	vtex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(vtex)
+
+
+func _populate_backdrop_row() -> void:
+	if _backdrop_row == null or not is_instance_valid(_backdrop_row):
+		return
+	for c in _backdrop_row.get_children():
+		c.queue_free()
+	for id in BARS:
+		var tex := T.art("bar", id)
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tr.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		tr.modulate = Color(0.62, 0.54, 0.46, 1.0)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_backdrop_row.add_child(tr)
 
 
 ## ------------------------------------------------------------------ content
@@ -550,7 +562,7 @@ func _show_settings() -> void:
 	vb.add_child(W.label("환경 설정", 24, T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 800))
 	var hint := W.label(_sound_hint(), 14, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD
-	var tabs := SettingsPanel.build(1.0, {"menu": true, "tree": get_tree(), "max_size": Vector2(size.x - 120.0, size.y - 260.0)})
+	var tabs := SettingsPanel.build(1.0, {"menu": true, "tree": get_tree(), "on_theme": _populate_backdrop_row, "max_size": Vector2(size.x - 120.0, size.y - 260.0)})
 	vb.add_child(tabs)
 	vb.add_child(hint)
 	var close := W.button("닫기", "primary", 18, Vector2(150, 46))
@@ -976,9 +988,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	for n in ["OverwriteAsk", "TutorialAsk", "SlotPanel", "SettingsModal", "CustomGameModal"]:
 		var m := get_node_or_null(n)
 		if m != null and not m.is_queued_for_deletion():
-			if n == "CustomGameModal" and _custom_card.get_parent() != _custom_holder:
+			if n == "CustomGameModal" and is_instance_valid(_custom_card) and _custom_card.get_parent() != null and _custom_card.get_parent() != _custom_holder:
 				_custom_card.get_parent().remove_child(_custom_card)
-				_custom_holder.add_child(_custom_card)
+				if _custom_holder != null and is_instance_valid(_custom_holder):
+					_custom_holder.add_child(_custom_card)
 			m.queue_free()
 			get_viewport().set_input_as_handled()
 			if n == "CustomGameModal":

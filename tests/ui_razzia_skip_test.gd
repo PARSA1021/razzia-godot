@@ -232,7 +232,7 @@ func _pump() -> void:
 	# the result board's button no longer takes keyboard focus at once (stray-Enter guard), so it is found by its text, not by focus
 	var nb: Button = null
 	for b in game.modal_layer.find_children("*", "Button", true, false):
-		if b.is_visible_in_tree() and (b.text == "NEXT ROUND" or b.text == "FINAL RESULT"):
+		if b.is_visible_in_tree() and ("NEXT ROUND" in b.text or "FINAL RESULT" in b.text or "다음 라운드" in b.text or "최종 결과" in b.text):
 			nb = b
 	if nb != null:
 		if board_t < 0.0:

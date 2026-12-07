@@ -82,7 +82,10 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 		g.add_child(_row(u, "테마", W.segmented(["누아르", "서커스"], 0 if Settings.theme == "noir" else 1, func(i):
 			Settings.theme = "noir" if i == 0 else "circus"
 			ThemeAssets.clear_cache()
-			Settings.save_settings(), int(16 * u))))
+			Settings.save_settings()
+			var on_theme = ctx.get("on_theme", Callable())
+			if on_theme is Callable and (on_theme as Callable).is_valid():
+				(on_theme as Callable).call(), int(16 * u))))
 		g.add_child(_row(u, "처음 안내", W.segmented(["ON", "OFF"], 0 if Settings.coach_on else 1, func(i):
 			Settings.coach_on = i == 0
 			Settings.save_settings(), int(16 * u))))

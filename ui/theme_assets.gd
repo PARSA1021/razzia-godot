@@ -8,12 +8,13 @@ extends RefCounted
 const Settings = preload("res://ui/settings.gd")
 
 static var _cache: Dictionary = {}
+static var cache_generation: int = 0
 
 
 ## Clear texture cache (e.g. when theme switches)
 static func clear_cache() -> void:
 	_cache.clear()
-	preload("res://ui/portrait.gd").clear_cache()
+	cache_generation += 1
 
 
 ## Resolves and loads a texture with caching. Returns null if neither theme nor fallback exists.

@@ -29,17 +29,18 @@ func _ready() -> void:
 		get_viewport().size_changed.connect(_fit_viewport)
 
 
-func _on_input_mode_changed(_mode: int, _dev: String) -> void:
+func _on_input_mode_changed(mode_val: int, _dev: int) -> void:
 	if not _built or not _alive:
 		return
+	var is_pad := mode_val == IMM.Mode.GAMEPAD
 	if _awaiting_select:
 		_update_hint()
-		if _is_pad():
+		if is_pad:
 			var fo := get_viewport().gui_get_focus_owner() if get_viewport() != null else null
 			if fo == null or not (fo in hand_views or fo == confirm_btn):
 				_move_focus(1)
 	elif _awaiting_bar:
-		if _is_pad():
+		if is_pad:
 			var fo2 := get_viewport().gui_get_focus_owner() if get_viewport() != null else null
 			if fo2 == null or not (fo2 in bar_views.values()):
 				_move_focus(1)

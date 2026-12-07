@@ -218,6 +218,9 @@ class StatView extends Control:
 	var value := "": set = _set_value
 	var accent := false: set = _set_accent
 
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
 	func _set_title(v: String) -> void:
 		title = v
 		queue_redraw()
@@ -279,6 +282,9 @@ class PlayerChip extends Control:
 	var money := 0
 	var shown := 0.0
 	var _tween: Tween
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _set_dealer(v: bool) -> void:
 		dealer = v

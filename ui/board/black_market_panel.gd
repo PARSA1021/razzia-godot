@@ -24,6 +24,7 @@ var _offerings_box: BoxContainer = null
 var _card_containers: Array = []
 var _buy_btns: Array = []
 var _close_btn: Button = null
+var _closed_once: bool = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -137,6 +138,13 @@ func _build_ui() -> void:
 	_update_reroll_button()
 	_wire_focus_neighbors()
 	W.arm_focus(_close_btn, 0.4)
+
+	(func():
+		if is_instance_valid(panel) and is_inside_tree():
+			var avail_h: float = (size.y if size.y > 100.0 else get_viewport_rect().size.y) - 24.0 * u
+			var kf: float = minf(1.0, avail_h / maxf(1.0, panel.size.y))
+			panel.pivot_offset = panel.size / 2.0
+			panel.scale = Vector2(kf, kf)).call_deferred()
 
 
 func _rebuild_cards() -> void:
@@ -344,5 +352,10 @@ func _refresh_views() -> void:
 
 
 func _on_close_pressed() -> void:
+	if _closed_once:
+		return
+	_closed_once = true
+	if _close_btn != null and is_instance_valid(_close_btn):
+		_close_btn.disabled = true
 	Audio.play("coin")
 	closed.emit()

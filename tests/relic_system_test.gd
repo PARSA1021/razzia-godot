@@ -289,5 +289,5 @@ func test_duel_win_probability_and_stats() -> void:
 	assert_eq(awarded.size(), 1, "Dirty Cop triggers when any raid fails at the table")
 	assert_eq(int(awarded[0]["amount"]), 9000, "P1 collected $9,000 (15% of $60,000)")
 	var stats: Dictionary = RelicManager.get_relic_stats(s, "P1", "dirty_cop")
-	assert_eq(int(stats["count"]), 1, "get_relic_stats tracks trigger count")
+	assert_eq(int(stats["triggers"]), 1, "get_relic_stats tracks trigger count")
 	assert_eq(int(stats["amount"]), 9000, "get_relic_stats tracks cumulative money earned")

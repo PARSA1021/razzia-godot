@@ -115,7 +115,7 @@ func _proposal_hint_text() -> String:
 	return T.t("[마우스/슬라이더] 금액 조절   [±$5k] 미세 조절   [Enter] 확정")
 
 
-func _on_input_mode_changed(_mode: int, _dev: String) -> void:
+func _on_input_mode_changed(_mode: int, _dev: int) -> void:
 	if _roll_hint_label != null and is_instance_valid(_roll_hint_label):
 		_roll_hint_label.text = _roll_hint_text()
 	if _proposal_hint_label != null and is_instance_valid(_proposal_hint_label):
@@ -1483,9 +1483,10 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 	var hard_btn := W.button(tr("강경한 요구 (25%)"), "secondary", _fs(14), Vector2(_fs(144), _fs(44)))
 	var half_btn := W.button(tr("절반씩 (50%)"), "secondary", _fs(14), Vector2(_fs(120), _fs(44)))
 	var gen_btn := W.button(tr("관대한 양보 (75%)"), "secondary", _fs(14), Vector2(_fs(144), _fs(44)))
-	var sugg_btn := W.button(tr("추천"), "secondary", _fs(14), Vector2(_fs(90), _fs(44)))
+	var sugg_btn: Button = null
 
 	if Settings.beginner_hints:
+		sugg_btn = W.button(tr("추천"), "secondary", _fs(14), Vector2(_fs(90), _fs(44)))
 		presets.add_child(sugg_btn)
 	presets.add_child(hard_btn)
 	presets.add_child(half_btn)
@@ -1504,7 +1505,8 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 			alloc[o] = int(vals[o])
 		refresh.call()
 
-	sugg_btn.pressed.connect(func(): apply.call(suggestion))
+	if sugg_btn != null:
+		sugg_btn.pressed.connect(func(): apply.call(suggestion))
 	hard_btn.pressed.connect(func():
 		var share := calc_preset_opponent_share(prize, 0.25, others.size())
 		var d := {}

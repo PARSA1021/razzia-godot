@@ -134,14 +134,19 @@ static func paint(ci: CanvasItem, c: Vector2, r: float, pers: String, character:
 
 
 static var _cache := {}
+static var _cache_gen := -1
 
 
 static func clear_cache() -> void:
 	_cache.clear()
+	_cache_gen = ThemeAssets.cache_generation
 
 
 ## Portrait art as an ImageTexture: a lazily uploaded CompressedTexture2D could draw white on its very first frame.
 static func _tex(path: String) -> Texture2D:
+	if _cache_gen != ThemeAssets.cache_generation:
+		_cache.clear()
+		_cache_gen = ThemeAssets.cache_generation
 	if not _cache.has(path):
 		var tex: Texture2D = null
 		if ResourceLoader.exists(path):
