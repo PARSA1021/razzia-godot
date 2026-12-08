@@ -53,7 +53,7 @@ func assert_true(cond: bool, msg: String) -> void:
 func test_relic_definitions_and_common() -> void:
 	print("\n[Group 1: Relic Definitions & Common Management]")
 	var all_ids: Array = RelicManager.all_relic_ids()
-	assert_eq(all_ids.size(), 14, "Exactly 14 relics defined in catalog")
+	assert_eq(all_ids.size(), 17, "Exactly 17 relics defined in catalog")
 	var seen := {}
 	for id in all_ids:
 		assert_true(not seen.has(id), "Relic ID '%s' is not duplicated" % id)

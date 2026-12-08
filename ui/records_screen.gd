@@ -7,6 +7,8 @@ const T = preload("res://ui/tokens.gd")
 const W = preload("res://ui/widgets.gd")
 const Audio = preload("res://ui/audio.gd")
 const Rec = preload("res://ui/records.gd")
+const RelicManager = preload("res://engine/relic_manager.gd")
+const Settings = preload("res://ui/settings.gd")
 
 var highlight: Array = []              # achievement ids to mark as "NEW"
 var _panel: PanelContainer
@@ -45,12 +47,12 @@ func _ready() -> void:
 	head.add_child(x)
 	v.add_child(head)
 	v.add_child(HSeparator.new())
-	for i in range(3):
+	for i in range(4):
 		var pg := VBoxContainer.new()
-		pg.add_theme_constant_override("separation", 14)
+		pg.add_theme_constant_override("separation", 12)
 		_pages.append(pg)
 	_body = _pages[0]
-	_tabs = W.tabs(["전적", "업적", "최근 게임"], _pages, 16)
+	_tabs = W.tabs(["전적", "업적", "도감", "최근 게임"], _pages, 16)
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(_tabs)
 	_build()
@@ -202,8 +204,72 @@ func _build() -> void:
 			vb.add_child(W.label(_progress(id, r), 13, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700))
 		grid.add_child(pc)
 	_body.add_child(grid)
-	# recent games
+	# codex (Notoriety Rank, Ascension Unlock, 17-Relic Codex, 7-Boss Trophies, Daily Best)
 	_body = _pages[2]
+	var rk := Rec.rank_info(int(r.get("xp", 0)))
+	var rk_title: String = str(rk["title_en" if Settings.language == "en" else "title_ko"])
+	var max_asc: int = int(r.get("max_ascension", 0))
+	var d_today := Rec.today_key()
+	var d_map: Dictionary = r.get("daily_best", {}) if (r.get("daily_best", null) is Dictionary) else {}
+	var daily_str := T.t("미도전")
+	if d_map.has(d_today) and d_map[d_today] is Dictionary:
+		daily_str = T.money(int(d_map[d_today].get("money", 0)))
+	_body.add_child(_section(T.t("신디케이트 계급 & 진행")))
+	var m_flow := HFlowContainer.new()
+	m_flow.add_theme_constant_override("h_separation", 10)
+	m_flow.add_theme_constant_override("v_separation", 8)
+	m_flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stat(m_flow, T.t("현재 계급"), rk_title, true)
+	_stat(m_flow, "XP", "%d" % int(rk["xp"]))
+	_stat(m_flow, T.t("해금 열기"), "Lv.%d / 10" % max_asc)
+	_stat(m_flow, T.t("오늘의 시드"), daily_str)
+	_body.add_child(m_flow)
+
+	var codex_map: Dictionary = r.get("codex_relics", {}) if (r.get("codex_relics", null) is Dictionary) else {}
+	var all_rids: Array = RelicManager.all_relic_ids()
+	var disc_cnt := 0
+	for rid in all_rids:
+		if int(codex_map.get(rid, 0)) > 0:
+			disc_cnt += 1
+	_body.add_child(_section(T.t("유물 도감  %d / %d") % [disc_cnt, all_rids.size()]))
+	var r_grid := HFlowContainer.new()
+	r_grid.add_theme_constant_override("h_separation", 8)
+	r_grid.add_theme_constant_override("v_separation", 6)
+	r_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for rid in all_rids:
+		var def: Dictionary = RelicManager.get_definition(str(rid))
+		var seen: int = int(codex_map.get(str(rid), 0))
+		var pill := PanelContainer.new()
+		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pill.add_theme_stylebox_override("panel", W.sb(Color("221a0ef0") if seen > 0 else Color("14100be0"), T.GOLD if seen > 0 else Color(T.BRASS, 0.25), 1, 8, Vector4(10, 4, 10, 4)))
+		var nm_r: String = str(def.get("name" if Settings.language == "en" else "name_ko", str(rid)))
+		var lbl_r := W.label(("%s ×%d" % [nm_r, seen]) if seen > 0 else "???", 12, T.GOLD if seen > 0 else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
+		pill.add_child(lbl_r)
+		r_grid.add_child(pill)
+	_body.add_child(r_grid)
+
+	var boss_map: Dictionary = r.get("defeated_bosses", {}) if (r.get("defeated_bosses", null) is Dictionary) else {}
+	var b_names: Array = ["Vito", "Lola", "Mack", "Dutch", "Rosie", "Sal", "Nico"]
+	var b_cnt := 0
+	for bn in b_names:
+		if int(boss_map.get(bn, 0)) > 0:
+			b_cnt += 1
+	_body.add_child(_section(T.t("보스 제압 기록  %d / %d") % [b_cnt, b_names.size()]))
+	var b_grid := HFlowContainer.new()
+	b_grid.add_theme_constant_override("h_separation", 8)
+	b_grid.add_theme_constant_override("v_separation", 6)
+	b_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for bn in b_names:
+		var bc: int = int(boss_map.get(bn, 0))
+		var bp := PanelContainer.new()
+		bp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bp.add_theme_stylebox_override("panel", W.sb(Color("261112f0") if bc > 0 else Color("14100be0"), Color("ff7866") if bc > 0 else Color(T.BRASS, 0.25), 1, 8, Vector4(10, 4, 10, 4)))
+		bp.add_child(W.label(("★ %s ×%d" % [bn, bc]) if bc > 0 else bn, 12, Color("ffe28a") if bc > 0 else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
+		b_grid.add_child(bp)
+	_body.add_child(b_grid)
+
+	# recent games
+	_body = _pages[3]
 	if r["history"].is_empty():
 		var l3 := W.label("아직 끝낸 게임이 없어요. 한 판을 끝내면 여기에 기록과 업적이 쌓입니다.", 17, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
 		l3.autowrap_mode = TextServer.AUTOWRAP_WORD

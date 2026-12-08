@@ -149,6 +149,44 @@ func _play_event(ev: Dictionary) -> void:
 			await _ev_round_ended(ev)
 		"GAME_ENDED":
 			await _ev_game_ended(ev)
+		"ACT_STARTED":
+			_update_hud()
+			var act_n: int = int(ev.get("act", 1))
+			var act_title: String = str(ev.get("title_en" if Settings.language == "en" else "title_ko", ""))
+			var act_desc: String = str(ev.get("desc_en" if Settings.language == "en" else "desc_ko", ""))
+			var b_nm: String = str(ev.get("bossName", ""))
+			if act_n >= 2 and not bot.is_valid() and not skip and is_inside_tree():
+				var HeadlineBanner = preload("res://ui/headline_banner.gd")
+				var hb_act = HeadlineBanner.new()
+				add_child(hb_act)
+				hb_act.play_headline(int(ev.get("round", disp.get("round", 1))), act_title, ("%s · BOSS %s" % [act_desc, b_nm]) if b_nm != "" else act_desc, u)
+				await hb_act.finished
+			elif act_n >= 2:
+				_toast("[%s] %s" % [act_title, act_desc], 2.4)
+		"BOSS_TRICK":
+			Audio.play("gavel")
+			var b_pid: String = str(ev.get("bossId", ""))
+			var v_pid: String = str(ev.get("victimId", ""))
+			var b_bar: String = str(ev.get("barId", ""))
+			var b_amt: int = int(ev.get("amount", 0))
+			var b_bonus: int = int(ev.get("bonus", 0))
+			var bt_title: String = str(ev.get("title_en" if Settings.language == "en" else "title_ko", ""))
+			var bt_name: String = _nm(b_pid) if b_pid != "" else str(ev.get("bossName", ""))
+			if v_pid != "" and b_amt > 0 and disp["money"].has(v_pid):
+				_set_player_money(v_pid, maxi(0, int(disp["money"][v_pid]) - b_amt), 0.3)
+			if b_pid != "" and b_amt > 0 and disp["money"].has(b_pid) and str(ev.get("trick", "")) == "SHAKEDOWN":
+				_set_player_money(b_pid, int(disp["money"][b_pid]) + b_amt, 0.3)
+			if b_bar != "" and b_amt > 0 and disp["bar_money"].has(b_bar):
+				_set_bar_money(b_bar, maxi(0, int(disp["bar_money"][b_bar]) - b_amt), 0.3)
+			_update_hud()
+			var b_msg := "[BOSS %s · %s]" % [bt_name, bt_title]
+			if v_pid != "" and b_amt > 0:
+				b_msg += "  %s -%s" % [_nm(v_pid), T.money(b_amt)]
+			elif b_bar != "" and b_amt > 0:
+				b_msg += "  %s -%s" % [T.bar_name(b_bar), T.money(b_amt)]
+			elif b_bonus > 0:
+				b_msg += "  +%d" % b_bonus
+			_toast(b_msg, 3.0)
 		"HEADLINE_ANNOUNCED":
 			var hl_title: String = str(ev.get("title_en" if Settings.language == "en" else "title_ko", ""))
 			var hl_desc: String = str(ev.get("desc_en" if Settings.language == "en" else "desc_ko", ""))
@@ -204,6 +242,8 @@ func _play_event(ev: Dictionary) -> void:
 				_set_player_money(r_pid, int(disp["money"][r_pid]) + r_amt, 0.25)
 			if r_det == "ASSET_LIQUIDATION" and _is_me(r_pid) and r_amt > 0:
 				_toast(tr("[유물 자산 정산] +%s 환급!") % T.money(r_amt), 2.5)
+			elif r_det == "BOSS_TAKEDOWN" and _is_me(r_pid) and r_amt > 0:
+				_toast(tr("[보스 처단 현상금!] +%s 획득!") % T.money(r_amt), 2.8)
 			elif r_det == "VENDETTA_BOUNTY" and _is_me(r_pid) and r_amt > 0:
 				_toast(tr("[원한 현상금] +%s 획득!") % T.money(r_amt), 2.4)
 			elif rid == "bribed_judge":
@@ -518,6 +558,7 @@ func _ev_duel_started(ev: Dictionary) -> void:
 	var active_hl = state.get("activeHeadline", null)
 	nego.state_headline_id = str(active_hl.get("id", "")) if (active_hl is Dictionary) else ""
 	nego.state_blood_pact = state.get("bloodPactStacks", {}) if (state.get("bloodPactStacks", null) is Dictionary) else {}
+	nego.state_boss = state.get("boss", {}) if (state.get("boss", null) is Dictionary) else {}
 	nego.begin_duel(ev)
 	dim.color = Color(0.01, 0.03, 0.02, 0.78)          # the duel stage: the table steps back
 	dim.visible = true

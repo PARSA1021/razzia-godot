@@ -23,18 +23,51 @@ const ACHIEVEMENTS := {
 	"comeback": ["역전극", "6라운드 종료 때 꼴찌였다가 우승", "game"],
 	"full_table": ["만원 테이블", "8인 게임에서 우승", "game"],
 	"relic_win": ["암시장의 지배자", "유물 모드에서 우승", "game"],
+	"boss_slayer": ["보스 처단자", "신디케이트 보스를 제압하고 우승", "game"],
 	"games_10": ["단골손님", "게임 10판 완료", "total"],
 	"wins_5": ["이 구역의 주인", "누적 5승", "total"],
 	"streak_3": ["연승 행진", "3연승", "total"],
 }
-const ORDER := ["first_win", "first_razzia", "duel_3", "duel_flawless", "solo_5", "big_hit", "big_round", "dealmaker", "comeback", "full_table", "relic_win", "games_10", "wins_5", "streak_3"]
+const ORDER := ["first_win", "first_razzia", "duel_3", "duel_flawless", "solo_5", "big_hit", "big_round", "dealmaker", "comeback", "full_table", "relic_win", "boss_slayer", "games_10", "wins_5", "streak_3"]
+
+const RANKS := [
+	{"xp": 0, "ko": "길거리 초짜", "en": "Street Rookie"},
+	{"xp": 150, "ko": "뒷골목 브로커", "en": "Alley Broker"},
+	{"xp": 400, "ko": "신디케이트 간부", "en": "Syndicate Enforcer"},
+	{"xp": 800, "ko": "시카고 카포", "en": "Chicago Capo"},
+	{"xp": 1500, "ko": "암흑가의 대부", "en": "Underworld Don"},
+]
 
 
 static func blank() -> Dictionary:
 	return {"version": VERSION, "games": 0, "wins": 0, "streak": 0, "best_streak": 0,
+		"xp": 0, "max_ascension": 0, "codex_relics": {}, "defeated_bosses": {}, "daily_best": {},
 		"totals": {"rounds": 0, "earned": 0, "duels": 0, "duel_wins": 0, "razzias": 0, "shut_out": 0, "solo_wins": 0, "deals": 0, "proposals": 0, "accepts": 0, "duel_calls": 0},
 		"best": {"money": 0, "award": 0, "round_gain": 0},
 		"by_count": {}, "achievements": {}, "history": [], "keys": []}
+
+
+static func rank_info(xp: int) -> Dictionary:
+	var tier := 0
+	for i in range(RANKS.size()):
+		if xp >= int(RANKS[i]["xp"]):
+			tier = i
+	var cur_min: int = int(RANKS[tier]["xp"])
+	var next_xp: int = int(RANKS[tier + 1]["xp"]) if tier + 1 < RANKS.size() else cur_min
+	var pct: float = 1.0 if next_xp <= cur_min else clampf(float(xp - cur_min) / float(next_xp - cur_min), 0.0, 1.0)
+	return {
+		"tier": tier,
+		"title_ko": str(RANKS[tier]["ko"]),
+		"title_en": str(RANKS[tier]["en"]),
+		"xp": xp,
+		"next_xp": next_xp,
+		"pct": pct,
+	}
+
+
+static func today_key() -> String:
+	var dt := Time.get_date_dict_from_system()
+	return "%04d%02d%02d" % [int(dt["year"]), int(dt["month"]), int(dt["day"])]
 
 
 static func load_records() -> Dictionary:
@@ -48,7 +81,7 @@ static func load_records() -> Dictionary:
 		if parsed.has(k) and (typeof(parsed[k]) == typeof(r[k]) or (typeof(parsed[k]) in [TYPE_INT, TYPE_FLOAT] and typeof(r[k]) in [TYPE_INT, TYPE_FLOAT])):
 			r[k] = parsed[k]
 	# JSON numbers come back as floats
-	for k in ["games", "wins", "streak", "best_streak"]:
+	for k in ["games", "wins", "streak", "best_streak", "xp", "max_ascension"]:
 		r[k] = int(r[k])
 	for sub in ["totals", "best"]:
 		for k in r[sub]:
@@ -112,6 +145,8 @@ static func game_achievements(summary: Dictionary, state: Dictionary, human_id: 
 		out.append("full_table")
 	if won and state.has("relics") and (state["relics"] is Dictionary):
 		out.append("relic_win")
+		if bool(state.get("bossDefeated", false)):
+			out.append("boss_slayer")
 	return out
 
 
@@ -178,8 +213,48 @@ static func record_game(state: Dictionary, human_id: String) -> Dictionary:
 		if id in earned and not r["achievements"].has(id):
 			r["achievements"][id] = int(r["games"])
 			newly.append(id)
+
+	# Meta-progression: Notoriety XP, Ascension unlock, Relic Codex, Boss Takedowns & Daily PB
+	var old_tier: int = int(rank_info(int(r["xp"]))["tier"])
+	var asc_lv: int = int(state.get("ascension", 0))
+	var is_relic: bool = state.has("relics") and (state["relics"] is Dictionary)
+	var boss_slain: bool = is_relic and bool(state.get("bossDefeated", false))
+	var xp_gain: int = 30 + (60 if won else 15) + asc_lv * 15 + (35 if boss_slain else 0) + mini(40, final_money / 10000)
+	r["xp"] = int(r["xp"]) + xp_gain
+	var new_tier: int = int(rank_info(int(r["xp"]))["tier"])
+
+	var unlocked_asc: int = -1
+	if is_relic and won and asc_lv >= int(r["max_ascension"]) and int(r["max_ascension"]) < 10:
+		r["max_ascension"] = int(r["max_ascension"]) + 1
+		unlocked_asc = int(r["max_ascension"])
+
+	if is_relic:
+		var my_relics: Array = (state["relics"] as Dictionary).get(human_id, [])
+		for rid in my_relics:
+			var srid := str(rid)
+			r["codex_relics"][srid] = int(r["codex_relics"].get(srid, 0)) + 1
+		if (won or boss_slain) and state.get("boss", null) is Dictionary:
+			var bname: String = str((state["boss"] as Dictionary).get("name", ""))
+			if bname != "":
+				r["defeated_bosses"][bname] = int(r["defeated_bosses"].get(bname, 0)) + 1
+
+	var is_daily_pb := false
+	var dkey: String = str((state.get("config", {}) as Dictionary).get("dailyDate", ""))
+	if dkey != "":
+		var prev_d = r["daily_best"].get(dkey, null)
+		if prev_d == null or not (prev_d is Dictionary) or final_money > int(prev_d.get("money", -1)):
+			r["daily_best"][dkey] = {"money": final_money, "rank": rank, "won": won}
+			is_daily_pb = true
+
 	save_records(r)
-	return {"recorded": true, "new": newly}
+	return {
+		"recorded": true,
+		"new": newly,
+		"xp_gain": xp_gain,
+		"rank_up": new_tier > old_tier,
+		"ascension_unlocked": unlocked_asc,
+		"daily_pb": is_daily_pb,
+	}
 
 
 static func win_rate(r: Dictionary) -> float:

@@ -381,12 +381,14 @@ var personalities := {}      # playerId -> personality (AI only; display label o
 var state_relics := {}       # playerId -> [relicId, ...] when in Relic Mode
 var state_headline_id := ""  # active Chicago Headline ID in Relic Mode
 var state_blood_pact := {}   # playerId -> blood_pact stacks in Relic Mode
+var state_boss := {}         # active Run Boss dict ({id, name, duelBonus}) in Relic Mode
 
 
 func _duel_prob(a_id: String, sym_a: int, b_id: String, sym_b: int, a_is_challenger: bool, view_relics = null, prize: int = 0, view_ref = null) -> float:
 	var rmap: Dictionary = view_relics if (view_relics is Dictionary and not view_relics.is_empty()) else state_relics
 	var hl_id := state_headline_id
 	var bp: Dictionary = state_blood_pact
+	var binfo: Dictionary = state_boss
 	if view_ref is Dictionary:
 		var ahl = view_ref.get("activeHeadline", null)
 		if ahl is Dictionary:
@@ -394,11 +396,18 @@ func _duel_prob(a_id: String, sym_a: int, b_id: String, sym_b: int, a_is_challen
 		var vbp = view_ref.get("bloodPactStacks", null)
 		if vbp is Dictionary:
 			bp = vbp
-	if not rmap.is_empty() or hl_id != "" or not bp.is_empty():
+		var vbs = view_ref.get("boss", null)
+		if vbs is Dictionary:
+			binfo = vbs
+	var bid: String = str(binfo.get("id", ""))
+	var bbon: int = int(binfo.get("duelBonus", 0))
+	if not rmap.is_empty() or hl_id != "" or not bp.is_empty() or (bid != "" and bbon > 0):
 		return RelicManager.duel_win_probability(rmap, a_id, sym_a, b_id, sym_b, a_is_challenger, {
 			"prize": prize,
 			"headlineId": hl_id,
 			"bloodPactStacks": bp,
+			"bossId": bid,
+			"bossBonus": bbon,
 		})
 	return Eng.duel_win_probability(sym_a, sym_b, a_is_challenger)
 
@@ -849,8 +858,36 @@ func begin_duel(ev: Dictionary) -> void:
 		if role_icon_tex != null:
 			role_box.add_child(W.icon_rect(role_icon_tex, Vector2(_fs(13), _fs(13)), role_col))
 		role_box.add_child(W.label(tr("도전자") if is_ch else tr("방어자"), _fs(12), role_col, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800))
+		if is_ch:
+			role_box.add_child(W.label("· ⚖=", _fs(11), Color("ffe28a"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800))
 		role_pill.add_child(role_box)
 		vb.add_child(role_pill)
+		# 0.5-second glanceable active duel modifier badges (Boss cheat / Duel relics)
+		var mod_tags: Array = []
+		if str(state_boss.get("id", "")) == pid and int(state_boss.get("duelBonus", 0)) > 0:
+			mod_tags.append(["★ BOSS +%d" % int(state_boss["duelBonus"]), Color("ff6b5a")])
+		var p_rels: Array = state_relics.get(pid, []) if (state_relics.get(pid, null) is Array) else []
+		if p_rels.has("bribed_judge"):
+			mod_tags.append(["⚖ " + tr("동점 승"), T.GOLD])
+		if p_rels.has("loaded_dice"):
+			mod_tags.append(["1·2→3", Color("7cc4ff")])
+		if p_rels.has("lucky_coin"):
+			mod_tags.append(["+1", T.GOLD])
+		if p_rels.has("high_roller") and _stake >= 50000:
+			mod_tags.append(["+2", Color("ffcf5c")])
+		if p_rels.has("double_down"):
+			mod_tags.append(["×1.5$", T.OK])
+		if not mod_tags.is_empty():
+			var m_row := HBoxContainer.new()
+			m_row.alignment = BoxContainer.ALIGNMENT_CENTER
+			m_row.add_theme_constant_override("separation", _fs(4))
+			for mt in mod_tags:
+				var mp := PanelContainer.new()
+				var mc: Color = mt[1]
+				mp.add_theme_stylebox_override("panel", W.sb(Color(mc, 0.16), Color(mc, 0.72), 1, 8, Vector4(6, 1, 6, 1)))
+				mp.add_child(W.label(str(mt[0]), _fs(11), mc, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800))
+				m_row.add_child(mp)
+			vb.add_child(m_row)
 		vb.add_child(W.label(_nm(pid) + (_me_tag(pid)), _fs(23 if big else 18), Color("fff6e2"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800))
 		# Visual card die pip + text badge
 		var sym_val := int(ev["symbol" + side])

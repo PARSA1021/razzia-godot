@@ -328,8 +328,13 @@ static func create_game(config: Dictionary = {}) -> Dictionary:
 		s["croupierId"] = first
 	else:    # RULE-007: the "coolest gambler" is chosen at random
 		s["croupierId"] = s["players"][Rng.rng_int(s, 0, n - 1)]["id"]
+	if config.has("dailyDate"):
+		s["config"]["dailyDate"] = str(config["dailyDate"])
+	if config.has("ascension"):
+		s["config"]["ascension"] = int(config["ascension"])
 	if config.has("relics"):
 		RelicManager.init_game_relics(s, config["relics"], str(human_id) if human_id != null else "P1")
+		RelicManager.init_boss(s, int(config.get("ascension", 0)))
 	s["phase"] = "ROUND_START"
 	_advance(s)
 	return s
@@ -450,7 +455,8 @@ static func _reveal(s: Dictionary) -> void:
 		var c: Dictionary = s["cards"][p["selectedCardId"]]
 		p["hand"].erase(c["id"])
 		p["selectedCardId"] = null
-		played.append({"cardId": c["id"], "playerId": p["id"], "barId": c["barId"], "type": c["type"], "dieSymbol": c["dieSymbol"]})
+		var eff_sym: int = RelicManager.effective_play_symbol(s, p["id"], c["type"], int(c["dieSymbol"]))
+		played.append({"cardId": c["id"], "playerId": p["id"], "barId": c["barId"], "type": c["type"], "dieSymbol": eff_sym})
 	s["playedCards"] = played
 	_emit(s, "CARDS_REVEALED", {"cards": Util.clone(played)})
 	s["phase"] = "GROUP_BY_BAR"
@@ -702,7 +708,7 @@ static func _run_duel(s: Dictionary, a_id: String, b_id: String, challenger_id: 
 	if RelicManager.is_relic_mode(s):
 		var loser: String = b_id if winner == a_id else a_id
 		var w_roll: int = roll_a if winner == a_id else roll_b
-		RelicManager.handle_duel_outcome(s, winner, loser, bar_id, w_roll)
+		RelicManager.handle_duel_outcome(s, winner, loser, bar_id, w_roll, pot_val)
 	s["activeDuel"] = null
 	return winner
 
@@ -934,6 +940,10 @@ static func get_public_view(s: Dictionary, pid: String) -> Dictionary:
 			view["vendettas"] = Util.clone(s["vendettas"])
 		if s.get("bloodPactStacks", null) is Dictionary:
 			view["bloodPactStacks"] = Util.clone(s["bloodPactStacks"])
+		if s.get("boss", null) is Dictionary:
+			view["boss"] = Util.clone(s["boss"])
+		view["act"] = int(s.get("act", 1))
+		view["ascension"] = int(s.get("ascension", 0))
 	return view
 
 

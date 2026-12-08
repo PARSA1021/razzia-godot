@@ -274,6 +274,7 @@ func _relayout() -> void:
 	var active_hl = state.get("activeHeadline", null)
 	nego.state_headline_id = str(active_hl.get("id", "")) if (active_hl is Dictionary) else ""
 	nego.state_blood_pact = state.get("bloodPactStacks", {}) if (state.get("bloodPactStacks", null) is Dictionary) else {}
+	nego.state_boss = state.get("boss", {}) if (state.get("boss", null) is Dictionary) else {}
 	nego.setup(names, human_id, u, minf(W_ - 2.0 * m, (560.0 if landscape else 720.0) * u))
 	nego.dock_limit_y = _grid_bottom + 8.0 * u
 	nego.landscape = landscape

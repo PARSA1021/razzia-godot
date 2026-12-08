@@ -278,6 +278,7 @@ class PlayerChip extends Control:
 	var dealer := false: set = _set_dealer
 	var is_ready := false: set = _set_ready
 	var vendetta := false: set = _set_vendetta
+	var is_boss := false: set = _set_boss
 	var hand_size := 5
 	var personality := ""        # AI characters get their portrait instead of the initial
 	var money := 0
@@ -299,6 +300,10 @@ class PlayerChip extends Control:
 		vendetta = v
 		queue_redraw()
 
+	func _set_boss(v: bool) -> void:
+		is_boss = v
+		queue_redraw()
+
 	func set_money(n: int, dur: float = 0.0) -> void:
 		money = n
 		if _tween != null and _tween.is_valid():
@@ -313,9 +318,9 @@ class PlayerChip extends Control:
 	func _draw() -> void:
 		var h := size.y
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("120e09d4") if is_me else Color("0d0a07b2")
-		sb.border_color = T.GOLD if is_me else Color(T.BRASS, 0.42)
-		sb.set_border_width_all(2 if is_me else 1)
+		sb.bg_color = Color("120e09d4") if is_me else (Color("1c0d0ed8") if is_boss else Color("0d0a07b2"))
+		sb.border_color = T.GOLD if is_me else (Color("e85446cc") if is_boss else Color(T.BRASS, 0.42))
+		sb.set_border_width_all(2 if (is_me or is_boss) else 1)
 		sb.set_corner_radius_all(int(h * 0.24))
 		sb.anti_aliasing = true
 		sb.draw(get_canvas_item(), Rect2(Vector2.ZERO, size))
@@ -376,6 +381,18 @@ class PlayerChip extends Control:
 			var cs := h * 0.16
 			draw_line(Vector2(cx - cs, cy), Vector2(cx - cs * 0.2, cy + cs), T.OK, 2.0, true)
 			draw_line(Vector2(cx - cs * 0.2, cy + cs), Vector2(cx + cs * 1.2, cy - cs), T.OK, 2.0, true)
+		if is_boss and not dealer:
+			var b_fs := maxi(9, int(T.fs(h * 0.18, 1.5)))
+			var b_txt := "★ BOSS"
+			var b_w := T.font("title", 800).get_string_size(b_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, b_fs).x + 10.0
+			var br2 := Rect2(size.x - b_w - 10.0, maxf(4.0, h * 0.09), b_w, maxf(h * 0.27, b_fs * 1.28))
+			var bpill := StyleBoxFlat.new()
+			bpill.bg_color = Color("7d1618ee")
+			bpill.border_color = T.GOLD
+			bpill.set_border_width_all(1)
+			bpill.set_corner_radius_all(int(br2.size.y * 0.48))
+			bpill.draw(get_canvas_item(), br2)
+			draw_string(T.font("title", 800), Vector2(br2.position.x, br2.position.y + br2.size.y * 0.5 + b_fs * 0.35), b_txt, HORIZONTAL_ALIGNMENT_CENTER, br2.size.x, b_fs, Color("ffe28a"))
 		if vendetta:
 			var vfs := maxi(9, int(h * 0.19))
 			var vtxt := T.t("원한")

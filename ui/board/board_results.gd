@@ -378,8 +378,10 @@ func _ev_game_ended(ev: Dictionary) -> void:
 	Audio.play("win" if human_id in ev["winnerIds"] else "game_end")
 	await _play_scene("end", {"winnerIds": ev["winnerIds"]})
 	new_achievements = []
+	var meta_res: Dictionary = {}
 	if autosave_enabled:                  # tests and the bot do not write to the player's records
-		new_achievements = Records.record_game(state, human_id)["new"]
+		meta_res = Records.record_game(state, human_id)
+		new_achievements = meta_res.get("new", [])
 	_set_felt("end")
 	_now("GAME OVER")
 	var panel := PanelContainer.new()
@@ -450,6 +452,22 @@ func _ev_game_ended(ev: Dictionary) -> void:
 		var ss := SummaryScreen.new()
 		ss.setup(state, human_id)
 		add_child(ss))
+	if not meta_res.is_empty() and bool(meta_res.get("recorded", false)):
+		var m_parts: Array = ["+%d XP" % int(meta_res.get("xp_gain", 0))]
+		if bool(meta_res.get("rank_up", false)):
+			var r_now := Records.load_records()
+			var rk_now := Records.rank_info(int(r_now.get("xp", 0)))
+			m_parts.append(tr("★ 계급 승급: %s") % str(rk_now["title_en" if Settings.language == "en" else "title_ko"]))
+		if int(meta_res.get("ascension_unlocked", -1)) > 0:
+			m_parts.append(tr("★ 열기 Lv.%d 해금!") % int(meta_res["ascension_unlocked"]))
+		if bool(meta_res.get("daily_pb", false)):
+			m_parts.append(tr("★ 오늘의 시드 신기록!"))
+		var mp_box := PanelContainer.new()
+		mp_box.add_theme_stylebox_override("panel", W.sb(Color("1f180de8"), Color(T.GOLD, 0.78), 1, 10, Vector4(12, 6, 12, 6)))
+		var mp_lbl := W.label("   ·   ".join(m_parts), int(14 * u), Color("ffe49a"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+		mp_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		mp_box.add_child(mp_lbl)
+		vb.add_child(mp_box)
 	if not new_achievements.is_empty():
 		var ach := VBoxContainer.new()
 		ach.add_theme_constant_override("separation", 2)
@@ -473,6 +491,22 @@ func _ev_game_ended(ev: Dictionary) -> void:
 	menu.pressed.connect(func(): exit_requested.emit())
 	dim.visible = true
 	Audio.play("panel_open")
+	if not meta_res.is_empty() and bool(meta_res.get("recorded", false)):
+		var m_parts: Array = ["+%d XP" % int(meta_res.get("xp_gain", 0))]
+		if bool(meta_res.get("rank_up", false)):
+			var r_now := Records.load_records()
+			var rk_now := Records.rank_info(int(r_now.get("xp", 0)))
+			m_parts.append(tr("★ 계급 승급: %s") % str(rk_now["title_en" if Settings.language == "en" else "title_ko"]))
+		if int(meta_res.get("ascension_unlocked", -1)) > 0:
+			m_parts.append(tr("★ 열기 Lv.%d 해금!") % int(meta_res["ascension_unlocked"]))
+		if bool(meta_res.get("daily_pb", false)):
+			m_parts.append(tr("★ 오늘의 시드 신기록!"))
+		var mp_box := PanelContainer.new()
+		mp_box.add_theme_stylebox_override("panel", W.sb(Color("1f180de8"), Color(T.GOLD, 0.78), 1, 10, Vector4(12, 6, 12, 6)))
+		var mp_lbl := W.label("   ·   ".join(m_parts), int(14 * u), Color("ffe49a"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+		mp_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		mp_box.add_child(mp_lbl)
+		vb.add_child(mp_box)
 	if not new_achievements.is_empty():
 		get_tree().create_timer(1.2, true, false, true).timeout.connect(func(): Audio.play("achieve"))
 	modal_layer.add_child(panel)

@@ -12,6 +12,8 @@ const Audio = preload("res://ui/audio.gd")
 const SoundPanel = preload("res://ui/sound_panel.gd")
 const SettingsPanel = preload("res://ui/settings_panel.gd")
 const RecordsScreen = preload("res://ui/records_screen.gd")
+const Rec = preload("res://ui/records.gd")
+const RelicManager = preload("res://engine/relic_manager.gd")
 const HelpScreen = preload("res://ui/help_screen.gd")
 const I18n = preload("res://ui/i18n.gd")
 
@@ -24,6 +26,7 @@ const BARS := ["COLIBRI", "COTTON_CLUB", "HAVANA_BAR", "THE_JUNGLE", "LINCOLNS",
 var player_count := 4
 var difficulty := "NORMAL"
 var game_mode := "CLASSIC"
+var ascension := 0
 var save_slot := 0                   # 0 = not chosen yet: the first empty slot (see _default_slot)
 var _slot_hint: Label
 var _count_label: Label
@@ -303,10 +306,28 @@ func _build_left() -> Control:
 
 	v.add_child(mode_row)
 
-	var sub_hint_txt := T.t("처음이라면 튜토리얼(3분)으로 바로 익혀보세요") if not Settings.tutorial_done else T.t("신디케이트 런: 14종 암시장 유물 · 시카고 호외 · 원한 현상금")
+	var sub_hint_txt := T.t("처음이라면 튜토리얼(3분)으로 바로 익혀보세요") if not Settings.tutorial_done else T.t("신디케이트 런: 17종 유물 · 3막 보스전 · 열기 승천 10단계")
 	var sub_hint := W.label(sub_hint_txt, 12, Color(T.GOLD, 0.88) if not Settings.tutorial_done else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 500)
 	sub_hint.autowrap_mode = TextServer.AUTOWRAP_WORD
 	v.add_child(sub_hint)
+
+	# Meta-progression status strip (Notoriety Rank, Max Heat unlocked, Daily PB)
+	var rec_meta := Rec.load_records()
+	var rk := Rec.rank_info(int(rec_meta.get("xp", 0)))
+	var max_asc := int(rec_meta.get("max_ascension", 0))
+	ascension = clampi(ascension, 0, max_asc)
+	var rk_name: String = str(rk["title_en" if Settings.language == "en" else "title_ko"])
+	var meta_parts: Array = ["★ %s (%d XP)" % [rk_name, int(rk["xp"])]]
+	if max_asc > 0:
+		meta_parts.append(T.t("열기 Lv.%d 해금") % max_asc)
+	var d_today := Rec.today_key()
+	var d_map: Dictionary = rec_meta.get("daily_best", {}) if (rec_meta.get("daily_best", null) is Dictionary) else {}
+	if d_map.has(d_today) and d_map[d_today] is Dictionary:
+		meta_parts.append(T.t("오늘 최고 %s") % T.money(int(d_map[d_today].get("money", 0))))
+	var meta_bar := PanelContainer.new()
+	meta_bar.add_theme_stylebox_override("panel", W.sb(Color("14100bc8"), Color(T.BRASS, 0.45), 1, 10, Vector4(12, 5, 12, 5)))
+	meta_bar.add_child(W.label("  ·  ".join(meta_parts), 12, Color("f0d89e"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
+	v.add_child(meta_bar)
 
 	var gap2 := Control.new()
 	gap2.custom_minimum_size = Vector2(0, 4)
@@ -535,11 +556,49 @@ func _build_card() -> Control:
 	v.add_child(dhint)
 	var mode_hint := W.label(T.t("정통 1920s 시카고 룰"), 13, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 500)
 	mode_hint.autowrap_mode = TextServer.AUTOWRAP_WORD
+	var asc_box := VBoxContainer.new()
+	asc_box.add_theme_constant_override("separation", 4)
+	var max_asc_u := int(Rec.load_records().get("max_ascension", 0))
+	ascension = clampi(ascension, 0, max_asc_u)
+	var asc_row := HBoxContainer.new()
+	asc_row.add_theme_constant_override("separation", 8)
+	var asc_minus := W.button("−", "secondary", 18, Vector2(44, 36))
+	var asc_plus := W.button("+", "secondary", 18, Vector2(44, 36))
+	var asc_lbl := W.label("", 15, T.GOLD, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	asc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var asc_desc := W.label("", 12, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
+	asc_desc.autowrap_mode = TextServer.AUTOWRAP_WORD
+	var update_asc := func():
+		asc_lbl.text = (T.t("열기 Lv.%d / %d") % [ascension, max_asc_u]) if max_asc_u > 0 else T.t("열기 Lv.0 (우승 시 다음 단계 해금)")
+		if ascension <= 0:
+			asc_desc.text = T.t("기본 신디케이트 런 · 제3막 보스 반칙 활성화")
+		else:
+			var ainfo: Dictionary = RelicManager.ASCENSION_INFO[clampi(ascension - 1, 0, RelicManager.ASCENSION_INFO.size() - 1)]
+			asc_desc.text = str(ainfo["en" if Settings.language == "en" else "ko"])
+		asc_minus.disabled = ascension <= 0
+		asc_plus.disabled = ascension >= max_asc_u
+	asc_minus.pressed.connect(func():
+		ascension = maxi(0, ascension - 1)
+		Audio.play("click")
+		update_asc.call())
+	asc_plus.pressed.connect(func():
+		ascension = mini(max_asc_u, ascension + 1)
+		Audio.play("click")
+		update_asc.call())
+	asc_row.add_child(asc_minus)
+	asc_row.add_child(asc_lbl)
+	asc_row.add_child(asc_plus)
+	asc_box.add_child(asc_row)
+	asc_box.add_child(asc_desc)
+	update_asc.call()
+	asc_box.visible = (game_mode == "RELIC")
 	v.add_child(_row("게임 모드", W.segmented([T.t("클래식"), T.t("유물 모드")], 0 if game_mode == "CLASSIC" else 1, func(i):
 		game_mode = "CLASSIC" if i == 0 else "RELIC"
-		mode_hint.text = T.t("정통 1920s 시카고 룰") if game_mode == "CLASSIC" else T.t("14종 암시장 유물 · 시카고 호외 · 원한 현상금")
+		mode_hint.text = T.t("정통 1920s 시카고 룰") if game_mode == "CLASSIC" else T.t("17종 암시장 유물 · 3막 보스전 · 열기 승천")
+		asc_box.visible = (game_mode == "RELIC")
 	, 16)))
 	v.add_child(mode_hint)
+	v.add_child(asc_box)
 	# my name at the table (personal only: the rules, the seats and the saves of other games are not touched)
 	var name_edit := LineEdit.new()
 	name_edit.name = "NameEdit"
@@ -658,6 +717,7 @@ func _config() -> Dictionary:
 	}
 	if game_mode == "RELIC":
 		cfg["relics"] = []
+		cfg["ascension"] = ascension
 	return cfg
 
 
@@ -694,11 +754,13 @@ func _on_daily_start() -> void:
 	var cfg := {
 		"playerCount": 6,
 		"seed": daily_seed,
+		"dailyDate": Rec.today_key(),
 		"humanPlayerId": "P1",
 		"names": names,
 		"aiDifficulty": "NORMAL",
 		"slot": save_slot,
 		"relics": [],
+		"ascension": 0,
 	}
 	if SaveStore.slot_info(save_slot)["exists"]:
 		_confirm_overwrite(SaveStore.slot_info(save_slot))

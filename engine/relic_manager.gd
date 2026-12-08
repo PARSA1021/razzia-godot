@@ -199,6 +199,39 @@ const RELICS := {
 		"desc": "한 라운드 수입이 $0일 때 라운드 종료 시 밀주 비자금 +$6,000를 회수합니다.",
 		"desc_en": "Smuggle +$6,000 consolation cash at round end whenever you earn $0 in a round.",
 	},
+	"double_down": {
+		"id": "double_down",
+		"icon": "challenger",
+		"name": "Double Down",
+		"name_ko": "더블 다운",
+		"type": "DUEL",
+		"rarity": "RARE",
+		"price": 24000,
+		"desc": "결투에서 승리할 때마다 판돈의 50%를 추가 잭팟 보너스로 획득합니다 (최대 +$45,000).",
+		"desc_en": "Win an extra +50% jackpot payout on every duel victory (up to +$45,000).",
+	},
+	"phantom_badge": {
+		"id": "phantom_badge",
+		"icon": "police_raid",
+		"name": "Phantom Badge",
+		"name_ko": "위조 배지",
+		"type": "SYNERGY",
+		"rarity": "RARE",
+		"price": 20000,
+		"desc": "경찰 단속(RAID) 카드를 낼 때 카드의 주사위 눈이 +2 강화됩니다 (최대 6).",
+		"desc_en": "Every Police Raid card you play gets +2 to its die symbol (up to 6).",
+	},
+	"golden_scale": {
+		"id": "golden_scale",
+		"icon": "syndicate_crest",
+		"name": "Golden Scale",
+		"name_ko": "황금 저울",
+		"type": "SYNERGY",
+		"rarity": "RARE",
+		"price": 22000,
+		"desc": "보유 유물 1개당 모든 유물·현상금 수익이 +20% 증폭됩니다 (배수 연쇄 콤보!).",
+		"desc_en": "Amplifies all relic & bounty cash payouts by +20% per relic you own!",
+	},
 }
 
 ## 1920s Chicago Extra Headlines (table-wide round modifiers in Syndicate/Relic Mode, even rounds >= 2)
@@ -263,6 +296,221 @@ const STARTER_RELICS := ["lucky_coin", "protection_racket", "informant"]
 const REROLL_PRICE := 5000
 const SELL_RATIO := 0.70
 const VENDETTA_BOUNTY := 10000
+const BOSS_BOUNTY := 20000
+
+## ---------------------------------------------------------------- Acts, Boss tricks & Ascension (Heat 0-10)
+## 3-Act story arc in Syndicate/Relic Mode: ACT I (rounds 1-4), ACT II (5-8), ACT III (9+ / final).
+## One rival is seeded as the Run Boss and uses signature cheats once active; defeating them pays Boss Bounty!
+## Classic Mode and all 52 golden games never touch any of this.
+const MAX_ASCENSION := 10
+const BOSS_TRICK_ORDER := ["SHAKEDOWN", "HEIST", "RIGGED"]
+const BOSS_TRICK_BY_NAME := {"Vito": "SHAKEDOWN", "Lola": "HEIST", "Mack": "RIGGED", "Dutch": "HEIST", "Rosie": "SHAKEDOWN", "Sal": "RIGGED", "Nico": "RIGGED"}
+const BOSS_TRICKS := {
+	"SHAKEDOWN": {
+		"title_ko": "보스 상납 요구!", "title_en": "BOSS SHAKEDOWN!",
+		"desc_ko": "보스가 1위의 보유금을 갈취합니다. 보스를 결투·단속으로 꺾으면 +$20,000 현상금!",
+		"desc_en": "The Boss shakes down #1! Defeat the Boss in a duel or raid for a +$20,000 bounty!",
+	},
+	"HEIST": {
+		"title_ko": "보스 금고 강탈!", "title_en": "BOSS VAULT HEIST!",
+		"desc_ko": "보스가 최고 판돈 술집에서 자금을 빼갑니다. 보스를 꺾으면 +$20,000 현상금!",
+		"desc_en": "The Boss skims the richest venue! Defeat the Boss in a duel or raid for +$20,000!",
+	},
+	"RIGGED": {
+		"title_ko": "보스 조작된 판!", "title_en": "BOSS RIGGED TABLE!",
+		"desc_ko": "이번 라운드 보스는 모든 결투 점수 보너스를 얻습니다. 보스를 꺾으면 +$20,000 현상금!",
+		"desc_en": "The Boss gains a duel score bonus this round. Beat them for a +$20,000 bounty!",
+	},
+}
+const ACT_INFO := {
+	1: {"title_ko": "제1막 · 뒷골목", "title_en": "ACT I · BACK ALLEYS", "desc_ko": "보스 세력을 파악하고 초기 유물을 모으세요.", "desc_en": "Scout the Boss and assemble your opening relics."},
+	2: {"title_ko": "제2막 · 시카고 루프", "title_en": "ACT II · THE LOOP", "desc_ko": "판돈이 커집니다. 암시장 공작으로 손패를 강화하세요.", "desc_en": "Stakes escalate. Upgrade your hand at the Black Market."},
+	3: {"title_ko": "제3막 · 보스의 밤", "title_en": "ACT III · BOSS NIGHT", "desc_ko": "보스가 반칙을 시작합니다! 반격해 현상금을 챙기세요.", "desc_en": "The Boss starts cheating! Counter-strike for huge bounties."},
+}
+const ASCENSION_INFO := [
+	{"ko": "보스가 2막부터 반칙을 씁니다", "en": "Boss cheats starting in Act II"},
+	{"ko": "보스 결투 점수 +1", "en": "Boss duel score +1"},
+	{"ko": "밀수 공작 가격 +25%", "en": "Contraband service prices +25%"},
+	{"ko": "보스 반칙 위력 ×1.5", "en": "Boss tricks ×1.5 stronger"},
+	{"ko": "보스가 $10,000를 쥐고 시작", "en": "Boss starts with +$10,000"},
+	{"ko": "보스가 1막부터 반칙을 씁니다", "en": "Boss cheats starting in Act I"},
+	{"ko": "시카고 호외가 매 라운드 발행", "en": "Chicago Extra every round"},
+	{"ko": "보스 결투 점수 +2", "en": "Boss duel score +2"},
+	{"ko": "보스가 반칙 2가지를 동시에 씁니다", "en": "Boss fires 2 tricks per round"},
+	{"ko": "보스 반칙 위력 ×2", "en": "Boss tricks ×2 stronger"},
+]
+
+
+static func ascension_params(level: int) -> Dictionary:
+	var l := clampi(level, 0, MAX_ASCENSION)
+	return {
+		"level": l,
+		"trick_start_act": 1 if l >= 6 else (2 if l >= 1 else 3),
+		"duel_bonus": 2 if l >= 8 else (1 if l >= 2 else 0),
+		"contraband_mult": 1.25 if l >= 3 else 1.0,
+		"strength": 2.0 if l >= 10 else (1.5 if l >= 4 else 1.0),
+		"boss_cash": 10000 if l >= 5 else 0,
+		"headline_all": l >= 7,
+		"tricks": 2 if l >= 9 else 1,
+	}
+
+
+static func has_boss(s: Dictionary) -> bool:
+	return s.get("boss", null) is Dictionary and not (s["boss"] as Dictionary).is_empty()
+
+
+static func boss_id(s: Dictionary) -> String:
+	return str((s["boss"] as Dictionary).get("id", "")) if has_boss(s) else ""
+
+
+static func act_for(s: Dictionary) -> int:
+	var r := int(s.get("round", 1))
+	var deck_n: int = (s["moneyDeck"] as Array).size() if s.get("moneyDeck", null) is Array else 999
+	if r >= 9 or (r >= 2 and deck_n <= int(s.get("perRound", 5))):
+		return 3
+	return 2 if r >= 5 else 1
+
+
+static func _pd(s: Dictionary, pid: String) -> Dictionary:
+	for p in s.get("players", []):
+		if str(p["id"]) == pid:
+			return p
+	return {}
+
+
+static func init_boss(s: Dictionary, ascension: int = 0) -> void:
+	s["ascension"] = clampi(ascension, 0, MAX_ASCENSION)
+	s["act"] = 0
+	s["bossDefeated"] = false
+	var human: String = str(s.get("config", {}).get("humanPlayerId", ""))
+	var pool: Array = []
+	for p in s.get("players", []):
+		if str(p["id"]) != human and not bool(p.get("isHuman", false)):
+			pool.append(p)
+	if pool.is_empty():
+		return
+	var seed_v: int = int(s.get("config", {}).get("seed", 0))
+	var idx: int = absi(seed_v * 7 + 13) % pool.size()
+	var bp: Dictionary = pool[idx]
+	var primary: String = str(BOSS_TRICK_BY_NAME.get(str(bp.get("name", "")), BOSS_TRICK_ORDER[idx % BOSS_TRICK_ORDER.size()]))
+	var secondary: String = BOSS_TRICK_ORDER[(BOSS_TRICK_ORDER.find(primary) + 1) % BOSS_TRICK_ORDER.size()]
+	s["boss"] = {"id": str(bp["id"]), "name": str(bp.get("name", "")), "trick": primary, "trick2": secondary, "duelBonus": 0}
+
+
+static func boss_duel_bonus(s: Dictionary, pid: String) -> int:
+	if not has_boss(s) or str((s["boss"] as Dictionary).get("id", "")) != pid:
+		return 0
+	return int((s["boss"] as Dictionary).get("duelBonus", 0))
+
+
+static func _emit_raw(s: Dictionary, type: String, fields: Dictionary) -> Dictionary:
+	s["seq"] = int(s.get("seq", 0)) + 1
+	var ev := {"seq": s["seq"], "type": type, "round": s.get("round", 1)}
+	for k in fields:
+		ev[k] = fields[k]
+	s["events"].append(ev)
+	return ev
+
+
+static func _richest_player(s: Dictionary, exclude_id: String) -> Dictionary:
+	var best: Dictionary = {}
+	for p in s.get("players", []):
+		if str(p["id"]) == exclude_id:
+			continue
+		if best.is_empty() or int(p.get("money", 0)) > int(best.get("money", 0)):
+			best = p
+	return best
+
+
+static func _apply_boss_trick(s: Dictionary, boss_pid: String, kind: String, strength: float) -> bool:
+	var boss_p: Dictionary = _pd(s, boss_pid)
+	if boss_p.is_empty():
+		return false
+	var def: Dictionary = BOSS_TRICKS[kind]
+	var human: String = str(s.get("config", {}).get("humanPlayerId", ""))
+	var step: int = 5000
+	var fields := {"trick": kind, "bossId": boss_pid, "bossName": str(boss_p.get("name", "")), "victimId": "", "amount": 0, "barId": "", "bonus": 0,
+		"title_ko": def["title_ko"], "title_en": def["title_en"], "desc_ko": def["desc_ko"], "desc_en": def["desc_en"]}
+	if kind == "SHAKEDOWN":
+		var victim: Dictionary = _richest_player(s, boss_pid)
+		if victim.is_empty():
+			return false
+		var cap: int = int(floor(10000.0 * strength / float(step))) * step
+		var amt: int = mini(cap, int(floor(float(victim.get("money", 0)) * 0.20 / float(step))) * step)
+		if amt < step:
+			return false
+		victim["money"] = int(victim["money"]) - amt
+		boss_p["money"] = int(boss_p["money"]) + amt
+		fields["victimId"] = str(victim["id"])
+		fields["amount"] = amt
+		_emit_raw(s, "BOSS_TRICK", fields)
+		register_vendetta(s, str(victim["id"]), boss_pid)
+		return true
+	if kind == "HEIST":
+		var target: Dictionary = {}
+		for b in s.get("bars", []):
+			if bool(b.get("active", false)) and (target.is_empty() or int(b.get("money", 0)) > int(target.get("money", 0))):
+				target = b
+		if target.is_empty() or int(target.get("money", 0)) < 35000:
+			return false
+		var cap2: int = int(floor(15000.0 * strength / float(step))) * step
+		var amt2: int = mini(cap2, int(floor(float(target["money"]) * 0.15 / float(step))) * step)
+		if amt2 < step:
+			return false
+		target["money"] = int(target["money"]) - amt2
+		boss_p["money"] = int(boss_p["money"]) + amt2
+		fields["amount"] = amt2
+		fields["barId"] = str(target["id"])
+		_emit_raw(s, "MONEY_AWARDED", {"playerId": boss_pid, "amount": amt2, "barId": str(target["id"])})
+		_emit_raw(s, "BOSS_TRICK", fields)
+		if human != "" and human != boss_pid:
+			register_vendetta(s, human, boss_pid)
+		return true
+	fields["bonus"] = int((s["boss"] as Dictionary).get("duelBonus", 0))
+	_emit_raw(s, "BOSS_TRICK", fields)
+	return true
+
+
+static func _boss_round_start(s: Dictionary) -> void:
+	if not has_boss(s):
+		return
+	var prm := ascension_params(int(s.get("ascension", 0)))
+	var boss: Dictionary = s["boss"]
+	var bpid: String = str(boss["id"])
+	var act := act_for(s)
+	var rnd := int(s.get("round", 1))
+	boss["duelBonus"] = 0
+	if rnd <= 1 and int(prm["boss_cash"]) > 0:
+		_grant_bonus_cash(s, bpid, int(prm["boss_cash"]), "", "boss", "BOSS_STAKE")
+	if int(s.get("act", 0)) != act:
+		s["act"] = act
+		var info: Dictionary = ACT_INFO[act]
+		_emit_raw(s, "ACT_STARTED", {"act": act, "bossId": bpid, "bossName": str(boss.get("name", "")), "tricksActive": act >= int(prm["trick_start_act"]),
+			"title_ko": info["title_ko"], "title_en": info["title_en"], "desc_ko": info["desc_ko"], "desc_en": info["desc_en"]})
+	if act < int(prm["trick_start_act"]) or rnd < 2:
+		return
+	var kinds: Array = [str(boss["trick"])]
+	if int(prm["tricks"]) >= 2:
+		kinds.append(str(boss["trick2"]))
+	var rigged := kinds.has("RIGGED")
+	boss["duelBonus"] = int(prm["duel_bonus"]) + (1 if rigged else 0)
+	for k in kinds:
+		_apply_boss_trick(s, bpid, str(k), float(prm["strength"]))
+
+
+## Synergy multiplier from Golden Scale (+20% per owned relic on all relic/bounty cash payouts).
+static func golden_scale_mult(s: Dictionary, pid: String) -> float:
+	if not has_relic(s, pid, "golden_scale"):
+		return 1.0
+	var cnt: int = get_player_relics(s, pid).size()
+	return 1.0 + 0.20 * float(cnt)
+
+
+## Effective die symbol for a played card (Phantom Badge grants +2 to RAZZIA cards, up to 6).
+static func effective_play_symbol(s: Dictionary, pid: String, card_type: String, base_sym: int) -> int:
+	if is_relic_mode(s) and card_type == "RAZZIA" and has_relic(s, pid, "phantom_badge"):
+		return mini(6, base_sym + 2)
+	return base_sym
 
 
 static func all_relic_ids() -> Array:
@@ -445,17 +693,33 @@ static func get_blood_pact_stacks(s: Dictionary, pid: String) -> int:
 static func _grant_bonus_cash(s: Dictionary, pid: String, amount: int, bar_id: String, relic_id: String, detail: String) -> void:
 	if amount <= 0:
 		return
-	var p = _find_player(s, pid)
-	if p == null:
+	var p: Dictionary = _pd(s, pid)
+	if p.is_empty():
 		return
-	p["money"] = int(p.get("money", 0)) + amount
-	s["totalMoney"] = int(s.get("totalMoney", 0)) + amount
+	var final_amt := amount
+	if relic_id != "boss" and detail != "BOSS_STAKE" and has_relic(s, pid, "golden_scale"):
+		var mult := golden_scale_mult(s, pid)
+		final_amt = maxi(amount, int(round(float(amount) * mult / 1000.0)) * 1000)
+	p["money"] = int(p.get("money", 0)) + final_amt
+	s["totalMoney"] = int(s.get("totalMoney", 0)) + final_amt
 	s["seq"] = int(s.get("seq", 0)) + 1
 	s["events"].append({
 		"seq": s["seq"], "type": "MONEY_AWARDED", "round": s.get("round", 1),
-		"playerId": pid, "amount": amount, "barId": bar_id,
+		"playerId": pid, "amount": final_amt, "barId": bar_id,
 	})
-	_emit_relic(s, pid, relic_id, detail, amount, bar_id)
+	_emit_relic(s, pid, relic_id, detail, final_amt, bar_id)
+
+
+static func _check_boss_takedown(s: Dictionary, winner_id: String, loser_id: String, bar_id: String) -> void:
+	if not is_relic_mode(s) or not has_boss(s):
+		return
+	if loser_id != boss_id(s) or winner_id == "" or winner_id == loser_id:
+		return
+	var prm := ascension_params(int(s.get("ascension", 0)))
+	if int(s.get("act", 1)) < int(prm["trick_start_act"]):
+		return
+	s["bossDefeated"] = true
+	_grant_bonus_cash(s, winner_id, BOSS_BOUNTY, bar_id, "boss_bounty", "BOSS_TAKEDOWN")
 
 
 static func _check_vendetta_bounty(s: Dictionary, winner_id: String, loser_id: String, bar_id: String) -> void:
@@ -492,6 +756,7 @@ static func handle_raid_success(s: Dictionary, bar: Dictionary, razzia_pids: Arr
 			_grant_bonus_cash(s, rpid, 15000, bar_id, "headline", "HEADLINE_CRACKDOWN")
 		for spid_v in shut_out_pids:
 			_check_vendetta_bounty(s, rpid, str(spid_v), bar_id)
+			_check_boss_takedown(s, rpid, str(spid_v), bar_id)
 	# Lola's signature passive: slips away with $5,000 even when busted
 	for spid_v in shut_out_pids:
 		var spid := str(spid_v)
@@ -519,7 +784,7 @@ static func handle_deal_outcome(s: Dictionary, claimant_ids: Array, bar_id: Stri
 			_grant_bonus_cash(s, pid, 5000, bar_id, "char_passive", "SAL_BROKER_FEE")
 
 
-static func handle_duel_outcome(s: Dictionary, winner_id: String, loser_id: String, bar_id: String, winner_roll: int) -> void:
+static func handle_duel_outcome(s: Dictionary, winner_id: String, loser_id: String, bar_id: String, winner_roll: int, pot_val: int = 0) -> void:
 	if not is_relic_mode(s):
 		return
 	if has_relic(s, winner_id, "blood_pact"):
@@ -528,6 +793,10 @@ static func handle_duel_outcome(s: Dictionary, winner_id: String, loser_id: Stri
 		var cur := mini(3, int(s["bloodPactStacks"].get(winner_id, 0)) + 1)
 		s["bloodPactStacks"][winner_id] = cur
 		_emit_relic(s, winner_id, "blood_pact", "STACK_GAINED", cur, bar_id)
+	if has_relic(s, winner_id, "double_down") and pot_val > 0:
+		var dd_bonus: int = mini(45000, int(round(float(pot_val) * 0.5 / 1000.0)) * 1000)
+		if dd_bonus >= 1000:
+			_grant_bonus_cash(s, winner_id, dd_bonus, bar_id, "double_down", "DOUBLE_DOWN_JACKPOT")
 	if active_headline_id(s) == "HIGH_STAKES_NIGHT":
 		_grant_bonus_cash(s, winner_id, 15000, bar_id, "headline", "HEADLINE_HIGH_STAKES")
 	# Character signature passives for AI rivals
@@ -539,6 +808,7 @@ static func handle_duel_outcome(s: Dictionary, winner_id: String, loser_id: Stri
 		elif wname == "Nico":
 			_grant_bonus_cash(s, winner_id, 5000, bar_id, "char_passive", "NICO_STREAK")
 	_check_vendetta_bounty(s, winner_id, loser_id, bar_id)
+	_check_boss_takedown(s, winner_id, loser_id, bar_id)
 	register_vendetta(s, loser_id, winner_id)
 
 
@@ -573,10 +843,11 @@ static func _ai_buy_relics(s: Dictionary) -> void:
 static func _trigger_round_headline(s: Dictionary) -> void:
 	var rnd: int = int(s.get("round", 1))
 	s["activeHeadline"] = null
-	if rnd < 2 or (rnd % 2) != 0:
+	var all_rounds: bool = bool(ascension_params(int(s.get("ascension", 0)))["headline_all"])
+	if rnd < 2 or ((rnd % 2) != 0 and not all_rounds):
 		return
 	var seed_v: int = int(s.get("config", {}).get("seed", 0))
-	var idx: int = absi(seed_v + (rnd / 2) * 5) % HEADLINE_ORDER.size()
+	var idx: int = absi(seed_v + ((rnd * 3) if all_rounds else ((rnd / 2) * 5))) % HEADLINE_ORDER.size()
 	var hid: String = HEADLINE_ORDER[idx]
 	var def: Dictionary = HEADLINES[hid].duplicate(true)
 	var extra_bar_id := ""
@@ -786,6 +1057,10 @@ static func apply_duel_die_bonus(s: Dictionary, pid: String, roll: int) -> int:
 ## Relic: Lucky Coin (+1), Blood Pact (up to +3 stacks), High Roller Ring (+2 on $50k+ pot)
 static func apply_duel_score_bonus(s: Dictionary, pid: String, pot: int = 0) -> int:
 	var bonus := 0
+	var boss_b := boss_duel_bonus(s, pid)
+	if boss_b > 0:
+		_emit_relic(s, pid, "boss_rigged", "BOSS_RIGGED", boss_b)
+		bonus += boss_b
 	if has_relic(s, pid, "lucky_coin"):
 		_emit_relic(s, pid, "lucky_coin", "SCORE_BOOST", 1)
 		bonus += 1
@@ -827,6 +1102,11 @@ static func duel_win_probability(relics_map: Dictionary, a_id: String, sym_a: in
 	var rev: bool = str(opts.get("headlineId", "")) == "BLACKOUT_REVERSE"
 	var a_bonus: int = (1 if a_list.has("lucky_coin") else 0) + (int(stacks.get(a_id, 0)) if a_list.has("blood_pact") else 0) + (2 if (a_list.has("high_roller") and pot >= 50000) else 0)
 	var b_bonus: int = (1 if b_list.has("lucky_coin") else 0) + (int(stacks.get(b_id, 0)) if b_list.has("blood_pact") else 0) + (2 if (b_list.has("high_roller") and pot >= 50000) else 0)
+	if str(opts.get("bossId", "")) != "":
+		if str(opts["bossId"]) == a_id:
+			a_bonus += int(opts.get("bossBonus", 0))
+		if str(opts["bossId"]) == b_id:
+			b_bonus += int(opts.get("bossBonus", 0))
 	var a_bribed: bool = a_list.has("bribed_judge")
 	var b_bribed: bool = b_list.has("bribed_judge")
 
@@ -963,8 +1243,10 @@ static func handle_round_start(s: Dictionary) -> Array:
 			s["vendettas"].erase(vid)
 	# AI rivals also shop at the Black Market on rounds 3, 6, 9
 	_ai_buy_relics(s)
-	# Roll Chicago Extra Headline on even rounds (2, 4, 6, 8, ...)
+	# Roll Chicago Extra Headline on even rounds (2, 4, 6, 8, ...; or every round at Heat 7+)
 	_trigger_round_headline(s)
+	# 3-Act story progression, Run Boss, and Boss cheats
+	_boss_round_start(s)
 	# Dutch dealer passive (+$5,000 commission on dealer round, rounds >= 2)
 	var cr_id: String = str(s.get("croupierId", ""))
 	if int(s.get("round", 1)) >= 2 and cr_id != "":
@@ -1053,9 +1335,11 @@ static func get_contraband_offerings(s: Dictionary, pid: String) -> Array:
 	var ukey := _contraband_used_key(s, pid)
 	var used_list: Array = used_map.get(ukey, []) if (used_map.get(ukey, null) is Array) else []
 
+	var cmult: float = float(ascension_params(int(s.get("ascension", 0)))["contraband_mult"])
 	for sid in CONTRABAND_ORDER:
 		var def: Dictionary = CONTRABAND_SERVICES[sid].duplicate(true)
-		var price: int = int(def["price"])
+		var price: int = int(round(float(def["price"]) * cmult / 1000.0)) * 1000
+		def["price"] = price
 		var used: bool = sid in used_list
 		var valid := false
 		var preview := ""

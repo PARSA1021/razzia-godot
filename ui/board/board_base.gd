@@ -363,10 +363,12 @@ func _update_hud() -> void:
 	final_badge.visible = false
 	var RelicManager = preload("res://engine/relic_manager.gd")
 	var my_v_target: String = RelicManager.get_vendetta_target(state, human_id) if RelicManager.is_relic_mode(state) else ""
+	var run_boss_id: String = RelicManager.boss_id(state) if RelicManager.is_relic_mode(state) else ""
 	for pid in chips:
 		var c = chips[pid]
 		c.dealer = pid == disp["croupier"]
 		c.is_ready = bool(disp["ready"].get(pid, false))
+		c.is_boss = (run_boss_id != "" and pid == run_boss_id)
 		if RelicManager.is_relic_mode(state):
 			var their_target: String = RelicManager.get_vendetta_target(state, pid)
 			c.vendetta = (pid != human_id) and (their_target == human_id or my_v_target == pid)
@@ -387,8 +389,9 @@ func _update_relic_tray() -> void:
 	var relics: Array = RelicManager.get_player_relics(state, human_id)
 	var hl = state.get("activeHeadline", null)
 	var has_hl: bool = hl is Dictionary and not hl.is_empty()
+	var has_boss: bool = RelicManager.has_boss(state)
 	var was_vis := relic_tray.visible
-	if relics.is_empty() and not has_hl:
+	if relics.is_empty() and not has_hl and not has_boss:
 		relic_tray.visible = false
 		if was_vis and _built and has_method("_relayout"):
 			call_deferred("_relayout")
@@ -396,6 +399,25 @@ func _update_relic_tray() -> void:
 	relic_tray.visible = true
 	if not was_vis and _built and has_method("_relayout"):
 		call_deferred("_relayout")
+	if has_boss:
+		var act_n: int = clampi(int(state.get("act", RelicManager.act_for(state))), 1, 3)
+		var asc_n: int = int(state.get("ascension", 0))
+		var b_info: Dictionary = state["boss"]
+		var b_name: String = str(b_info.get("name", ""))
+		var trick_k: String = str(b_info.get("trick", "SHAKEDOWN"))
+		var t_def: Dictionary = RelicManager.BOSS_TRICKS.get(trick_k, {})
+		var t_title: String = str(t_def.get("title_en" if Settings.language == "en" else "title_ko", trick_k))
+		var t_desc: String = str(t_def.get("desc_en" if Settings.language == "en" else "desc_ko", ""))
+		var act_lbl: String = (tr("제%d막") % act_n) + ((" · " + (tr("열기 %d") % asc_n)) if asc_n > 0 else "") + (" · BOSS " + b_name)
+		var act_btn := Button.new()
+		act_btn.text = ("★ " if act_n >= 3 else "") + act_lbl
+		act_btn.tooltip_text = "%s: %s" % [t_title, t_desc]
+		act_btn.focus_mode = Control.FOCUS_NONE
+		act_btn.mouse_filter = Control.MOUSE_FILTER_PASS
+		W.set_kind(act_btn, "danger" if act_n >= 3 else "secondary", int(12 * u))
+		act_btn.custom_minimum_size = Vector2(0, 26.0 * u)
+		act_btn.pressed.connect(func(): _toast("[%s · %s] %s" % [b_name, t_title, t_desc], 4.0))
+		relic_tray.add_child(act_btn)
 	if has_hl:
 		var hl_title: String = str(hl.get("title_en" if Settings.language == "en" else "title_ko", ""))
 		var hl_desc: String = str(hl.get("desc_en" if Settings.language == "en" else "desc_ko", ""))
