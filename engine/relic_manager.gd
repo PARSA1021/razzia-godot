@@ -13,6 +13,37 @@ extends RefCounted
 ##   8. "syndicate_crest"   (Syndicate Crest)   - RARE ($22,000): +$3,000 dividend per owned relic at round start.
 
 
+const Rng = preload("res://engine/rng.gd")
+
+const CONTRABAND_SERVICES := {
+	"forge_pip": {
+		"id": "forge_pip",
+		"price": 6000,
+		"name_ko": "주사위 각인",
+		"name_en": "Loaded Engraving",
+		"desc_ko": "손패에서 가장 낮은 카드 눈 +2 영구 강화 (최대 6)",
+		"desc_en": "Permanently boost your lowest hand card die by +2 (max 6)",
+	},
+	"forge_raid": {
+		"id": "forge_raid",
+		"price": 8000,
+		"name_ko": "영장 위조",
+		"name_en": "Forged Warrant",
+		"desc_ko": "가장 약한 도박꾼 카드를 경찰 단속(눈 4+)으로 영구 위조",
+		"desc_en": "Permanently forge your weakest Gambler into a Police Raid (4+)",
+	},
+	"mulligan_2": {
+		"id": "mulligan_2",
+		"price": 5000,
+		"name_ko": "밀수 손패 교체",
+		"name_en": "Back-Alley Swap",
+		"desc_ko": "손패의 가장 낮은 카드 2장을 버리고 덱에서 새로 2장 뽑기",
+		"desc_en": "Discard your 2 lowest cards and draw 2 fresh cards from the deck",
+	},
+}
+const CONTRABAND_ORDER := ["forge_pip", "forge_raid", "mulligan_2"]
+
+
 const RELICS := {
 	"lucky_coin": {
 		"id": "lucky_coin",
@@ -981,3 +1012,149 @@ static func _emit_relic(s: Dictionary, pid: String, relic_id: String, detail: St
 		ev["barId"] = bar_id
 	s["events"].append(ev)
 	return ev
+
+
+## --------------------------------------------------------------------- Contraband Services (Active Hand Mods)
+
+static func _contraband_used_key(s: Dictionary, pid: String) -> String:
+	return "%d_%s" % [int(s.get("round", 1)), pid]
+
+
+static func _pick_lowest_hand_card(s: Dictionary, hand: Array, only_type: String = "", max_sym: int = 6) -> String:
+	var cards: Dictionary = s.get("cards", {})
+	var best_id := ""
+	var best_sym := 99
+	for cid in hand:
+		var c = cards.get(cid, null)
+		if not (c is Dictionary):
+			continue
+		if only_type != "" and str(c.get("type", "")) != only_type:
+			continue
+		var sym := int(c.get("dieSymbol", 0))
+		if sym > max_sym:
+			continue
+		if sym < best_sym:
+			best_sym = sym
+			best_id = str(cid)
+	return best_id
+
+
+static func get_contraband_offerings(s: Dictionary, pid: String) -> Array:
+	var out: Array = []
+	if not is_relic_mode(s):
+		return out
+	var p = _find_player(s, pid)
+	if p == null:
+		return out
+	var cur_m: int = int(p.get("money", 0))
+	var hand: Array = p.get("hand", [])
+	var cards: Dictionary = s.get("cards", {})
+	var used_map: Dictionary = s.get("contrabandUsed", {}) if (s.get("contrabandUsed", null) is Dictionary) else {}
+	var ukey := _contraband_used_key(s, pid)
+	var used_list: Array = used_map.get(ukey, []) if (used_map.get(ukey, null) is Array) else []
+
+	for sid in CONTRABAND_ORDER:
+		var def: Dictionary = CONTRABAND_SERVICES[sid].duplicate(true)
+		var price: int = int(def["price"])
+		var used: bool = sid in used_list
+		var valid := false
+		var preview := ""
+		if sid == "forge_pip":
+			var cid := _pick_lowest_hand_card(s, hand, "", 5)
+			if cid != "":
+				valid = true
+				var c: Dictionary = cards[cid]
+				var old_s := int(c["dieSymbol"])
+				preview = "%s %d → %d" % [str(c["barId"]), old_s, mini(6, old_s + 2)]
+		elif sid == "forge_raid":
+			var cid := _pick_lowest_hand_card(s, hand, "ZOCKER", 6)
+			if cid != "":
+				valid = true
+				var c: Dictionary = cards[cid]
+				preview = "%s → RAID %d" % [str(c["barId"]), maxi(4, int(c["dieSymbol"]))]
+		elif sid == "mulligan_2":
+			var avail := (s.get("drawPile", []) as Array).size() + (s.get("discardPile", []) as Array).size()
+			if hand.size() >= 2 and avail >= 2:
+				valid = true
+				preview = "2 Cards"
+		def["used"] = used
+		def["valid"] = valid
+		def["canUse"] = (not used) and valid and (cur_m >= price)
+		def["preview"] = preview
+		out.append(def)
+	return out
+
+
+static func use_contraband(s: Dictionary, pid: String, service_id: String) -> Dictionary:
+	if not is_relic_mode(s) or not CONTRABAND_SERVICES.has(service_id):
+		return {"ok": false, "reason": "INVALID_SERVICE"}
+	var p_raw = _find_player(s, pid)
+	if p_raw == null:
+		return {"ok": false, "reason": "PLAYER_NOT_FOUND"}
+	var p: Dictionary = p_raw
+	var offerings := get_contraband_offerings(s, pid)
+	var found: Dictionary = {}
+	for o in offerings:
+		if str(o["id"]) == service_id:
+			found = o
+			break
+	if found.is_empty() or not bool(found.get("canUse", false)):
+		return {"ok": false, "reason": "UNAVAILABLE"}
+	var price: int = int(found["price"])
+	var hand: Array = p.get("hand", [])
+	var cards: Dictionary = s.get("cards", {})
+	var note := ""
+
+	if service_id == "forge_pip":
+		var cid := _pick_lowest_hand_card(s, hand, "", 5)
+		if cid == "":
+			return {"ok": false, "reason": "NO_TARGET"}
+		var c: Dictionary = cards[cid]
+		var old_s := int(c["dieSymbol"])
+		var new_s := mini(6, old_s + 2)
+		c["dieSymbol"] = new_s
+		note = "%s %d → %d" % [str(c["barId"]), old_s, new_s]
+	elif service_id == "forge_raid":
+		var cid := _pick_lowest_hand_card(s, hand, "ZOCKER", 6)
+		if cid == "":
+			return {"ok": false, "reason": "NO_TARGET"}
+		var c: Dictionary = cards[cid]
+		c["type"] = "RAZZIA"
+		c["dieSymbol"] = maxi(4, int(c["dieSymbol"]))
+		note = "%s → RAID %d" % [str(c["barId"]), int(c["dieSymbol"])]
+	elif service_id == "mulligan_2":
+		var dropped: Array = []
+		for _k in range(2):
+			var cid := _pick_lowest_hand_card(s, hand, "", 6)
+			if cid == "":
+				break
+			hand.erase(cid)
+			dropped.append(cid)
+		var draw_pile: Array = s["drawPile"]
+		var disc_pile: Array = s["discardPile"]
+		for _k in range(dropped.size()):
+			if draw_pile.is_empty() and not disc_pile.is_empty():
+				var rec: Array = disc_pile.duplicate()
+				disc_pile.clear()
+				draw_pile = Rng.shuffle(s, rec)
+				s["drawPile"] = draw_pile
+			if not draw_pile.is_empty():
+				hand.append(draw_pile.pop_back())
+		for dcid in dropped:
+			disc_pile.append(dcid)
+		note = "SWAP ×%d" % dropped.size()
+
+	# Deduct cost & conserve total money in blackMarketVault (INV-002 safe)
+	p["money"] = int(p.get("money", 0)) - price
+	s["blackMarketVault"] = int(s.get("blackMarketVault", 0)) + price
+	if s.has("roundStartMoney") and s["roundStartMoney"] is Dictionary and s["roundStartMoney"].has(pid):
+		s["roundStartMoney"][pid] = int(s["roundStartMoney"][pid]) - price
+	if not s.has("contrabandUsed") or not (s["contrabandUsed"] is Dictionary):
+		s["contrabandUsed"] = {}
+	var ukey := _contraband_used_key(s, pid)
+	var used_map: Dictionary = s["contrabandUsed"]
+	if not used_map.has(ukey):
+		used_map[ukey] = []
+	var used_arr: Array = used_map[ukey]
+	used_arr.append(service_id)
+	return {"ok": true, "price": price, "note": note, "remainingMoney": int(p["money"])}

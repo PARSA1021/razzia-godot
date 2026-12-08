@@ -23,6 +23,7 @@ const TIMINGS := {
 
 var _compact_duel: Control = null
 var _compact_duel_ev := {}
+var _relic_combo := 0
 
 
 ## ===================================================================== event replay
@@ -183,13 +184,22 @@ func _play_event(ev: Dictionary) -> void:
 				var rtitle: String = str(rdef.get("name" if Settings.language == "en" else "name_ko", str(ev.get("relicId", ""))))
 				_toast(tr("[암시장] %s이(가) [%s]을(를) 손에 넣었습니다!") % [_nm(b_pid), rtitle], 2.2)
 		"RELIC_TRIGGERED":
-			Audio.play("coin")
+			_relic_combo += 1
+			var combo_pitch := pow(1.059463, float(mini(_relic_combo - 1, 10)))
+			Audio.play_pitched("relic_chime", combo_pitch)
 			_update_relic_tray()
 			_pop(relic_tray)
 			var rid: String = str(ev.get("relicId", ""))
 			var r_pid: String = str(ev.get("playerId", ""))
 			var r_amt: int = int(ev.get("amount", 0))
 			var r_det: String = str(ev.get("detail", ""))
+			if r_amt >= 5000:
+				Audio.play_pitched("chip_clink", combo_pitch)
+			if _is_me(r_pid) and r_amt >= 1000 and chips.has(r_pid) and is_instance_valid(chips[r_pid]):
+				var mc: Control = chips[r_pid]
+				var moff := Vector2(mc.size.x + 56.0 * u, mc.size.y * 0.25) if landscape else Vector2(mc.size.x * 0.5, -14.0 * u)
+				_float_text("+" + T.money(r_amt), mc.get_global_transform_with_canvas() * moff, Color("ffe28a"), 0.96)
+				_pop(mc)
 			if r_det == "ASSET_LIQUIDATION" and r_pid != "" and r_amt >= 1000 and disp["money"].has(r_pid):
 				_set_player_money(r_pid, int(disp["money"][r_pid]) + r_amt, 0.25)
 			if r_det == "ASSET_LIQUIDATION" and _is_me(r_pid) and r_amt > 0:
@@ -223,6 +233,7 @@ func _play_event(ev: Dictionary) -> void:
 
 
 func _ev_round_started(ev: Dictionary) -> void:
+	_relic_combo = 0
 	disp["round"] = ev["round"]
 	disp["croupier"] = ev["croupierId"]
 	for pid in disp["ready"]:
@@ -531,9 +542,13 @@ func _ev_money_awarded(ev: Dictionary) -> void:
 		_round_awards[pid] = []
 	_round_awards[pid].append({"bar": id, "amount": amount})
 	if amount > 0:
-		Audio.play(("cash_big" if amount >= 60000 else "ching") if _is_me(pid) else "coin")          # my own payout is the big cash register, the others' a quiet clink
+		Audio.play(("cash_big" if amount >= 45000 else "ching") if _is_me(pid) else "coin")          # my own payout is the big cash register, the others' a quiet clink
 	if bv != null and is_instance_valid(bv):
 		_float_text("+" + T.money(amount), bv.global_center(), T.OK if _is_me(pid) else T.GOLD)
+		if amount >= 40000 and chips.has(pid) and is_instance_valid(chips[pid]) and chips[pid].is_visible_in_tree():
+			var dst_ch: Control = chips[pid]
+			var dst_pos := dst_ch.get_global_transform_with_canvas() * (dst_ch.size * 0.5)
+			_spawn_chip_cascade(bv.global_center(), dst_pos, clampi(amount / 12000, 4, 9))
 	if chips.has(pid) and is_instance_valid(chips[pid]) and chips[pid].is_visible_in_tree():
 		var ch: Control = chips[pid]
 		# Float outside the right edge of the chip so it NEVER covers adjacent rivals' portraits or balances
@@ -556,3 +571,41 @@ func _ev_money_awarded(ev: Dictionary) -> void:
 		_pop(bv)
 	var wait_dur: float = TIMINGS.AWARD_NEGO if negotiated else (TIMINGS.SOLO_AWARD if is_solo else TIMINGS.AWARD_NORMAL)
 	await _wait(wait_dur)
+
+
+## Golden casino chip cascade arcing from a venue to the winner's chip on big pots ($40k+). Purely visual juice.
+func _spawn_chip_cascade(from_global: Vector2, to_global: Vector2, count: int) -> void:
+	if skip or Settings.reduce_motion or fx_layer == null or not is_instance_valid(fx_layer) or not is_inside_tree():
+		return
+	var p0 := from_global - fx_layer.global_position
+	var p2 := to_global - fx_layer.global_position
+	for i in range(count):
+		var chip := Panel.new()
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var d := 14.0 * u
+		chip.size = Vector2(d, d)
+		chip.add_theme_stylebox_override("panel", W.sb(T.GOLD if i % 2 == 0 else Color("ffe6a0"), Color("5a3b08"), 2, int(d * 0.5), Vector4.ZERO))
+		var jitter := Vector2(randf_range(-24.0, 24.0) * u, randf_range(-16.0, 16.0) * u)
+		var start := p0 + jitter - chip.size * 0.5
+		var end := p2 - chip.size * 0.5
+		var mid := (start + end) * 0.5 + Vector2(randf_range(-36.0, 36.0) * u, -randf_range(42.0, 88.0) * u)
+		chip.position = start
+		chip.modulate.a = 0.0
+		fx_layer.add_child(chip)
+		var delay := float(i) * 0.042
+		var dur := Settings.dur(0.42)
+		if dur <= 0.01:
+			chip.queue_free()
+			continue
+		var tw := create_tween()
+		tw.tween_interval(delay)
+		tw.tween_callback(func():
+			if is_instance_valid(chip):
+				chip.modulate.a = 1.0
+				Audio.play_pitched("chip_clink", pow(1.059463, float(mini(i, 8)))))
+		tw.tween_method(func(t: float):
+			if is_instance_valid(chip):
+				var q := 1.0 - t
+				chip.position = q * q * start + 2.0 * q * t * mid + t * t * end
+		, 0.0, 1.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_callback(chip.queue_free)

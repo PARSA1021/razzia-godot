@@ -12,6 +12,7 @@ const RelicManager = preload("res://engine/relic_manager.gd")
 
 signal closed
 signal relic_bought(relic_id: String, price: int)
+signal contraband_used(service_id: String, price: int)
 
 var state: Dictionary = {}
 var human_id: String = "P1"
@@ -21,6 +22,8 @@ var landscape: bool = true
 var _money_label: Label = null
 var _reroll_btn: Button = null
 var _offerings_box: BoxContainer = null
+var _contraband_box: BoxContainer = null
+var _service_note: Label = null
 var _owned_box: HBoxContainer = null
 var _card_containers: Array = []
 var _buy_btns: Array = []
@@ -59,7 +62,8 @@ func _build_ui() -> void:
 	var avail_w: float = size.x if size.x > 100.0 else (get_viewport_rect().size.x if is_inside_tree() else 1280.0)
 	var panel_w: float = minf(avail_w - 30.0 * u, (1080.0 if landscape else 560.0) * u)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", W.deco(Color("0d0906fc"), T.GOLD, Vector4(24, 20, 24, 20), u))
+	var p_sb := W.deco(Color("0c0a08f8"), T.GOLD, Vector4(24, 18, 24, 18), u)
+	panel.add_theme_stylebox_override("panel", p_sb)
 	panel.custom_minimum_size = Vector2(panel_w, 0)
 	center.add_child(panel)
 
@@ -117,6 +121,23 @@ func _build_ui() -> void:
 	vb.add_child(_offerings_box)
 
 	_rebuild_cards()
+
+	# --- Contraband Hand-Mod / Forgery Services ---
+	var cb_hdr := HBoxContainer.new()
+	cb_hdr.add_theme_constant_override("separation", int(8 * u))
+	vb.add_child(cb_hdr)
+	cb_hdr.add_child(W.label(tr("밀수 공작 · 손패 개조"), int(14 * u), Color("ff9f6b"), "title", HORIZONTAL_ALIGNMENT_LEFT, 800))
+	_service_note = W.label("", int(12 * u), T.OK, "ui", HORIZONTAL_ALIGNMENT_RIGHT, 700)
+	_service_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cb_hdr.add_child(_service_note)
+
+	if landscape:
+		_contraband_box = HBoxContainer.new()
+	else:
+		_contraband_box = VBoxContainer.new()
+	_contraband_box.add_theme_constant_override("separation", int(8 * u))
+	vb.add_child(_contraband_box)
+	_rebuild_contraband()
 
 	_owned_box = HBoxContainer.new()
 	_owned_box.add_theme_constant_override("separation", int(8 * u))
@@ -217,7 +238,12 @@ func _build_relic_card(item: Dictionary) -> Control:
 		border_col = T.BRASS
 
 	var bw: int = 2 if (is_owned or rarity == "RARE") else 1
-	p.add_theme_stylebox_override("panel", W.sb(Color("120e0afc"), border_col, bw, int(8 * u), Vector4(14, 12, 14, 12)))
+	var card_bg := Color("16130df8") if rarity == "RARE" else (Color("10141af8") if rarity == "UNCOMMON" else Color("13100cf8"))
+	var csb := W.sb(card_bg, border_col, bw, int(10 * u), Vector4(14, 10, 14, 10))
+	csb.border_width_top = 4
+	csb.shadow_color = Color(0, 0, 0, 0.45)
+	csb.shadow_size = 8
+	p.add_theme_stylebox_override("panel", csb)
 
 	var cv := VBoxContainer.new()
 	cv.add_theme_constant_override("separation", int(7 * u))
@@ -339,6 +365,7 @@ func _refresh_views() -> void:
 
 	_update_reroll_button()
 	_rebuild_cards()
+	_rebuild_contraband()
 	_rebuild_owned_strip()
 	_wire_focus_neighbors()
 
@@ -356,6 +383,66 @@ func _refresh_views() -> void:
 				target = _close_btn
 			if target != null:
 				target.grab_focus.call_deferred()
+
+
+func _rebuild_contraband() -> void:
+	if _contraband_box == null or not is_instance_valid(_contraband_box):
+		return
+	for c in _contraband_box.get_children():
+		c.queue_free()
+	var services: Array = RelicManager.get_contraband_offerings(state, human_id)
+	for srv in services:
+		var sid: String = str(srv.get("id", ""))
+		var price: int = int(srv.get("price", 0))
+		var can_use: bool = bool(srv.get("canUse", false))
+		var used: bool = bool(srv.get("used", false))
+		var prev_txt: String = str(srv.get("preview", ""))
+		var title_txt: String = str(srv.get("name_en" if Settings.language == "en" else "name_ko", sid))
+		var desc_txt: String = str(srv.get("desc_en" if Settings.language == "en" else "desc_ko", ""))
+
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var accent := Color("d96b43") if sid == "forge_raid" else (Color("e0a94f") if sid == "forge_pip" else Color("5ba8d6"))
+		var csb := W.sb(Color("17110df2") if not used else Color("0d0b0ae0"), Color(accent, 0.72) if can_use else Color(T.BRASS, 0.30), 1, int(8 * u), Vector4(10, 7, 10, 7))
+		csb.border_width_left = 4
+		csb.border_color = accent if not used else Color(T.BRASS, 0.3)
+		card.add_theme_stylebox_override("panel", csb)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", int(8 * u))
+		card.add_child(row)
+
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_constant_override("separation", int(2 * u))
+		var top_line := title_txt + (("  ·  " + prev_txt) if (prev_txt != "" and not used) else "")
+		info.add_child(W.label(top_line, int(13 * u), Color("fff4dc") if not used else T.TEXT_DIM, "title", HORIZONTAL_ALIGNMENT_LEFT, 800))
+		var dl := W.label(desc_txt, int(11 * u), Color("bfb39c"), "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+		dl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		info.add_child(dl)
+		row.add_child(info)
+
+		var b_lbl: String = tr("완료") if used else (T.money(price) if can_use else T.money(price))
+		var btn := W.button(b_lbl, "active" if can_use else "secondary", int(12 * u), Vector2(86.0 * u, 34.0 * u))
+		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		btn.disabled = not can_use
+		if can_use:
+			btn.pressed.connect(func(): _on_contraband_pressed(sid))
+			_buy_btns.append(btn)
+		row.add_child(btn)
+		_contraband_box.add_child(card)
+
+
+func _on_contraband_pressed(service_id: String) -> void:
+	var res: Dictionary = RelicManager.use_contraband(state, human_id, service_id)
+	if not res.get("ok", false):
+		return
+	Audio.play_pitched("relic_chime", 1.19)
+	Audio.play("card_snap")
+	if _service_note != null and is_instance_valid(_service_note):
+		_service_note.text = "✓ " + str(res.get("note", ""))
+	contraband_used.emit(service_id, int(res.get("price", 0)))
+	_refresh_views()
 
 
 func _rebuild_owned_strip() -> void:

@@ -359,6 +359,12 @@ func _open_black_market(_ev: Dictionary) -> void:
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shop.queue_free()
 	dim.visible = false
+	if human_id != "":
+		var RelicMgr = preload("res://engine/relic_manager.gd")
+		_set_player_money(human_id, RelicMgr.get_player_money(state, human_id), 0.0)
+		var v_now := Eng.get_public_view(state, human_id)
+		if v_now.has("hand") and v_now["hand"] is Array:
+			_set_hand(v_now["hand"], false)
 	_update_hud()
 	_update_relic_tray()
 

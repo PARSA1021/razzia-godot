@@ -227,4 +227,13 @@ T = {
 "한 명이 결투": "One duelled",
 "연속 결투": "Duel chain",
 "모두 결투": "All duelled",
+"주사위 각인": "Loaded Engraving",
+"손패에서 가장 낮은 카드 눈 +2 영구 강화 (최대 6)": "Permanently boost your lowest hand card die by +2 (max 6)",
+"영장 위조": "Forged Warrant",
+"가장 약한 도박꾼 카드를 경찰 단속(눈 4+)으로 영구 위조": "Permanently forge your weakest Gambler into a Police Raid (4+)",
+"밀수 손패 교체": "Back-Alley Swap",
+"손패의 가장 낮은 카드 2장을 버리고 덱에서 새로 2장 뽑기": "Discard your 2 lowest cards and draw 2 fresh cards from the deck",
+"밀수 공작 · 손패 개조": "Contraband · Hand Forgery",
+"완료": "Done",
+"오늘의 시드": "Daily Seed",
 }

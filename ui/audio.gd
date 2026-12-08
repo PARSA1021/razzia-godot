@@ -90,7 +90,7 @@ const VARIANTS := {"coin": ["coin", "coin2", "coin3", "coin4"]}
 ## these duck the music for a moment so they are heard in full
 const STINGERS := ["achieve", "round_end", "game_end", "win", "duel_win", "duel_lose", "final_round", "game_start", "cash_big", "tie", "police_whistle", "relic_chime"]
 ## Cues that were more distracting than useful (constant UI chatter) are switched off here; the SFX table stays so they can be re-enabled by deleting an entry.
-const MUTED := ["hover", "tick", "toggle_on", "toggle_off", "panel_open", "panel_close", "page", "stage", "drumroll", "your_turn", "pick", "nego_open", "game_start", "cash_big"]
+const MUTED := ["hover", "tick", "toggle_on", "toggle_off", "panel_open", "panel_close", "page", "stage", "drumroll", "your_turn", "pick", "nego_open", "game_start"]
 const SIREN_PATH := "res://assets/audio/police_siren.mp3"
 const SIREN_DB := -3.0
 const POOL := 10
@@ -147,6 +147,11 @@ static func group_vol(group: String) -> float:
 
 
 static func play(sfx_name: String) -> void:
+	play_pitched(sfx_name, -1.0)
+
+
+## Play an SFX with an explicit pitch multiplier (e.g. escalating Balatro-style semitone chimes on combo chains).
+static func play_pitched(sfx_name: String, pitch: float = 1.0) -> void:
 	if sfx_name in MUTED:
 		return
 	Settings.load_settings()
@@ -160,7 +165,7 @@ static func play(sfx_name: String) -> void:
 		return
 	var h := _host()
 	if h != null:
-		h._play(sfx_name)
+		h._play(sfx_name, pitch)
 
 
 static var _last_barks := {}
@@ -412,12 +417,12 @@ func _pick_variant(base: String) -> String:
 	return pick
 
 
-func _play(sfx_name: String) -> void:
+func _play(sfx_name: String, forced_pitch: float = -1.0) -> void:
 	if not is_inside_tree() or not SFX.has(sfx_name):
 		return
 	var spec: Array = SFX[sfx_name]
 	var now := Time.get_ticks_msec() / 1000.0
-	if now - float(_last.get(sfx_name, -10.0)) < float(spec[2]):
+	if forced_pitch <= 0.0 and now - float(_last.get(sfx_name, -10.0)) < float(spec[2]):
 		return
 	_last[sfx_name] = now
 	var st := _stream(spec[0])
@@ -430,8 +435,11 @@ func _play(sfx_name: String) -> void:
 		_next = 2 + (_next + 1) % (POOL - 2)
 		p = _pool[_next]
 	p.stream = st
-	var jit: float = float(spec[4])
-	p.pitch_scale = 1.0 + _rng.randf_range(-jit, jit) if jit > 0.0 else 1.0
+	if forced_pitch > 0.0:
+		p.pitch_scale = clampf(forced_pitch, 0.5, 2.2)
+	else:
+		var jit: float = float(spec[4])
+		p.pitch_scale = 1.0 + _rng.randf_range(-jit, jit) if jit > 0.0 else 1.0
 	p.volume_db = float(spec[1]) + _db(group_vol(spec[3]))
 	p.play()
 	if STINGERS.has(sfx_name):

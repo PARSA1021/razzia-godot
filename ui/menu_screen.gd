@@ -279,17 +279,23 @@ func _build_left() -> Control:
 		c.pressed.connect(_show_slots)
 		v.add_child(c)
 
-	# ③ 신디케이트 런 · 맞춤 게임 (2열 컴팩트 행)
+	# ③ 신디케이트 런 · 오늘의 시드 · 맞춤 게임 (3열 컴팩트 행)
 	var mode_row := HBoxContainer.new()
-	mode_row.add_theme_constant_override("separation", 10)
+	mode_row.add_theme_constant_override("separation", 8)
 
-	var synd_btn := W.button(T.t("★ 신디케이트 런"), "active", 16, Vector2(0, 48))
+	var synd_btn := W.button(T.t("★ 신디케이트 런"), "active", 15, Vector2(0, 48))
 	synd_btn.name = "SyndicateButton"
 	synd_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	synd_btn.pressed.connect(_on_syndicate_start)
 	mode_row.add_child(synd_btn)
 
-	var custom_btn := W.button(T.t("맞춤 게임"), "secondary", 16, Vector2(0, 48))
+	var daily_btn := W.button(T.t("오늘의 시드"), "secondary", 15, Vector2(0, 48))
+	daily_btn.name = "DailyChallengeButton"
+	daily_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	daily_btn.pressed.connect(_on_daily_start)
+	mode_row.add_child(daily_btn)
+
+	var custom_btn := W.button(T.t("맞춤 게임"), "secondary", 15, Vector2(0, 48))
 	custom_btn.name = "CustomGameButton"
 	custom_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	custom_btn.pressed.connect(_show_custom_game)
@@ -675,6 +681,29 @@ func _on_syndicate_start() -> void:
 		_confirm_overwrite(SaveStore.slot_info(save_slot))
 		return
 	start_requested.emit(_config())
+
+
+func _on_daily_start() -> void:
+	Audio.play_pitched("relic_chime", 1.12)
+	game_mode = "RELIC"
+	var dt := Time.get_date_dict_from_system()
+	var daily_seed: int = int(dt["year"]) * 10000 + int(dt["month"]) * 100 + int(dt["day"])
+	var names: Array = [Settings.seat_name()]
+	for i in range(5):
+		names.append(T.AI_NAMES[i % T.AI_NAMES.size()])
+	var cfg := {
+		"playerCount": 6,
+		"seed": daily_seed,
+		"humanPlayerId": "P1",
+		"names": names,
+		"aiDifficulty": "NORMAL",
+		"slot": save_slot,
+		"relics": [],
+	}
+	if SaveStore.slot_info(save_slot)["exists"]:
+		_confirm_overwrite(SaveStore.slot_info(save_slot))
+		return
+	start_requested.emit(cfg)
 
 
 func _show_custom_game() -> void:
