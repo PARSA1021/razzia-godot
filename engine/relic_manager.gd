@@ -551,6 +551,26 @@ static func can_afford_reroll(s: Dictionary, pid: String) -> bool:
 	return get_player_money(s, pid) >= REROLL_PRICE
 
 
+## Vault helpers: keep INV-002 money conservation and roundStartMoney delta exact in one place.
+static func _vault_charge(s: Dictionary, p: Dictionary, pid: String, amount: int) -> void:
+	p["money"] = int(p.get("money", 0)) - amount
+	s["blackMarketVault"] = int(s.get("blackMarketVault", 0)) + amount
+	if s.has("roundStartMoney") and s["roundStartMoney"] is Dictionary and s["roundStartMoney"].has(pid):
+		s["roundStartMoney"][pid] = int(s["roundStartMoney"][pid]) - amount
+
+
+static func _vault_refund(s: Dictionary, p: Dictionary, pid: String, amount: int, adjust_round_start: bool) -> void:
+	p["money"] = int(p.get("money", 0)) + amount
+	if adjust_round_start and s.has("roundStartMoney") and s["roundStartMoney"] is Dictionary and s["roundStartMoney"].has(pid):
+		s["roundStartMoney"][pid] = int(s["roundStartMoney"][pid]) + amount
+	var vault: int = int(s.get("blackMarketVault", 0))
+	var from_vault: int = mini(vault, amount)
+	s["blackMarketVault"] = vault - from_vault
+	var minted: int = amount - from_vault
+	if minted > 0:
+		s["totalMoney"] = int(s.get("totalMoney", 0)) + minted
+
+
 static func buy_relic(s: Dictionary, pid: String, relic_id: String) -> Dictionary:
 	if not RELICS.has(relic_id):
 		return {"ok": false, "reason": "INVALID_RELIC"}
@@ -558,30 +578,18 @@ static func buy_relic(s: Dictionary, pid: String, relic_id: String) -> Dictionar
 		return {"ok": false, "reason": "ALREADY_OWNED"}
 	var def: Dictionary = RELICS[relic_id]
 	var price: int = int(def.get("price", 0))
-	var target_p = _find_player(s, pid)
-	if target_p == null:
+	var target_p: Dictionary = _pd(s, pid)
+	if target_p.is_empty():
 		return {"ok": false, "reason": "PLAYER_NOT_FOUND"}
 	if int(target_p.get("money", 0)) < price:
 		return {"ok": false, "reason": "INSUFFICIENT_FUNDS"}
 
-	# Atomic transaction: money moves to Black Market Vault (INV-002 preserved)
-	target_p["money"] -= price
-	s["blackMarketVault"] = int(s.get("blackMarketVault", 0)) + price
-	if s.has("roundStartMoney") and s["roundStartMoney"] is Dictionary and s["roundStartMoney"].has(pid):
-		s["roundStartMoney"][pid] = int(s["roundStartMoney"][pid]) - price
+	_vault_charge(s, target_p, pid, price)
 	add_relic(s, pid, relic_id)
 
-	s["seq"] = int(s.get("seq", 0)) + 1
-	var ev := {
-		"seq": s["seq"],
-		"type": "RELIC_PURCHASED",
-		"round": s.get("round", 1),
-		"playerId": pid,
-		"relicId": relic_id,
-		"price": price,
-		"remainingMoney": target_p["money"],
-	}
-	s["events"].append(ev)
+	var ev := _emit_raw(s, "RELIC_PURCHASED", {
+		"playerId": pid, "relicId": relic_id, "price": price, "remainingMoney": target_p["money"],
+	})
 	return {"ok": true, "event": ev, "price": price}
 
 
@@ -595,32 +603,16 @@ static func sell_price(relic_id: String) -> int:
 static func sell_relic(s: Dictionary, pid: String, relic_id: String) -> Dictionary:
 	if not has_relic(s, pid, relic_id):
 		return {"ok": false, "reason": "NOT_OWNED"}
-	var target_p = _find_player(s, pid)
-	if target_p == null:
+	var target_p: Dictionary = _pd(s, pid)
+	if target_p.is_empty():
 		return {"ok": false, "reason": "PLAYER_NOT_FOUND"}
 	var refund: int = sell_price(relic_id)
 	var list: Array = s["relics"][pid]
 	list.erase(relic_id)
-	target_p["money"] = int(target_p.get("money", 0)) + refund
-	if s.has("roundStartMoney") and s["roundStartMoney"] is Dictionary and s["roundStartMoney"].has(pid):
-		s["roundStartMoney"][pid] = int(s["roundStartMoney"][pid]) + refund
-	var vault: int = int(s.get("blackMarketVault", 0))
-	var from_vault: int = mini(vault, refund)
-	s["blackMarketVault"] = vault - from_vault
-	var minted: int = refund - from_vault
-	if minted > 0:
-		s["totalMoney"] = int(s.get("totalMoney", 0)) + minted
-	s["seq"] = int(s.get("seq", 0)) + 1
-	var ev := {
-		"seq": s["seq"],
-		"type": "RELIC_SOLD",
-		"round": s.get("round", 1),
-		"playerId": pid,
-		"relicId": relic_id,
-		"refund": refund,
-		"remainingMoney": target_p["money"],
-	}
-	s["events"].append(ev)
+	_vault_refund(s, target_p, pid, refund, true)
+	var ev := _emit_raw(s, "RELIC_SOLD", {
+		"playerId": pid, "relicId": relic_id, "refund": refund, "remainingMoney": target_p["money"],
+	})
 	return {"ok": true, "event": ev, "refund": refund}
 
 
@@ -636,18 +628,8 @@ static func liquidate_relics_at_game_end(s: Dictionary) -> Array:
 		for r in owned:
 			total_val += int(r.get("price", 0))
 		if total_val > 0:
-			p["money"] = int(p.get("money", 0)) + total_val
-			var vault: int = int(s.get("blackMarketVault", 0))
-			var from_vault: int = mini(vault, total_val)
-			s["blackMarketVault"] = vault - from_vault
-			var minted: int = total_val - from_vault
-			if minted > 0:
-				s["totalMoney"] = int(s.get("totalMoney", 0)) + minted
-			s["seq"] = int(s.get("seq", 0)) + 1
-			s["events"].append({
-				"seq": s["seq"], "type": "MONEY_AWARDED", "round": s.get("round", 1),
-				"playerId": pid, "amount": total_val, "barId": "",
-			})
+			_vault_refund(s, p, pid, total_val, false)
+			_emit_raw(s, "MONEY_AWARDED", {"playerId": pid, "amount": total_val, "barId": ""})
 			events.append(_emit_relic(s, pid, "syndicate_crest", "ASSET_LIQUIDATION", total_val))
 	return events
 
@@ -690,24 +672,20 @@ static func get_blood_pact_stacks(s: Dictionary, pid: String) -> int:
 	return 0
 
 
-static func _grant_bonus_cash(s: Dictionary, pid: String, amount: int, bar_id: String, relic_id: String, detail: String) -> void:
+static func _grant_bonus_cash(s: Dictionary, pid: String, amount: int, bar_id: String, relic_id: String, detail: String, apply_scale: bool = true) -> Dictionary:
 	if amount <= 0:
-		return
+		return {}
 	var p: Dictionary = _pd(s, pid)
 	if p.is_empty():
-		return
+		return {}
 	var final_amt := amount
-	if relic_id != "boss" and detail != "BOSS_STAKE" and has_relic(s, pid, "golden_scale"):
+	if apply_scale and relic_id != "boss" and detail != "BOSS_STAKE" and has_relic(s, pid, "golden_scale"):
 		var mult := golden_scale_mult(s, pid)
 		final_amt = maxi(amount, int(round(float(amount) * mult / 1000.0)) * 1000)
 	p["money"] = int(p.get("money", 0)) + final_amt
 	s["totalMoney"] = int(s.get("totalMoney", 0)) + final_amt
-	s["seq"] = int(s.get("seq", 0)) + 1
-	s["events"].append({
-		"seq": s["seq"], "type": "MONEY_AWARDED", "round": s.get("round", 1),
-		"playerId": pid, "amount": final_amt, "barId": bar_id,
-	})
-	_emit_relic(s, pid, relic_id, detail, final_amt, bar_id)
+	_emit_raw(s, "MONEY_AWARDED", {"playerId": pid, "amount": final_amt, "barId": bar_id})
+	return _emit_relic(s, pid, relic_id, detail, final_amt, bar_id)
 
 
 static func _check_boss_takedown(s: Dictionary, winner_id: String, loser_id: String, bar_id: String) -> void:
@@ -760,8 +738,8 @@ static func handle_raid_success(s: Dictionary, bar: Dictionary, razzia_pids: Arr
 	# Lola's signature passive: slips away with $5,000 even when busted
 	for spid_v in shut_out_pids:
 		var spid := str(spid_v)
-		var sp = _find_player(s, spid)
-		if sp != null and not bool(sp.get("isHuman", false)) and str(sp.get("name", "")) == "Lola":
+		var sp: Dictionary = _pd(s, spid)
+		if not sp.is_empty() and not bool(sp.get("isHuman", false)) and str(sp.get("name", "")) == "Lola":
 			_grant_bonus_cash(s, spid, 5000, bar_id, "char_passive", "LOLA_ESCAPE")
 		if not razzia_pids.is_empty():
 			register_vendetta(s, spid, str(razzia_pids[0]))
@@ -779,8 +757,8 @@ static func handle_deal_outcome(s: Dictionary, claimant_ids: Array, bar_id: Stri
 			if int(s["bloodPactStacks"].get(pid, 0)) > 0:
 				s["bloodPactStacks"][pid] = 0
 				_emit_relic(s, pid, "blood_pact", "STACKS_RESET", 0, bar_id)
-		var pl = _find_player(s, pid)
-		if pl != null and not bool(pl.get("isHuman", false)) and str(pl.get("name", "")) == "Sal":
+		var pl: Dictionary = _pd(s, pid)
+		if not pl.is_empty() and not bool(pl.get("isHuman", false)) and str(pl.get("name", "")) == "Sal":
 			_grant_bonus_cash(s, pid, 5000, bar_id, "char_passive", "SAL_BROKER_FEE")
 
 
@@ -800,8 +778,8 @@ static func handle_duel_outcome(s: Dictionary, winner_id: String, loser_id: Stri
 	if active_headline_id(s) == "HIGH_STAKES_NIGHT":
 		_grant_bonus_cash(s, winner_id, 15000, bar_id, "headline", "HEADLINE_HIGH_STAKES")
 	# Character signature passives for AI rivals
-	var wp = _find_player(s, winner_id)
-	if wp != null and not bool(wp.get("isHuman", false)):
+	var wp: Dictionary = _pd(s, winner_id)
+	if not wp.is_empty() and not bool(wp.get("isHuman", false)):
 		var wname := str(wp.get("name", ""))
 		if wname == "Mack" and winner_roll == 6:
 			_grant_bonus_cash(s, winner_id, 10000, bar_id, "char_passive", "MACK_ENFORCER")
@@ -903,28 +881,15 @@ static func _trigger_round_headline(s: Dictionary) -> void:
 
 
 static func reroll_shop(s: Dictionary, pid: String) -> Dictionary:
-	var target_p = _find_player(s, pid)
-	if target_p == null:
+	var target_p: Dictionary = _pd(s, pid)
+	if target_p.is_empty():
 		return {"ok": false, "reason": "PLAYER_NOT_FOUND"}
 	if int(target_p.get("money", 0)) < REROLL_PRICE:
 		return {"ok": false, "reason": "INSUFFICIENT_FUNDS"}
 
-	target_p["money"] -= REROLL_PRICE
-	s["blackMarketVault"] = int(s.get("blackMarketVault", 0)) + REROLL_PRICE
-	if s.has("roundStartMoney") and s["roundStartMoney"] is Dictionary and s["roundStartMoney"].has(pid):
-		s["roundStartMoney"][pid] = int(s["roundStartMoney"][pid]) - REROLL_PRICE
+	_vault_charge(s, target_p, pid, REROLL_PRICE)
 	s["shopRerolls"] = int(s.get("shopRerolls", 0)) + 1
-
-	s["seq"] = int(s.get("seq", 0)) + 1
-	var ev := {
-		"seq": s["seq"],
-		"type": "SHOP_REROLLED",
-		"round": s.get("round", 1),
-		"playerId": pid,
-		"price": REROLL_PRICE,
-		"remainingMoney": target_p["money"],
-	}
-	s["events"].append(ev)
+	var ev := _emit_raw(s, "SHOP_REROLLED", {"playerId": pid, "price": REROLL_PRICE, "remainingMoney": target_p["money"]})
 	return {"ok": true, "event": ev, "remainingMoney": target_p["money"]}
 
 
@@ -1165,16 +1130,11 @@ static func handle_failed_raid(s: Dictionary, bar: Dictionary, razzia_pids: Arra
 			var cut: int = mini(50000, int(floor(float(cur_money) * 0.15)))
 			if cut > 0:
 				bar["money"] -= cut
-				var p = _find_player(s, str(pid))
-				if p != null:
+				var p: Dictionary = _pd(s, str(pid))
+				if not p.is_empty():
 					p["money"] += cut
-				s["seq"] = int(s.get("seq", 0)) + 1
-				s["events"].append({
-					"seq": s["seq"], "type": "MONEY_AWARDED", "round": s.get("round", 1),
-					"playerId": str(pid), "amount": cut, "barId": bar["id"],
-				})
-				var ev := _emit_relic(s, str(pid), "dirty_cop", "BRIBE_COLLECTED", cut, bar["id"])
-				awarded.append(ev)
+				_emit_raw(s, "MONEY_AWARDED", {"playerId": str(pid), "amount": cut, "barId": bar["id"]})
+				awarded.append(_emit_relic(s, str(pid), "dirty_cop", "BRIBE_COLLECTED", cut, bar["id"]))
 	return awarded
 
 
@@ -1187,8 +1147,8 @@ static func handle_solo_bar_bonus(s: Dictionary, pid: String, bar_id: String) ->
 	if active_headline_id(s) == "SOLO_RUSH":
 		_grant_bonus_cash(s, pid, 10000, bar_id, "headline", "HEADLINE_SOLO_RUSH")
 		total_bonus += 10000
-	var p = _find_player(s, pid)
-	if p != null and not bool(p.get("isHuman", false)) and str(p.get("name", "")) == "Rosie":
+	var p: Dictionary = _pd(s, pid)
+	if not p.is_empty() and not bool(p.get("isHuman", false)) and str(p.get("name", "")) == "Rosie":
 		_grant_bonus_cash(s, pid, 5000, bar_id, "char_passive", "ROSIE_SOLO_TIP")
 		total_bonus += 5000
 	return total_bonus
@@ -1203,27 +1163,16 @@ static func handle_round_cleanup(s: Dictionary) -> Array:
 		if has_relic(s, pid, "bootleg_truck"):
 			var gained_so_far: int = int(p.get("money", 0)) - int(start_map.get(pid, int(p.get("money", 0))))
 			if gained_so_far <= 0:
-				p["money"] += 6000
-				s["totalMoney"] = int(s.get("totalMoney", 0)) + 6000
-				s["seq"] = int(s.get("seq", 0)) + 1
-				s["events"].append({
-					"seq": s["seq"], "type": "MONEY_AWARDED", "round": s.get("round", 1),
-					"playerId": pid, "amount": 6000, "barId": "",
-				})
-				events.append(_emit_relic(s, pid, "bootleg_truck", "BOOTLEG_CONSOLATION", 6000))
+				var ev_b := _grant_bonus_cash(s, pid, 6000, "", "bootleg_truck", "BOOTLEG_CONSOLATION")
+				if not ev_b.is_empty():
+					events.append(ev_b)
 		if has_relic(s, pid, "swiss_account"):
 			var cur_m: int = int(p.get("money", 0))
 			var interest: int = mini(12000, int(floor(float(cur_m) * 0.10)))
 			if interest > 0:
-				p["money"] += interest
-				s["totalMoney"] = int(s.get("totalMoney", 0)) + interest
-				s["seq"] = int(s.get("seq", 0)) + 1
-				s["events"].append({
-					"seq": s["seq"], "type": "MONEY_AWARDED", "round": s.get("round", 1),
-					"playerId": pid, "amount": interest, "barId": "",
-				})
-				var ev := _emit_relic(s, pid, "swiss_account", "INTEREST_AWARDED", interest)
-				events.append(ev)
+				var ev_s := _grant_bonus_cash(s, pid, interest, "", "swiss_account", "INTEREST_AWARDED")
+				if not ev_s.is_empty():
+					events.append(ev_s)
 	return events
 
 
@@ -1250,8 +1199,8 @@ static func handle_round_start(s: Dictionary) -> Array:
 	# Dutch dealer passive (+$5,000 commission on dealer round, rounds >= 2)
 	var cr_id: String = str(s.get("croupierId", ""))
 	if int(s.get("round", 1)) >= 2 and cr_id != "":
-		var cr_p = _find_player(s, cr_id)
-		if cr_p != null and not bool(cr_p.get("isHuman", false)) and str(cr_p.get("name", "")) == "Dutch":
+		var cr_p: Dictionary = _pd(s, cr_id)
+		if not cr_p.is_empty() and not bool(cr_p.get("isHuman", false)) and str(cr_p.get("name", "")) == "Dutch":
 			_grant_bonus_cash(s, cr_id, 5000, "", "char_passive", "DUTCH_DEALER_CUT")
 	for p in s.get("players", []):
 		var pid: String = p["id"]
@@ -1259,23 +1208,10 @@ static func handle_round_start(s: Dictionary) -> Array:
 			var count: int = get_player_relics(s, pid).size()
 			var div: int = count * 3000
 			if div > 0:
-				p["money"] += div
-				s["totalMoney"] = int(s.get("totalMoney", 0)) + div
-				s["seq"] = int(s.get("seq", 0)) + 1
-				s["events"].append({
-					"seq": s["seq"], "type": "MONEY_AWARDED", "round": s.get("round", 1),
-					"playerId": pid, "amount": div, "barId": "",
-				})
-				var ev := _emit_relic(s, pid, "syndicate_crest", "DIVIDEND_AWARDED", div)
-				events.append(ev)
+				var ev_d := _grant_bonus_cash(s, pid, div, "", "syndicate_crest", "DIVIDEND_AWARDED")
+				if not ev_d.is_empty():
+					events.append(ev_d)
 	return events
-
-
-static func _find_player(s: Dictionary, pid: String):
-	for p in s.get("players", []):
-		if p["id"] == pid:
-			return p
-	return null
 
 
 static func _emit_relic(s: Dictionary, pid: String, relic_id: String, detail: String, amount: int = 0, bar_id: String = "") -> Dictionary:
@@ -1325,8 +1261,8 @@ static func get_contraband_offerings(s: Dictionary, pid: String) -> Array:
 	var out: Array = []
 	if not is_relic_mode(s):
 		return out
-	var p = _find_player(s, pid)
-	if p == null:
+	var p: Dictionary = _pd(s, pid)
+	if p.is_empty():
 		return out
 	var cur_m: int = int(p.get("money", 0))
 	var hand: Array = p.get("hand", [])
@@ -1372,10 +1308,9 @@ static func get_contraband_offerings(s: Dictionary, pid: String) -> Array:
 static func use_contraband(s: Dictionary, pid: String, service_id: String) -> Dictionary:
 	if not is_relic_mode(s) or not CONTRABAND_SERVICES.has(service_id):
 		return {"ok": false, "reason": "INVALID_SERVICE"}
-	var p_raw = _find_player(s, pid)
-	if p_raw == null:
+	var p: Dictionary = _pd(s, pid)
+	if p.is_empty():
 		return {"ok": false, "reason": "PLAYER_NOT_FOUND"}
-	var p: Dictionary = p_raw
 	var offerings := get_contraband_offerings(s, pid)
 	var found: Dictionary = {}
 	for o in offerings:
@@ -1429,10 +1364,7 @@ static func use_contraband(s: Dictionary, pid: String, service_id: String) -> Di
 		note = "SWAP ×%d" % dropped.size()
 
 	# Deduct cost & conserve total money in blackMarketVault (INV-002 safe)
-	p["money"] = int(p.get("money", 0)) - price
-	s["blackMarketVault"] = int(s.get("blackMarketVault", 0)) + price
-	if s.has("roundStartMoney") and s["roundStartMoney"] is Dictionary and s["roundStartMoney"].has(pid):
-		s["roundStartMoney"][pid] = int(s["roundStartMoney"][pid]) - price
+	_vault_charge(s, p, pid, price)
 	if not s.has("contrabandUsed") or not (s["contrabandUsed"] is Dictionary):
 		s["contrabandUsed"] = {}
 	var ukey := _contraband_used_key(s, pid)

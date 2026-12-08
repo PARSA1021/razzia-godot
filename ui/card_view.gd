@@ -4,6 +4,7 @@ extends Control
 ## Info is never colour-only (docs/05 §6): bar name, ZOCKER/RAZZIA text and the die pips are always drawn.
 
 const T = preload("res://ui/tokens.gd")
+const W = preload("res://ui/widgets.gd")
 
 signal pressed(card_view)
 signal double_clicked(card_view)
@@ -125,22 +126,11 @@ func _notification(what: int) -> void:
 
 
 func _sb(bg: Color, border: Color, bw: float, radius: float) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
-	sb.set_border_width_all(maxi(0, int(round(bw))))
-	sb.set_corner_radius_all(maxi(0, int(round(radius))))
-	sb.anti_aliasing = true
-	return sb
+	return W.sb(bg, border, maxi(0, int(round(bw))), maxi(0, int(round(radius))), Vector4.ZERO)
 
 
 func _text(s: String, pos: Vector2, font: Font, fsize: float, color: Color, width: float = -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	var px := int(round(T.fs(fsize)))
-	if width > 0.0:
-		while px > int(round(fsize)) and font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
-			px -= 1          # raised small text may never overflow its box: shrink back towards the design size
-	T.note_text(self, px, s)
-	draw_string(font, pos, s, align, width, px, color)
+	W.draw_text(self, s, pos, font, fsize, color, width, align)
 
 
 func _draw() -> void:
@@ -317,27 +307,8 @@ func _draw_police_star(center: Vector2, r: float, color: Color) -> void:
 	draw_colored_polygon(pts, color)
 
 
-func _draw_die_police(r: Rect2, n: int, k: float, col: Color = Color("f05245")) -> void:
-	_sb(Color("8a1814"), T.GOLD, maxf(1.2, 1.8 * k), 5.0 * k).draw(get_canvas_item(), r)
-	var cream := Color("fff7db")
-	var pr := r.size.x * 0.095
-	var m := r.size.x * 0.27
-	var l := r.position.x + m
-	var rr := r.end.x - m
-	var t := r.position.y + m
-	var b := r.end.y - m
-	var cxm := r.position.x + r.size.x / 2.0
-	var cym := r.position.y + r.size.y / 2.0
-	var pts: Array = []
-	match n:
-		1: pts = [Vector2(cxm, cym)]
-		2: pts = [Vector2(l, t), Vector2(rr, b)]
-		3: pts = [Vector2(l, t), Vector2(cxm, cym), Vector2(rr, b)]
-		4: pts = [Vector2(l, t), Vector2(rr, t), Vector2(l, b), Vector2(rr, b)]
-		5: pts = [Vector2(l, t), Vector2(rr, t), Vector2(cxm, cym), Vector2(l, b), Vector2(rr, b)]
-		_: pts = [Vector2(l, t), Vector2(rr, t), Vector2(l, cym), Vector2(rr, cym), Vector2(l, b), Vector2(rr, b)]
-	for p in pts:
-		draw_circle(p, maxf(1.4, pr), cream)
+func _draw_die_police(r: Rect2, n: int, k: float, _col: Color = Color("f05245")) -> void:
+	W.draw_die_pips(self, r, n, Color("8a1814"), T.GOLD, Color("fff7db"), k, 1.8)
 
 
 func _draw_art_fallback(art: Rect2, col: Color, razzia: bool, k: float) -> void:
@@ -432,26 +403,7 @@ func _draw_badge(center: Vector2, k: float) -> void:
 
 
 func _draw_die(r: Rect2, n: int, k: float) -> void:
-	_sb(Color("faf3e0"), T.BRASS, maxf(1.2, 1.6 * k), 5.0 * k).draw(get_canvas_item(), r)
-	var ink := Color("16100a")
-	var pr := r.size.x * 0.095
-	var m := r.size.x * 0.27
-	var l := r.position.x + m
-	var rr := r.end.x - m
-	var t := r.position.y + m
-	var b := r.end.y - m
-	var cxm := r.position.x + r.size.x / 2.0
-	var cym := r.position.y + r.size.y / 2.0
-	var pts: Array = []
-	match n:
-		1: pts = [Vector2(cxm, cym)]
-		2: pts = [Vector2(l, t), Vector2(rr, b)]
-		3: pts = [Vector2(l, t), Vector2(cxm, cym), Vector2(rr, b)]
-		4: pts = [Vector2(l, t), Vector2(rr, t), Vector2(l, b), Vector2(rr, b)]
-		5: pts = [Vector2(l, t), Vector2(rr, t), Vector2(cxm, cym), Vector2(l, b), Vector2(rr, b)]
-		_: pts = [Vector2(l, t), Vector2(rr, t), Vector2(l, cym), Vector2(rr, cym), Vector2(l, b), Vector2(rr, b)]
-	for p in pts:
-		draw_circle(p, maxf(1.5, pr), ink)
+	W.draw_die_pips(self, r, n, Color("faf3e0"), T.BRASS, Color("16100a"), k, 1.6)
 
 
 ## ----- poster face: a card lying on a venue poster. Keeps the artwork, the die, ZOCKER/RAZZIA and the PLAYER NAME legible.

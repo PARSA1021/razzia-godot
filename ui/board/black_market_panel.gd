@@ -166,12 +166,7 @@ func _build_ui() -> void:
 	_wire_focus_neighbors()
 	W.arm_focus(_close_btn, 0.4)
 
-	(func():
-		if is_instance_valid(panel) and is_inside_tree():
-			var avail_h: float = (size.y if size.y > 100.0 else get_viewport_rect().size.y) - 24.0 * u
-			var kf: float = minf(1.0, avail_h / maxf(1.0, panel.size.y))
-			panel.pivot_offset = panel.size / 2.0
-			panel.scale = Vector2(kf, kf)).call_deferred()
+	W.fit_panel_to_viewport(panel, self, u)
 
 
 func _rebuild_cards() -> void:

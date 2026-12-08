@@ -25,6 +25,7 @@ const MoneyCard = preload("res://ui/money_card_view.gd")
 const RaidFX = preload("res://ui/raid_fx.gd")
 const NegoPanel = preload("res://ui/nego_panel.gd")
 const Eng = preload("res://engine/engine.gd")
+const RelicManager = preload("res://engine/relic_manager.gd")
 const Util = preload("res://engine/util.gd")
 const Ctl = preload("res://controller/match_controller.gd")
 
@@ -323,14 +324,11 @@ func _show_toast_now(text: String, sec: float) -> void:
 
 ## "  (나)" / "  (you)" after MY name when I chose one; nothing when the name already is the default "나" / "You"
 func _me_tag(pid) -> String:
-	if not _is_me(str(pid)) or str(names.get(pid, "")) == "나":
-		return ""
-	return "  " + tr("(나)")
+	return T.me_tag(names, str(pid), human_id)
 
 
 func _nm(pid) -> String:
-	var n := str(names.get(pid, pid))
-	return tr(n) if n == "나" else n          # the default name is a word ("나" / "You"), a chosen name is shown as typed
+	return T.display_name(names, str(pid))
 
 
 ## ===================================================================== first-game guide (Phase 19)
@@ -361,7 +359,6 @@ func _update_hud() -> void:
 	stat_round.short_title = "FINAL" if is_final else ""
 	stat_round.accent = is_final
 	final_badge.visible = false
-	var RelicManager = preload("res://engine/relic_manager.gd")
 	var my_v_target: String = RelicManager.get_vendetta_target(state, human_id) if RelicManager.is_relic_mode(state) else ""
 	var run_boss_id: String = RelicManager.boss_id(state) if RelicManager.is_relic_mode(state) else ""
 	for pid in chips:
@@ -382,7 +379,6 @@ func _update_relic_tray() -> void:
 		return
 	for c in relic_tray.get_children():
 		c.queue_free()
-	var RelicManager = preload("res://engine/relic_manager.gd")
 	if not RelicManager.is_relic_mode(state):
 		relic_tray.visible = false
 		return

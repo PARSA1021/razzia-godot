@@ -217,7 +217,6 @@ func _play_event(ev: Dictionary) -> void:
 			if b_pid != "" and not _is_me(b_pid):
 				if disp["money"].has(b_pid):
 					_set_player_money(b_pid, maxi(0, int(disp["money"][b_pid]) - b_price), 0.25)
-				var RelicManager = preload("res://engine/relic_manager.gd")
 				var rdef: Dictionary = RelicManager.get_definition(str(ev.get("relicId", "")))
 				var rtitle: String = str(rdef.get("name" if Settings.language == "en" else "name_ko", str(ev.get("relicId", ""))))
 				_toast(tr("[암시장] %s이(가) [%s]을(를) 손에 넣었습니다!") % [_nm(b_pid), rtitle], 2.2)
@@ -255,7 +254,6 @@ func _play_event(ev: Dictionary) -> void:
 			elif rid == "char_passive" and r_amt > 0:
 				_toast("[%s] +%s" % [_nm(r_pid), T.money(r_amt)], 1.8)
 			elif _is_me(r_pid):
-				var RelicManager = preload("res://engine/relic_manager.gd")
 				var r_def: Dictionary = RelicManager.get_definition(rid)
 				var r_title: String = str(r_def.get("name" if Settings.language == "en" else "name_ko", rid))
 				if r_amt >= 1000:

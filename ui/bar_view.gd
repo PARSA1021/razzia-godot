@@ -5,6 +5,7 @@ extends Control
 ## Never colour-only (docs/05 §6): name, icon and amount are always drawn.
 
 const T = preload("res://ui/tokens.gd")
+const W = preload("res://ui/widgets.gd")
 const CardView = preload("res://ui/card_view.gd")
 
 signal chosen(bar_id)
@@ -334,22 +335,11 @@ func global_center() -> Vector2:
 ## ---------- drawing ----------
 
 func _sb(bg: Color, border: Color, bw: float, radius: float) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
-	sb.set_border_width_all(maxi(0, int(round(bw))))
-	sb.set_corner_radius_all(maxi(0, int(round(radius))))
-	sb.anti_aliasing = true
-	return sb
+	return W.sb(bg, border, maxi(0, int(round(bw))), maxi(0, int(round(radius))), Vector4.ZERO)
 
 
 func _text(s: String, pos: Vector2, font: Font, fsize: float, color: Color, width: float = -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	var px := int(round(T.fs(fsize)))
-	if width > 0.0:
-		while px > int(round(fsize)) and font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
-			px -= 1          # raised small text may never overflow its box: shrink back towards the design size
-	T.note_text(self, px, s)
-	draw_string(font, pos, s, align, width, px, color)
+	W.draw_text(self, s, pos, font, fsize, color, width, align)
 
 
 func _set_focused(v: bool) -> void:

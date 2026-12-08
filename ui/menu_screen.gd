@@ -21,8 +21,6 @@ signal start_requested(config)        # config["slot"] = the save slot the new g
 signal continue_requested(slot)
 signal tutorial_requested(config)     # Sal's tutorial, then a real game with this config
 
-const BARS := ["COLIBRI", "COTTON_CLUB", "HAVANA_BAR", "THE_JUNGLE", "LINCOLNS", "JAZZ_HOUSE"]
-
 var player_count := 4
 var difficulty := "NORMAL"
 var game_mode := "CLASSIC"
@@ -114,7 +112,7 @@ func _populate_backdrop_row() -> void:
 		return
 	for c in _backdrop_row.get_children():
 		c.queue_free()
-	for id in BARS:
+	for id in T.BAR_ORDER:
 		var tex := T.art("bar", id)
 		var tr := TextureRect.new()
 		tr.texture = tex

@@ -20,6 +20,79 @@ static func sb(bg: Color, border: Color = Color(0, 0, 0, 0), bw: int = 0, radius
 	return s
 
 
+## Unified text draw helper with automatic screen-scale lift & audit tracking (shared by CardView, BarView).
+static func draw_text(ci: CanvasItem, s: String, pos: Vector2, font: Font, fsize: float, color: Color, width: float = -1.0, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> void:
+	var px := int(round(T.fs(fsize)))
+	if width > 0.0:
+		while px > int(round(fsize)) and font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+			px -= 1
+	T.note_text(ci, px, s)
+	ci.draw_string(font, pos, s, align, width, px, color)
+
+
+## Unified 1..6 die face drawing helper (shared by Gambler & Police cards).
+static func draw_die_pips(ci: CanvasItem, r: Rect2, n: int, bg: Color, border: Color, pip_col: Color, k: float, bw: float = 1.6) -> void:
+	sb(bg, border, maxi(1, int(round(maxf(1.2, bw * k)))), maxi(1, int(round(5.0 * k))), Vector4.ZERO).draw(ci.get_canvas_item(), r)
+	var pr := maxf(1.4, r.size.x * 0.095)
+	var m := r.size.x * 0.27
+	var l := r.position.x + m
+	var rr := r.end.x - m
+	var t := r.position.y + m
+	var b := r.end.y - m
+	var cxm := r.position.x + r.size.x * 0.5
+	var cym := r.position.y + r.size.y * 0.5
+	var pts: Array = []
+	match n:
+		1: pts = [Vector2(cxm, cym)]
+		2: pts = [Vector2(l, t), Vector2(rr, b)]
+		3: pts = [Vector2(l, t), Vector2(cxm, cym), Vector2(rr, b)]
+		4: pts = [Vector2(l, t), Vector2(rr, t), Vector2(l, b), Vector2(rr, b)]
+		5: pts = [Vector2(l, t), Vector2(rr, t), Vector2(cxm, cym), Vector2(l, b), Vector2(rr, b)]
+		_: pts = [Vector2(l, t), Vector2(rr, t), Vector2(l, cym), Vector2(rr, cym), Vector2(l, b), Vector2(rr, b)]
+	for p in pts:
+		ci.draw_circle(p, pr, pip_col)
+
+
+## Shared Art Deco corner brackets (optional inner stepped bracket & diamond stud).
+static func draw_deco_corners(ci: CanvasItem, sz: Vector2, col: Color, length: float, margin: float, stepped: bool = false, thick: float = 2.0) -> void:
+	var w := sz.x
+	var h := sz.y
+	var dim_c := Color(col, 0.52)
+	for c in [[Vector2(margin, margin), Vector2(1, 1)], [Vector2(w - margin, margin), Vector2(-1, 1)], [Vector2(margin, h - margin), Vector2(1, -1)], [Vector2(w - margin, h - margin), Vector2(-1, -1)]]:
+		var o: Vector2 = c[0]
+		var d: Vector2 = c[1]
+		ci.draw_line(o, o + Vector2(length * d.x, 0), col, thick, true)
+		ci.draw_line(o, o + Vector2(0, length * d.y), col, thick, true)
+		if stepped:
+			var o2 := o + Vector2(5.0 * d.x, 5.0 * d.y)
+			var l2 := length * 0.54
+			ci.draw_line(o2, o2 + Vector2(l2 * d.x, 0), dim_c, maxf(1.0, thick * 0.6), true)
+			ci.draw_line(o2, o2 + Vector2(0, l2 * d.y), dim_c, maxf(1.0, thick * 0.6), true)
+			ci.draw_colored_polygon(PackedVector2Array([o2 + Vector2(0, -3.2), o2 + Vector2(3.2, 0), o2 + Vector2(0, 3.2), o2 + Vector2(-3.2, 0)]), col)
+
+
+## Circular gold monogram badge for the human player (shared by NegoPanel rows & duel stage).
+static func monogram_badge(player_name: String, px: int) -> PanelContainer:
+	var me := PanelContainer.new()
+	me.custom_minimum_size = Vector2(px, px)
+	me.add_theme_stylebox_override("panel", sb(Color("2b2011"), T.GOLD, 3, px / 2, Vector4.ZERO))
+	var ml := label(player_name.substr(0, 1), int(px * 0.48), T.GOLD, "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	ml.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	ml.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	me.add_child(ml)
+	return me
+
+
+## Deferred vertical fit helper for centered overlay panels (shared by BlackMarketPanel & StarterRelicModal).
+static func fit_panel_to_viewport(panel: Control, host: Control, u: float) -> void:
+	(func():
+		if is_instance_valid(panel) and is_instance_valid(host) and host.is_inside_tree():
+			var avail_h: float = (host.size.y if host.size.y > 100.0 else host.get_viewport_rect().size.y) - 24.0 * u
+			var kf: float = minf(1.0, avail_h / maxf(1.0, panel.size.y))
+			panel.pivot_offset = panel.size * 0.5
+			panel.scale = Vector2(kf, kf)).call_deferred()
+
+
 ## The game's one piece of framing: a plain dark surface held inside brass corner brackets, with the diamond from the card
 ## backs set into each corner. It is the same gesture as the venue posters and the duel table, and it is deliberately
 ## reserved for panels that matter (a result, a decision, the pause) — ordinary boxes keep `sb()` so the frame stays special.

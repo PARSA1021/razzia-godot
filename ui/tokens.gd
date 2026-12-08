@@ -24,6 +24,7 @@ const BAR_COLORS := {
 	"LINCOLNS": Color("9f6be0"),     # Royal Amethyst
 	"JAZZ_HOUSE": Color("de6b9e"),   # Art Deco Rose
 }
+const BAR_ORDER := ["COLIBRI", "COTTON_CLUB", "HAVANA_BAR", "THE_JUNGLE", "LINCOLNS", "JAZZ_HOUSE"]
 const BAR_NAMES := {
 	"COLIBRI": "COLIBRI", "COTTON_CLUB": "COTTON CLUB", "HAVANA_BAR": "HAVANA BAR",
 	"THE_JUNGLE": "THE JUNGLE", "LINCOLNS": "LINCOLN'S", "JAZZ_HOUSE": "JAZZ HOUSE",
@@ -107,6 +108,17 @@ static func bar_color(bar_id: String) -> Color:
 
 static func bar_name(bar_id: String) -> String:
 	return BAR_NAMES.get(bar_id, bar_id)
+
+
+static func display_name(names_map: Dictionary, pid: String) -> String:
+	var n := str(names_map.get(pid, pid))
+	return t(n) if n == "나" else n
+
+
+static func me_tag(names_map: Dictionary, pid: String, human_id: String) -> String:
+	if pid != human_id or str(names_map.get(pid, "")) == "나":
+		return ""
+	return "  " + t("(나)")
 
 
 ## The venue name that reads best in `width` px: {"text", "px"}. Starts at want_px, shrinks to min_px; when the full name

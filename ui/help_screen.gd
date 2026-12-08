@@ -1,20 +1,14 @@
-extends Control
+extends "res://ui/modal_screen.gd"
 ## HOW TO PLAY (Phase 10): a paged, illustrated rules guide. Used by the title screen and by the in-game menu.
 ## Rules text follows docs/02_RULEBOOK (RULE-001..028). Pure presentation; opens as an overlay and emits `closed`.
 
-const T = preload("res://ui/tokens.gd")
-const W = preload("res://ui/widgets.gd")
 const Settings = preload("res://ui/settings.gd")
-const Audio = preload("res://ui/audio.gd")
 const CardView = preload("res://ui/card_view.gd")
 const Eng = preload("res://engine/engine.gd")
 const Characters = preload("res://ui/characters.gd")
 const Portrait = preload("res://ui/portrait.gd")
 
-signal closed
-
 var _page := 0
-var _panel: PanelContainer
 var _title: Label
 var _counter: Label
 var _fit_box: Control              # W.FitBox: the page body is never scrolled (Phase 29)
@@ -38,37 +32,15 @@ var _cat_btns: Array = []
 
 
 func _ready() -> void:
-	Audio.play("panel_open")
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	z_index = 60
-	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.015, 0.01, 0.82)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(dim)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
-	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", W.deco(Color("15110cf8"), T.GOLD, Vector4(30, 22, 30, 22), 1.0))
-	center.add_child(_panel)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	_panel.add_child(v)
+	_portrait_tall = false
+	var v := _build_shell(0.82)
 	# header
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 12)
-	_title = W.label("", 28, T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
-	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(_title)
+	var hdr := _build_header(v, "", 28)
+	_title = hdr["title"]
 	_counter = W.label("", 16, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_RIGHT, 700)
-	head.add_child(_counter)
-	var x := W.button("X", "secondary", 22, Vector2(48, 44))
-	x.pressed.connect(close)
-	head.add_child(x)
-	v.add_child(head)
+	var hrow: HBoxContainer = hdr["row"]
+	hrow.add_child(_counter)
+	hrow.move_child(_counter, 1)
 	
 	# Category quick navigation bar
 	v.add_child(_build_cat_bar())
@@ -107,7 +79,6 @@ func _ready() -> void:
 			_go(_page + 1))
 	foot.add_child(_next)
 	v.add_child(foot)
-	resized.connect(_fit)
 	_fit()
 	_go(0)
 	_next.grab_focus()
@@ -116,30 +87,6 @@ func _ready() -> void:
 ## Korean labels: the title face (Cinzel) has no Hangul, so use the UI face for those buttons
 func _ko(b: Button) -> void:
 	b.add_theme_font_override("font", T.font("ui", 800))
-
-
-func _fit() -> void:
-	var w := minf(980.0, size.x - 40.0)
-	var h := minf(680.0, size.y - 40.0)
-	_panel.custom_minimum_size = Vector2(maxf(280.0, w), maxf(300.0, h))
-
-
-## 모달 포커스: 열릴 때의 포커스를 기억했다가 닫힐 때 되돌립니다(컨트롤러로 연 곳으로 돌아가도록).
-var _prev_focus: Control = null
-
-
-func _enter_tree() -> void:
-	var vp := get_viewport()
-	if vp != null:
-		_prev_focus = vp.gui_get_focus_owner()
-
-
-func close() -> void:
-	closed.emit()
-	var back := _prev_focus
-	if back != null and is_instance_valid(back) and back.is_visible_in_tree() and back.focus_mode != Control.FOCUS_NONE:
-		back.grab_focus.call_deferred()
-	queue_free()
 
 
 func _input(event: InputEvent) -> void:

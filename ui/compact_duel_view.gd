@@ -45,13 +45,7 @@ func _draw() -> void:
 	draw_rect(Rect2(5, 3, w - 10, maxf(3.0, 3.5 * _u)), _bar_col)
 	draw_rect(Rect2(7, 7, w - 14, h - 14), Color(T.GOLD, 0.22), false, 1.0)
 	# Crisp Art Deco corner chevrons
-	var L := 11.0 * _u
-	var m := 5.0 * _u
-	for c in [[Vector2(m, m), Vector2(1, 1)], [Vector2(w - m, m), Vector2(-1, 1)], [Vector2(m, h - m), Vector2(1, -1)], [Vector2(w - m, h - m), Vector2(-1, -1)]]:
-		var o: Vector2 = c[0]
-		var d: Vector2 = c[1]
-		draw_line(o, o + Vector2(L * d.x, 0), T.GOLD, 1.6, true)
-		draw_line(o, o + Vector2(0, L * d.y), T.GOLD, 1.6, true)
+	W.draw_deco_corners(self, size, T.GOLD, 11.0 * _u, 5.0 * _u, false, 1.6)
 
 
 func setup(duel_ev: Dictionary, names: Dictionary, u: float) -> void:

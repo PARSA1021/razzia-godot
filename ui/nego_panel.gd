@@ -277,22 +277,7 @@ func _draw() -> void:
 	if _flash > 0.01:
 		draw_rect(Rect2(6, 6, w - 12, h - 12), Color(T.GOLD, 0.24 * _flash))
 	# Art Deco stepped Gatsby corners with diamond studs
-	var g := T.GOLD
-	var g_dim := Color(T.GOLD, 0.52)
-	var L := 24.0
-	var L2 := 13.0
-	var m := 10.0
-	for c in [[Vector2(m, m), Vector2(1, 1)], [Vector2(w - m, m), Vector2(-1, 1)], [Vector2(m, h - m), Vector2(1, -1)], [Vector2(w - m, h - m), Vector2(-1, -1)]]:
-		var o: Vector2 = c[0]
-		var d: Vector2 = c[1]
-		draw_line(o, o + Vector2(L * d.x, 0), g, 2.2, true)
-		draw_line(o, o + Vector2(0, L * d.y), g, 2.2, true)
-		var o2 := o + Vector2(5.0 * d.x, 5.0 * d.y)
-		draw_line(o2, o2 + Vector2(L2 * d.x, 0), g_dim, 1.3, true)
-		draw_line(o2, o2 + Vector2(0, L2 * d.y), g_dim, 1.3, true)
-		# Diamond stud at inner corner
-		var dm := o + Vector2(5.0 * d.x, 5.0 * d.y)
-		draw_colored_polygon(PackedVector2Array([dm + Vector2(0, -3.2), dm + Vector2(3.2, 0), dm + Vector2(0, 3.2), dm + Vector2(-3.2, 0)]), g)
+	W.draw_deco_corners(self, size, T.GOLD, 24.0, 10.0, true, 2.2)
 
 
 func _queue_fit() -> void:
@@ -421,12 +406,11 @@ func setup(p_names: Dictionary, p_human: String, p_u: float, p_width: float) -> 
 
 
 func _me_tag(pid: String) -> String:
-	return "" if pid != human_id or str(names.get(pid, "")) == "나" else "  " + T.t("(나)")
+	return T.me_tag(names, pid, human_id)
 
 
 func _nm(pid: String) -> String:
-	var n := str(names.get(pid, pid))
-	return T.t(n) if n == "나" else n          # the default name is a word ("나" / "You"); a chosen name is shown as typed
+	return T.display_name(names, pid)
 
 
 func _fs(base: float) -> int:
@@ -623,14 +607,7 @@ func _render_rows() -> void:
 			fb.add_child(p_frame)
 			_row_faces[pid] = face
 		else:
-			var me := PanelContainer.new()
-			me.custom_minimum_size = Vector2(_fs(48), _fs(48))
-			me.add_theme_stylebox_override("panel", W.sb(Color("2b2011"), T.GOLD, 3, _fs(24), Vector4(0, 0, 0, 0)))
-			var ml := W.label(_nm(pid).substr(0, 1), _fs(22), T.GOLD, "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
-			ml.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			ml.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			me.add_child(ml)
-			fb.add_child(me)
+			fb.add_child(W.monogram_badge(_nm(pid), _fs(48)))
 		hb.add_child(fb)
 		var nv := VBoxContainer.new()
 		nv.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -839,14 +816,7 @@ func begin_duel(ev: Dictionary) -> void:
 			f_ring.add_child(face)
 			face_box.add_child(f_ring)
 		else:
-			var me := PanelContainer.new()
-			me.custom_minimum_size = Vector2(psz, psz)
-			me.add_theme_stylebox_override("panel", W.sb(Color("2b2011"), T.GOLD, 3, psz / 2, Vector4(0, 0, 0, 0)))
-			var ml := W.label(_nm(pid).substr(0, 1), int(psz * 0.48), T.GOLD, "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
-			ml.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			ml.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			me.add_child(ml)
-			face_box.add_child(me)
+			face_box.add_child(W.monogram_badge(_nm(pid), psz))
 		vb.add_child(face_box)
 		var role_pill := PanelContainer.new()
 		role_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

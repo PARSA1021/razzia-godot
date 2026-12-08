@@ -1,12 +1,7 @@
-extends Control
+extends "res://ui/modal_screen.gd"
 ## Game summary overlay (Phase 13): money over the rounds, the titles of the game, highlights and a table per player.
 ## Everything comes from GameSummary.compute() over the engine's event log. Opened from the end-of-game board.
 
-signal closed
-
-const T = preload("res://ui/tokens.gd")
-const W = preload("res://ui/widgets.gd")
-const Audio = preload("res://ui/audio.gd")
 const Sum = preload("res://ui/game_summary.gd")
 const Portrait = preload("res://ui/portrait.gd")
 const Chars = preload("res://ui/characters.gd")
@@ -15,18 +10,20 @@ const PALETTE := [Color("d6b274"), Color("4f8fd0"), Color("c9503f"), Color("4fb0
 var state: Dictionary
 var human_id := ""
 var summary: Dictionary
-var _panel: PanelContainer
+var _names_map := {}
 
 
 func setup(p_state: Dictionary, p_human: String) -> void:
 	state = p_state
 	human_id = p_human
 	summary = Sum.compute(state["events"], state["players"])
+	_names_map.clear()
+	for p in state["players"]:
+		_names_map[p["id"]] = p["name"]
 
 
 func _nm(pid: String) -> String:
-	var n := str(Eng_player(pid)["name"])
-	return T.t(n) if n == "나" else n
+	return T.display_name(_names_map, pid)
 
 
 func Eng_player(pid: String) -> Dictionary:
@@ -44,33 +41,8 @@ func _color(pid: String) -> Color:
 
 
 func _ready() -> void:
-	Audio.play("panel_open")
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	z_index = 60
-	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.015, 0.01, 0.86)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(dim)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
-	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", W.deco(Color("15110cf8"), T.GOLD, Vector4(30, 22, 30, 22), 1.0))
-	center.add_child(_panel)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	_panel.add_child(v)
-	var head := HBoxContainer.new()
-	var title := W.label("게임 요약", 30, T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(title)
-	var x := W.button("X", "secondary", 22, Vector2(48, 44))
-	x.pressed.connect(close)
-	head.add_child(x)
-	v.add_child(head)
+	var v := _build_shell(0.86)
+	_build_header(v, "게임 요약", 30)
 	v.add_child(HSeparator.new())
 	# Phase 29: tabs instead of one long scrolling column
 	for i in range(3):
@@ -82,57 +54,9 @@ func _ready() -> void:
 	_tabs = W.tabs(["흐름", "하이라이트", "플레이어별"], _pages, 16)
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(_tabs)
-	var close_btn := W.button("닫기", "primary", 18, Vector2(0, 48))
-	close_btn.add_theme_font_override("font", T.font("ui", 800))
-	close_btn.pressed.connect(close)
-	v.add_child(close_btn)
-	resized.connect(_fit)
+	var close_btn := _build_close_button(v)
 	_fit()
 	close_btn.grab_focus()
-
-
-func _fit() -> void:
-	_panel.custom_minimum_size = Vector2(maxf(280.0, minf(980.0, size.x - 40.0)), maxf(300.0, minf(680.0 if size.x > size.y else 1240.0, size.y - 40.0)))
-
-
-## 모달 포커스: 열릴 때의 포커스를 기억했다가 닫힐 때 되돌립니다(컨트롤러로 연 곳으로 돌아가도록).
-var _prev_focus: Control = null
-
-
-func _enter_tree() -> void:
-	var vp := get_viewport()
-	if vp != null:
-		_prev_focus = vp.gui_get_focus_owner()
-
-
-func close() -> void:
-	closed.emit()
-	var back := _prev_focus
-	if back != null and is_instance_valid(back) and back.is_visible_in_tree() and back.focus_mode != Control.FOCUS_NONE:
-		back.grab_focus.call_deferred()
-	queue_free()
-
-
-func _input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
-		close()
-		get_viewport().set_input_as_handled()
-
-
-func _section(text: String) -> Label:
-	return W.label(text, 18, T.GOLD_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
-
-
-var _pages: Array = []
-var _tabs: VBoxContainer
-
-
-func tab_count() -> int:
-	return _pages.size()
-
-
-func select_tab(i: int) -> void:
-	(_tabs.get_meta("select") as Callable).call(i)
 
 
 func _build(body: VBoxContainer) -> void:
@@ -266,7 +190,7 @@ func _outcome_text(o: String) -> String:
 
 ## "  (나)" after the human's own chosen name; nothing when the name already is the default "나" / "You"
 func _me_tag(pid: String) -> String:
-	return "  " + T.t("(나)") if pid == human_id and str(Eng_player(pid)["name"]) != "나" else ""
+	return T.me_tag(_names_map, pid, human_id)
 
 
 ## Line chart: one polyline per player over the rounds; the human's line is thicker, names sit at the right end.

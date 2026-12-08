@@ -1,51 +1,18 @@
-extends Control
+extends "res://ui/modal_screen.gd"
 ## Records and achievements overlay (Phase 13), opened from the main menu. Reads user://records.json (ui/records.gd).
 
-signal closed
-
-const T = preload("res://ui/tokens.gd")
-const W = preload("res://ui/widgets.gd")
-const Audio = preload("res://ui/audio.gd")
 const Rec = preload("res://ui/records.gd")
 const RelicManager = preload("res://engine/relic_manager.gd")
 const Settings = preload("res://ui/settings.gd")
 
 var highlight: Array = []              # achievement ids to mark as "NEW"
-var _panel: PanelContainer
 var _body: VBoxContainer
-var _pages: Array = []                 # Phase 29: 전적 / 업적 / 최근 게임 as tabs (no scrolling)
-var _tabs: VBoxContainer
 var _confirm_reset := false
 
 
 func _ready() -> void:
-	Audio.play("panel_open")
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	z_index = 60
-	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.015, 0.01, 0.86)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(dim)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
-	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", W.deco(Color("15110cf8"), T.GOLD, Vector4(30, 22, 30, 22), 1.0))
-	center.add_child(_panel)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	_panel.add_child(v)
-	var head := HBoxContainer.new()
-	var title := W.label("기록 · 업적", 30, T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(title)
-	var x := W.button("X", "secondary", 22, Vector2(48, 44))
-	x.pressed.connect(close)
-	head.add_child(x)
-	v.add_child(head)
+	var v := _build_shell(0.86)
+	_build_header(v, "기록 · 업적", 30)
 	v.add_child(HSeparator.new())
 	for i in range(4):
 		var pg := VBoxContainer.new()
@@ -56,45 +23,9 @@ func _ready() -> void:
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(_tabs)
 	_build()
-	var cb := W.button("닫기", "primary", 18, Vector2(0, 48))
-	cb.add_theme_font_override("font", T.font("ui", 800))
-	cb.pressed.connect(close)
-	v.add_child(cb)
-	resized.connect(_fit)
+	var cb := _build_close_button(v)
 	_fit()
 	cb.grab_focus()
-
-
-func _fit() -> void:
-	_panel.custom_minimum_size = Vector2(maxf(280.0, minf(980.0, size.x - 40.0)), maxf(300.0, minf(680.0 if size.x > size.y else 1240.0, size.y - 40.0)))
-
-
-## 모달 포커스: 열릴 때의 포커스를 기억했다가 닫힐 때 되돌립니다(컨트롤러로 연 곳으로 돌아가도록).
-var _prev_focus: Control = null
-
-
-func _enter_tree() -> void:
-	var vp := get_viewport()
-	if vp != null:
-		_prev_focus = vp.gui_get_focus_owner()
-
-
-func close() -> void:
-	closed.emit()
-	var back := _prev_focus
-	if back != null and is_instance_valid(back) and back.is_visible_in_tree() and back.focus_mode != Control.FOCUS_NONE:
-		back.grab_focus.call_deferred()
-	queue_free()
-
-
-func _input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
-		close()
-		get_viewport().set_input_as_handled()
-
-
-func _section(text: String) -> Label:
-	return W.label(text, 18, T.GOLD_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
 
 
 ## `lead` is the handful of figures a player actually looks for (games, wins, win rate): those are set in a framed
@@ -115,14 +46,6 @@ func _stat(parent: Container, label: String, value: String, lead: bool = false) 
 	pc.add_theme_stylebox_override("panel", W.sb(Color("1d1710"), Color(T.GOLD, 0.65), 1, 10, Vector4(20, 10, 20, 10)))
 	pc.add_child(vb)
 	parent.add_child(pc)
-
-
-func tab_count() -> int:
-	return _pages.size()
-
-
-func select_tab(i: int) -> void:
-	(_tabs.get_meta("select") as Callable).call(i)
 
 
 func _build() -> void:
@@ -249,7 +172,7 @@ func _build() -> void:
 	_body.add_child(r_grid)
 
 	var boss_map: Dictionary = r.get("defeated_bosses", {}) if (r.get("defeated_bosses", null) is Dictionary) else {}
-	var b_names: Array = ["Vito", "Lola", "Mack", "Dutch", "Rosie", "Sal", "Nico"]
+	var b_names: Array = T.AI_NAMES
 	var b_cnt := 0
 	for bn in b_names:
 		if int(boss_map.get(bn, 0)) > 0:

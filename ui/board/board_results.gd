@@ -81,7 +81,6 @@ func _ev_round_ended(ev: Dictionary) -> void:
 		await _wait(0.65)
 	else:
 		await _show_round_result(ev)
-	var RelicManager = preload("res://engine/relic_manager.gd")
 	if RelicManager.is_relic_mode(state) and not bool(ev.get("finalRound", false)) and not bot.is_valid():
 		await _open_black_market(ev)
 	# I just took the lead (strictly first) from an AI: the one I passed has something to say
@@ -263,7 +262,6 @@ func _show_round_result(ev: Dictionary) -> void:
 			var ml := W.label((tr("내 잔액  %s → %s") % [T.money(int(ev["money"][pid]) - g2), T.money(int(ev["money"][pid]))]) if g2 > 0 else (tr("내 잔액  %s (변동 없음)") % T.money(int(ev["money"][pid]))), fz.call(20), T.GOLD if g2 > 0 else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
 			right_vb.add_child(ml)
 			stages[2].append(ml)
-	var RelicManager = preload("res://engine/relic_manager.gd")
 	var is_relic: bool = RelicManager.is_relic_mode(state) and not bool(ev.get("finalRound", false))
 	var btn_txt := tr("최종 결과 ▸") if bool(ev.get("finalRound", false)) else (tr("암시장 방문 ▸") if is_relic else tr("다음 라운드로 ▸"))
 	var btn := W.button(btn_txt, "primary", fz.call(22), Vector2((260.0 if is_relic else 220.0) * u, 52.0 * u))
@@ -360,8 +358,7 @@ func _open_black_market(_ev: Dictionary) -> void:
 	shop.queue_free()
 	dim.visible = false
 	if human_id != "":
-		var RelicMgr = preload("res://engine/relic_manager.gd")
-		_set_player_money(human_id, RelicMgr.get_player_money(state, human_id), 0.0)
+		_set_player_money(human_id, RelicManager.get_player_money(state, human_id), 0.0)
 		var v_now := Eng.get_public_view(state, human_id)
 		if v_now.has("hand") and v_now["hand"] is Array:
 			_set_hand(v_now["hand"], false)
@@ -475,8 +472,7 @@ func _ev_game_ended(ev: Dictionary) -> void:
 		for id in new_achievements:
 			ach.add_child(W.label("%s — %s" % [tr(Records.ACHIEVEMENTS[id][0]), tr(Records.ACHIEVEMENTS[id][1])], int(14 * u), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600))
 		vb.add_child(ach)
-	var RelicMgr = preload("res://engine/relic_manager.gd")
-	if not RelicMgr.is_relic_mode(state):
+	if not RelicManager.is_relic_mode(state):
 		var synd_tip := W.label(tr("다음엔 14종 유물과 시카고 호외가 기다리는 '신디케이트 런'에 도전해 보세요!"), int(13 * u), Color(T.GOLD, 0.9), "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
 		synd_tip.autowrap_mode = TextServer.AUTOWRAP_WORD
 		vb.add_child(synd_tip)

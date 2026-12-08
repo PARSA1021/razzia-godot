@@ -108,7 +108,6 @@ func begin(new_state: Dictionary, resume: bool = false, ai_rng_state = null, act
 				push_warning("RAZZIA: saved actions no longer fit the checkpoint, resuming from the checkpoint")
 	else:
 		ctl.buffer = state["events"].duplicate(true)
-	var RelicManager = preload("res://engine/relic_manager.gd")
 	if RelicManager.is_relic_mode(state) and RelicManager.get_player_relics(state, human_id).is_empty() and not resume and not tutorial_mode:
 		await _open_starter_relic_modal()
 	var pending = ctl.run()
@@ -126,7 +125,6 @@ func _open_starter_relic_modal() -> void:
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_PASS
 	Audio.play("menu")
 	var chosen_id: String = await modal.relic_selected
-	var RelicManager = preload("res://engine/relic_manager.gd")
 	RelicManager.add_relic(state, human_id, chosen_id)
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	modal.queue_free()
@@ -260,7 +258,6 @@ func _ask_human(pending: Dictionary) -> Dictionary:
 				bar_views[id].set_preview(0)
 			return a
 		"SELECT_CARD":
-			var RelicManager = preload("res://engine/relic_manager.gd")
 			var intel: Dictionary = RelicManager.get_informant_intel(state, human_id) if human_id != "" else {}
 			_active_intel = intel
 			if not intel.is_empty():
