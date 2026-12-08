@@ -255,13 +255,20 @@ var _toast_token := 0
 var _toast_queue: Array = []
 
 
-func _toast(text: String, sec: float = 3.4) -> void:
-	var hold := maxf(sec, 3.4)
+func _hide_toast() -> void:
+	_toast_token += 1
+	_toast_queue.clear()
+	if toast_label != null and is_instance_valid(toast_label):
+		toast_label.visible = false
+
+
+func _toast(text: String, sec: float = 3.0) -> void:
+	var hold := clampf(sec, 2.0, 4.5)
 	if toast_label == null or not is_instance_valid(toast_label):
 		return
 	if toast_label.visible and toast_label.text != text:
-		if _toast_queue.size() < 3:
-			_toast_queue.append({"text": text, "sec": maxf(2.6, sec)})
+		if _toast_queue.size() < 2:
+			_toast_queue.append({"text": text, "sec": clampf(sec, 2.0, 3.6)})
 		return
 	_show_toast_now(text, hold)
 
@@ -271,20 +278,38 @@ func _show_toast_now(text: String, sec: float) -> void:
 		return
 	_toast_token += 1
 	var tok := _toast_token
-	toast_label.text = text
-	var max_w := minf(760.0 * u, maxf(300.0, size.x - 48.0))
+	toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tfs := int(round(17.0 * u))
+	toast_label.add_theme_font_size_override("font_size", tfs)
 	var tf: Font = toast_label.get_theme_font("font")
-	var tfs: int = toast_label.get_theme_font_size("font_size")
-	var line_w: float = tf.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, tfs).x if tf != null else 360.0
-	var want_w := clampf(line_w + 56.0 * u, minf(220.0 * u, max_w), max_w)
-	toast_label.custom_minimum_size = Vector2(want_w, 0)
-	toast_label.size = Vector2(want_w, 0)
-	toast_label.reset_size()
+	var lane_x0: float = _land_x0 if (landscape and _land_x1 > _land_x0 + 120.0) else 20.0 * u
+	var lane_x1: float = _land_x1 if (landscape and _land_x1 > _land_x0 + 120.0) else (size.x - 20.0 * u)
+	var lane_w: float = maxf(260.0 * u, lane_x1 - lane_x0)
+	var max_w := minf(700.0 * u, lane_w - 24.0 * u)
+	var line_w: float = tf.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, tfs).x if tf != null else 340.0
+	var pad_x := 48.0 * u
+	var want_w := clampf(line_w + pad_x, minf(240.0 * u, max_w), max_w)
+	var inner_w := maxf(120.0, want_w - pad_x)
+	var text_h := float(tfs) * 1.4
+	if tf != null:
+		text_h = tf.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, inner_w, tfs, 2).y
+	# Hard-clamp toast height so Godot Label autowrap can NEVER balloon vertically over the board
+	var want_h := clampf(text_h + 18.0 * u, 38.0 * u, 76.0 * u)
+	# Set explicit size BEFORE text to avoid width=0 single-char-per-line reflow glitches
+	toast_label.custom_minimum_size = Vector2(want_w, want_h)
+	toast_label.size = Vector2(want_w, want_h)
+	toast_label.text = text
 	toast_label.visible = true
 	toast_label.modulate.a = 1.0
-	var top_y := clampf(10.0 * u, 8.0, 22.0)
-	toast_label.position = Vector2((size.x - toast_label.size.x) / 2.0, top_y)
-	toast_label.z_index = 60
+	# Park in the open green-felt corridor right below the 6 club posters (never covering clubs or hand)
+	var px := lane_x0 + (lane_w - want_w) * 0.5
+	var py := clampf(10.0 * u, 8.0, 22.0)
+	if _grid_bottom > 20.0:
+		py = _grid_bottom + 14.0 * u
+		if _tray_rect.size.y > 0.0 and py + want_h > _tray_rect.position.y - 6.0 * u:
+			py = maxf(_grid_bottom + 4.0 * u, _tray_rect.position.y - want_h - 6.0 * u)
+	toast_label.position = Vector2(clampf(px, 8.0, maxf(8.0, size.x - want_w - 8.0)), clampf(py, 8.0, maxf(8.0, size.y - want_h - 8.0)))
+	toast_label.z_index = 52
 	# Token-guarded timer: older toasts can NEVER wipe out newer toasts early
 	get_tree().create_timer(sec, true, false, true).timeout.connect(func():
 		if tok != _toast_token or not is_instance_valid(toast_label):

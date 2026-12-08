@@ -161,14 +161,16 @@ func _build_ui() -> void:
 	fx_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fx_layer.z_index = 30
 	add_child(fx_layer)
-	toast_label = W.label("", 20, Color("fff8e8"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
-	toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	var t_sb := W.sb(Color("100c08fa"), T.GOLD, 3, 12, Vector4(24, 12, 24, 12))
-	t_sb.shadow_color = Color(0, 0, 0, 0.78)
-	t_sb.shadow_size = 14
+	toast_label = W.label("", 18, Color("fff8e8"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	toast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var t_sb := W.sb(Color("110d09ec"), T.GOLD, 2, 12, Vector4(22, 8, 22, 8))
+	t_sb.shadow_color = Color(0, 0, 0, 0.65)
+	t_sb.shadow_size = 10
 	toast_label.add_theme_stylebox_override("normal", t_sb)
-	toast_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	toast_label.add_theme_constant_override("outline_size", 3)
+	toast_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.88))
+	toast_label.add_theme_constant_override("outline_size", 2)
 	toast_label.visible = false
 	add_child(toast_label)
 	_built = true

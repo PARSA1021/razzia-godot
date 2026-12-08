@@ -249,6 +249,7 @@ func _ask_human(pending: Dictionary) -> Dictionary:
 				tutorial.prompt_done(pending)
 			_awaiting_bar = false
 			_coach_hide()
+			_hide_toast()
 			Audio.play("chip_clink")
 			Audio.thinking(false)
 			confirm_btn.text = "PLACED"
@@ -287,6 +288,7 @@ func _ask_human(pending: Dictionary) -> Dictionary:
 			_awaiting_select = false
 			_active_intel = {}
 			_coach_hide()
+			_hide_toast()
 			Audio.play("card_snap")
 			Audio.thinking(false)
 			_clear_focus()

@@ -167,12 +167,14 @@ func _coach(key: String, title: String, body: String, at_top: bool = false) -> v
 	var head := W.label(tr("처음 안내 · %s") % tr(title), int(15 * u), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(head)
-	var text := W.label(body, int(17 * u), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD
-	text.custom_minimum_size = Vector2(minf(size.x - 60.0 * u, 460.0 * u), 0)
+	var text := W.label(body, int(16 * u), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var body_w := minf(size.x - 80.0 * u, 440.0 * u)
+	text.custom_minimum_size = Vector2(body_w, 0)
+	text.size = Vector2(body_w, 0)
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(text)
-	var btn := W.button("알겠어요", "secondary", int(15 * u), Vector2(110.0 * u, 36.0 * u))
+	var btn := W.button("알겠어요", "secondary", int(14 * u), Vector2(104.0 * u, 34.0 * u))
 	btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	vb.add_child(btn)
 	btn.pressed.connect(_coach_hide)
@@ -181,11 +183,18 @@ func _coach(key: String, title: String, body: String, at_top: bool = false) -> v
 	btn.set_meta("no_auto_focus", true)
 	modal_layer.add_child(panel)
 	_coach_panel = panel
-	panel.reset_size()
-	# just under the venue row, where the felt is empty in both orientations
-	var px := (size.x - panel.size.x) / 2.0
+	var pmin := panel.get_combined_minimum_size()
+	var pw := clampf(pmin.x, body_w + 44.0 * u, size.x - 24.0 * u)
+	var ph := clampf(pmin.y, 70.0 * u, 180.0 * u)
+	panel.size = Vector2(pw, ph)
+	# Park in the open green-felt band beneath the venue row (never overlapping clubs or hand cards)
+	var lane_x0: float = _land_x0 if (landscape and _land_x1 > _land_x0 + 120.0) else 0.0
+	var lane_w: float = (_land_x1 - _land_x0) if (landscape and _land_x1 > _land_x0 + 120.0) else size.x
+	var px := lane_x0 + (lane_w - pw) * 0.5
 	var py := (8.0 * u) if at_top else (_grid_bottom + 10.0 * u)
-	panel.position = Vector2(clampf(px, 8.0, maxf(8.0, size.x - panel.size.x - 8.0)), clampf(py, 8.0, maxf(8.0, size.y - panel.size.y - 8.0)))
+	if not at_top and _tray_rect.size.y > 0.0 and py + ph > _tray_rect.position.y - 6.0 * u:
+		py = maxf(_grid_bottom + 4.0 * u, _tray_rect.position.y - ph - 6.0 * u)
+	panel.position = Vector2(clampf(px, 8.0, maxf(8.0, size.x - pw - 8.0)), clampf(py, 8.0, maxf(8.0, size.y - ph - 8.0)))
 	if not Settings.reduce_motion:
 		panel.modulate.a = 0.0
 		create_tween().tween_property(panel, "modulate:a", 1.0, 0.18)

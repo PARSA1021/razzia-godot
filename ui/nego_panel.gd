@@ -207,12 +207,18 @@ var _base_pos := Vector2.ZERO
 var _motion: Tween
 
 
-## Frame: the offer phase is a dark noir card with the venue poster as a banner; the duel is a green-felt table. Presentation only.
+## Frame: Art Deco obsidian-lacquer card with venue Risograph poster banner (negotiation) or luxury casino-felt stage (duel).
 func _apply_style(felt: bool) -> void:
+	var sb: StyleBoxFlat
 	if felt:
-		add_theme_stylebox_override("panel", W.sb(Color("0c2318"), T.GOLD, 3, 16, Vector4(22, 14, 22, 16)))
+		sb = W.sb(Color("092116f8"), T.GOLD, 3, 18, Vector4(24, 16, 24, 18))
+		sb.shadow_color = Color(0, 0, 0, 0.78)
+		sb.shadow_size = 26
 	else:
-		add_theme_stylebox_override("panel", W.sb(Color("100c08"), T.GOLD, 3, 16, Vector4(22, 16, 22, 18)))
+		sb = W.sb(Color("0d0b09f6"), T.GOLD, 3, 16, Vector4(24, 18, 24, 18))
+		sb.shadow_color = Color(0, 0, 0, 0.72)
+		sb.shadow_size = 22
+	add_theme_stylebox_override("panel", sb)
 	queue_redraw()
 
 
@@ -226,37 +232,67 @@ func _draw() -> void:
 	var h := size.y
 	if w < 40.0 or h < 40.0:
 		return
+	var vc := T.bar_color(str(neg.get("barId", ""))) if (not neg.is_empty() and neg.has("barId")) else T.GOLD
 	if _stage_mode:
-		# felt: lighter in the middle, darker at the rim, plus a soft top light
-		var top := Color("17402c")
-		var bot := Color("08160f")
-		draw_polygon(PackedVector2Array([Vector2(6, 6), Vector2(w - 6, 6), Vector2(w - 6, h - 6), Vector2(6, h - 6)]), PackedColorArray([top, top, bot, bot]))
-		for i in range(24):
-			draw_circle(Vector2(w / 2.0, h * 0.42), w * (0.04 + 0.02 * i), Color(1.0, 0.92, 0.7, 0.006))
+		# Luxury emerald-velvet speakeasy casino baize with warm overhead spotlight & Art Deco geometric rail
+		var top := Color("163f2b")
+		var mid := Color("0f2d1f")
+		var bot := Color("06140d")
+		draw_polygon(PackedVector2Array([Vector2(6, 6), Vector2(w - 6, 6), Vector2(w - 6, h * 0.52), Vector2(6, h * 0.52)]), PackedColorArray([top, top, mid, mid]))
+		draw_polygon(PackedVector2Array([Vector2(6, h * 0.52), Vector2(w - 6, h * 0.52), Vector2(w - 6, h - 6), Vector2(6, h - 6)]), PackedColorArray([mid, mid, bot, bot]))
+		# Overhead warm speakeasy lamp glow
+		var lamp_c := Vector2(w * 0.5, h * 0.36)
+		for i in range(18):
+			draw_circle(lamp_c, w * (0.05 + 0.025 * i), Color(1.0, 0.90, 0.65, 0.009))
+		# Subtle Art Deco sunburst rays behind the center VS duel arena
+		var ray_o := Vector2(w * 0.5, h * 0.46)
+		for k in range(12):
+			var a0 := float(k) * (TAU / 12.0)
+			var a1 := a0 + (TAU / 24.0)
+			var r_far := maxf(w, h) * 0.44
+			draw_polygon(
+				PackedVector2Array([ray_o, ray_o + Vector2(cos(a0), sin(a0)) * r_far, ray_o + Vector2(cos(a1), sin(a1)) * r_far]),
+				PackedColorArray([Color(T.GOLD, 0.032), Color(T.GOLD, 0.0), Color(T.GOLD, 0.0)])
+			)
+		# Top venue jewel-tone accent ribbon + inset brass casino baize rail
+		draw_rect(Rect2(8, 6, w - 16, 4), vc)
+		draw_rect(Rect2(13, 13, w - 26, h - 26), Color(T.GOLD, 0.24), false, 1.2)
 	elif not neg.is_empty() and neg.has("barId"):
 		var tex: Texture2D = T.art("bar", str(neg["barId"]))
 		var bh := 6.0
 		if _header != null and _header.get_parent() != null:
-			bh = (_header.get_parent() as Control).position.y + _header.position.y + _header.size.y + _fs(8)
-		bh = clampf(bh, 40.0, h * 0.5)
+			bh = (_header.get_parent() as Control).position.y + _header.position.y + _header.size.y + _fs(12)
+		bh = clampf(bh, 48.0, h * 0.52)
 		if tex != null:
-			T.draw_cover(self, tex, Rect2(6, 6, w - 12, bh), 0.35, Color(1, 1, 1, 0.9))
-		var bg := Color("100c08")
-		draw_polygon(PackedVector2Array([Vector2(6, 6), Vector2(w - 6, 6), Vector2(w - 6, 6 + bh), Vector2(6, 6 + bh)]), PackedColorArray([Color(bg, 0.25), Color(bg, 0.25), Color(bg, 1.0), Color(bg, 1.0)]))
-		var vc := T.bar_color(str(neg["barId"]))
-		draw_rect(Rect2(6, 6, w - 12, 4), vc)
+			T.draw_cover(self, tex, Rect2(6, 6, w - 12, bh), 0.30, Color(1, 1, 1, 0.88))
+		var bg := Color("0d0b09")
+		draw_polygon(PackedVector2Array([Vector2(6, 6), Vector2(w - 6, 6), Vector2(w - 6, 6 + bh), Vector2(6, 6 + bh)]), PackedColorArray([Color(bg, 0.34), Color(bg, 0.34), Color(bg, 0.96), Color(bg, 0.96)]))
+		# Warm golden radial highlight behind pot header
+		for i in range(8):
+			draw_circle(Vector2(w * 0.5, 6.0 + bh * 0.46), w * (0.04 + 0.03 * i), Color(vc.lightened(0.25), 0.012))
+		# Top venue jewel-tone accent strip + delicate gold header divider
+		draw_rect(Rect2(8, 6, w - 16, 5), vc)
+		draw_line(Vector2(20, 6 + bh), Vector2(w - 20, 6 + bh), Color(T.GOLD, 0.38), 1.4, true)
+		draw_rect(Rect2(12, 12, w - 24, h - 24), Color(T.BRASS, 0.20), false, 1.0)
 	if _flash > 0.01:
-		draw_rect(Rect2(6, 6, w - 12, h - 12), Color(T.GOLD, 0.22 * _flash))
-	# Art Deco corners
+		draw_rect(Rect2(6, 6, w - 12, h - 12), Color(T.GOLD, 0.24 * _flash))
+	# Art Deco stepped Gatsby corners with diamond studs
 	var g := T.GOLD
-	var L := 22.0
+	var g_dim := Color(T.GOLD, 0.52)
+	var L := 24.0
+	var L2 := 13.0
 	var m := 10.0
 	for c in [[Vector2(m, m), Vector2(1, 1)], [Vector2(w - m, m), Vector2(-1, 1)], [Vector2(m, h - m), Vector2(1, -1)], [Vector2(w - m, h - m), Vector2(-1, -1)]]:
 		var o: Vector2 = c[0]
 		var d: Vector2 = c[1]
-		draw_line(o, o + Vector2(L * d.x, 0), g, 2.0, true)
-		draw_line(o, o + Vector2(0, L * d.y), g, 2.0, true)
-		draw_rect(Rect2(o + Vector2(5 * d.x, 5 * d.y) - Vector2(2, 2), Vector2(4, 4)), g)
+		draw_line(o, o + Vector2(L * d.x, 0), g, 2.2, true)
+		draw_line(o, o + Vector2(0, L * d.y), g, 2.2, true)
+		var o2 := o + Vector2(5.0 * d.x, 5.0 * d.y)
+		draw_line(o2, o2 + Vector2(L2 * d.x, 0), g_dim, 1.3, true)
+		draw_line(o2, o2 + Vector2(0, L2 * d.y), g_dim, 1.3, true)
+		# Diamond stud at inner corner
+		var dm := o + Vector2(5.0 * d.x, 5.0 * d.y)
+		draw_colored_polygon(PackedVector2Array([dm + Vector2(0, -3.2), dm + Vector2(3.2, 0), dm + Vector2(0, 3.2), dm + Vector2(-3.2, 0)]), g)
 
 
 func _queue_fit() -> void:
@@ -435,26 +471,41 @@ func open(ev: Dictionary) -> void:
 	_split.visible = true
 	_decide_dock()
 	visible = true
-	var title := W.label(T.bar_name(ev["barId"]), _fs(30), Color("fff4d8"), "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
-	var prize := W.label(T.money(int(ev["prize"])), _fs(52), T.GOLD, "money", HORIZONTAL_ALIGNMENT_CENTER, 800)
-	for hl in [title, prize]:
-		hl.add_theme_constant_override("outline_size", 10)
-		hl.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.02, 0.95))
+	var bar_col := T.bar_color(str(ev["barId"]))
+	var title_row := HBoxContainer.new()
+	title_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	title_row.add_theme_constant_override("separation", _fs(8))
+	var v_ico: Texture2D = T.venue_icon(str(ev["barId"]))
+	if v_ico != null:
+		title_row.add_child(W.icon_rect(v_ico, Vector2(_fs(24), _fs(24)), bar_col.lightened(0.28)))
+	var title := W.label(T.bar_name(ev["barId"]), _fs(28), Color("fff6e2"), "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	title.add_theme_constant_override("outline_size", 8)
+	title.add_theme_color_override("font_outline_color", Color(0.03, 0.02, 0.01, 0.95))
+	title_row.add_child(title)
+	var prize_pill := PanelContainer.new()
+	prize_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	prize_pill.add_theme_stylebox_override("panel", W.sb(Color("161008e2"), Color(T.GOLD, 0.85), 2, 16, Vector4(18, 2, 18, 4)))
+	var prize := W.label(T.money(int(ev["prize"])), _fs(42 if not _compact else 36), T.GOLD, "money", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	prize.add_theme_constant_override("outline_size", 6)
+	prize.add_theme_color_override("font_outline_color", Color(0.03, 0.02, 0.01, 0.95))
+	prize_pill.add_child(prize)
 	if _compact:
 		var hrow := HBoxContainer.new()
 		hrow.alignment = BoxContainer.ALIGNMENT_CENTER
-		hrow.add_theme_constant_override("separation", _fs(24))
-		hrow.add_child(title)
-		hrow.add_child(prize)
+		hrow.add_theme_constant_override("separation", _fs(18))
+		hrow.add_child(title_row)
+		hrow.add_child(prize_pill)
 		_header.add_child(hrow)
 	else:
-		_header.add_child(title)
-		_header.add_child(prize)
+		_header.add_child(title_row)
+		_header.add_child(prize_pill)
 	var kind_text := "도박꾼들이 이 술집의 돈을 두고 다툽니다"
 	if ev["kind"] == "RAZZIA":
 		kind_text = "RAZZIA — 도박꾼은 쫓겨나고, 경찰 카드를 낸 사람들이 돈을 나눕니다"
-	var kl := W.label(kind_text, _fs(14), T.DANGER if ev["kind"] == "RAZZIA" else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
+	var kl := W.label(kind_text, _fs(14), Color("ff7a6b") if ev["kind"] == "RAZZIA" else Color("e0d4be"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
 	kl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	kl.add_theme_constant_override("outline_size", 4)
+	kl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	if not (_compact and ev["kind"] != "RAZZIA"):
 		_header.add_child(kl)
 	_stage_box = HBoxContainer.new()
@@ -486,24 +537,25 @@ func _render_stage() -> void:
 	_clear(_stage_box)
 	var labels := ["제안", "응답", "결투", "정산"]
 	for i in range(labels.size()):
-		var col := T.TEXT_DIM
+		var col := Color("9a8d78")
 		var txt: String = "%d %s" % [i + 1, T.t(labels[i])]
-		var bg := Color("1d1710")
-		var border := Color(T.BRASS, 0.35)
+		var bg := Color("16120de0")
+		var border := Color(T.BRASS, 0.30)
 		if i < _stage:
 			col = T.OK
-			txt = T.t(labels[i])
-			border = Color(T.OK, 0.5)
+			txt = "✓ " + T.t(labels[i])
+			bg = Color(T.OK, 0.14)
+			border = Color(T.OK, 0.65)
 		elif i == _stage:
-			col = Color("1a120e")
+			col = Color("16100a")
 			bg = T.GOLD
-			border = T.GOLD
+			border = Color("ffe6a8")
 		var chip := PanelContainer.new()
-		chip.add_theme_stylebox_override("panel", W.sb(bg, border, 1, 14, Vector4(10, 2, 10, 2)))
+		chip.add_theme_stylebox_override("panel", W.sb(bg, border, 2 if i == _stage else 1, 14, Vector4(12, 3, 12, 3)))
 		chip.add_child(W.label(txt, _fs(13), col, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800))
 		_stage_box.add_child(chip)
 		if i < labels.size() - 1:
-			_stage_box.add_child(W.label("›", _fs(14), T.BRASS, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
+			_stage_box.add_child(W.label("›", _fs(14), Color(T.GOLD, 0.65) if i < _stage else Color(T.BRASS, 0.4), "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
 
 
 ## Portrait: always docked at the bottom. Landscape: docked at the bottom when its text would stay readable (>= 70 % of the
@@ -535,16 +587,16 @@ func _render_rows() -> void:
 	_row_faces.clear()
 	if neg.is_empty():
 		return
+	var total_prize: int = maxi(1, int(neg.get("prize", 0)))
 	for pid in neg["claimantIds"]:
 		var row := PanelContainer.new()
 		var is_prop: bool = pid == neg["proposerId"]
-		var rs := W.sb(Color("1b140c") if not is_prop else Color("2a1f10"), Color(T.BRASS, 0.45), 1, 12, Vector4(10, 6, 14, 6))
-		rs.border_width_left = 7
-		rs.border_color = _pcolor(pid)
-		if pid == human_id:
-			rs.border_width_top = 2
-			rs.border_width_bottom = 2
-			rs.border_width_right = 2
+		var is_me: bool = pid == human_id
+		var pcol := _pcolor(pid)
+		var row_bg := Color("241b0ff2") if is_prop else (Color("1a1610ee") if is_me else Color("14100ce8"))
+		var rs := W.sb(row_bg, Color(T.GOLD, 0.72) if is_me else Color(T.BRASS, 0.36), 2 if is_me else 1, 12, Vector4(12, 7, 14, 7))
+		rs.border_width_left = 6
+		rs.border_color = pcol
 		row.add_theme_stylebox_override("panel", rs)
 		var hb := HBoxContainer.new()
 		hb.add_theme_constant_override("separation", _fs(12))
@@ -552,16 +604,19 @@ func _render_rows() -> void:
 		var fb := CenterContainer.new()
 		fb.custom_minimum_size = Vector2(_fs(54), _fs(54))
 		if personalities.has(pid) and pid != human_id:
+			var p_frame := PanelContainer.new()
+			p_frame.add_theme_stylebox_override("panel", W.sb(Color("0e0b08"), Color(pcol, 0.75), 2, _fs(27), Vector4(2, 2, 2, 2)))
 			var face := Portrait.new()
 			face.personality = personalities[pid]
 			face.character = _nm(pid)
-			face.custom_minimum_size = Vector2(_fs(52), _fs(52))
-			fb.add_child(face)
+			face.custom_minimum_size = Vector2(_fs(48), _fs(48))
+			p_frame.add_child(face)
+			fb.add_child(p_frame)
 			_row_faces[pid] = face
 		else:
 			var me := PanelContainer.new()
-			me.custom_minimum_size = Vector2(_fs(46), _fs(46))
-			me.add_theme_stylebox_override("panel", W.sb(Color("2a2014"), T.GOLD, 3, _fs(23), Vector4(0, 0, 0, 0)))
+			me.custom_minimum_size = Vector2(_fs(48), _fs(48))
+			me.add_theme_stylebox_override("panel", W.sb(Color("2b2011"), T.GOLD, 3, _fs(24), Vector4(0, 0, 0, 0)))
 			var ml := W.label(_nm(pid).substr(0, 1), _fs(22), T.GOLD, "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
 			ml.size_flags_vertical = Control.SIZE_EXPAND_FILL
 			ml.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -569,44 +624,57 @@ func _render_rows() -> void:
 			fb.add_child(me)
 		hb.add_child(fb)
 		var nv := VBoxContainer.new()
-		nv.add_theme_constant_override("separation", 0)
+		nv.alignment = BoxContainer.ALIGNMENT_CENTER
+		nv.add_theme_constant_override("separation", 2)
 		var nm := _nm(pid) + _me_tag(pid)
-		nv.add_child(W.label(nm, _fs(22), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800))
+		nv.add_child(W.label(nm, _fs(20), Color("fff6e2") if (is_me or is_prop) else T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800))
 		if is_prop:
-			nv.add_child(W.label(T.t("제안자"), _fs(13), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700))
+			var pbadge := PanelContainer.new()
+			pbadge.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			pbadge.add_theme_stylebox_override("panel", W.sb(Color(T.GOLD, 0.18), Color(T.GOLD, 0.72), 1, 8, Vector4(7, 1, 7, 1)))
+			pbadge.add_child(W.label("★ " + T.t("제안자"), _fs(11), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800))
+			nv.add_child(pbadge)
 		hb.add_child(nv)
-		var die := W.DieView.new()                      # the card's eye as a real die face (the same pips as the rules)
+		var die_wrap := PanelContainer.new()
+		die_wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		die_wrap.add_theme_stylebox_override("panel", W.sb(Color("0b0907d8"), Color(T.BRASS, 0.42), 1, 8, Vector4(4, 4, 4, 4)))
+		var die := W.DieView.new()
 		die.custom_minimum_size = Vector2(_fs(34), _fs(34))
 		die.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		die.value = int(neg["symbols"][pid])
 		die.tooltip_text = T.t("카드 눈 %d") % int(neg["symbols"][pid])
-		hb.add_child(die)
+		die_wrap.add_child(die)
+		hb.add_child(die_wrap)
 		var sp := Control.new()
 		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hb.add_child(sp)
-		var right := ""
-		var rc := T.TEXT_DIM
+		var amt_box := VBoxContainer.new()
+		amt_box.alignment = BoxContainer.ALIGNMENT_CENTER
+		amt_box.add_theme_constant_override("separation", -2)
 		if proposal.has(pid):
-			right = T.money(int(proposal[pid]))
-			rc = T.GOLD
-		hb.add_child(W.label(right, _fs(28), rc, "money", HORIZONTAL_ALIGNMENT_RIGHT, 800))
+			var p_amt: int = int(proposal[pid])
+			var pct: int = int(round(float(p_amt) * 100.0 / float(total_prize)))
+			amt_box.add_child(W.label(T.money(p_amt), _fs(26), T.GOLD, "money", HORIZONTAL_ALIGNMENT_RIGHT, 800))
+			amt_box.add_child(W.label("%d%%" % pct, _fs(12), Color(pcol.lightened(0.28), 0.92), "ui", HORIZONTAL_ALIGNMENT_RIGHT, 700))
+		hb.add_child(amt_box)
 		var mk := ""
 		var mc := T.TEXT_DIM
 		if pid != neg["proposerId"] and not proposal.is_empty():
 			match marks.get(pid, ""):
 				"ACCEPT":
-					mk = tr("수락")
+					mk = "✓ " + tr("수락")
 					mc = T.OK
 				"DUEL":
-					mk = tr("결투")
+					mk = "⚔ " + tr("결투")
 					mc = T.DANGER
 				_:
 					mk = "대기…"
 		if mk != "":
 			var mp := PanelContainer.new()
-			mp.add_theme_stylebox_override("panel", W.sb(Color(mc, 0.16), Color(mc, 0.8), 1, 12, Vector4(8, 2, 8, 2)))
-			var ml2 := W.label(mk, _fs(15), mc, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
-			ml2.custom_minimum_size = Vector2(_fs(58), 0)
+			mp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			mp.add_theme_stylebox_override("panel", W.sb(Color(mc, 0.18), Color(mc, 0.85), 2, 12, Vector4(10, 3, 10, 3)))
+			var ml2 := W.label(mk, _fs(14), mc, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+			ml2.custom_minimum_size = Vector2(_fs(62), 0)
 			mp.add_child(ml2)
 			hb.add_child(mp)
 		_rows.add_child(row)
@@ -687,95 +755,144 @@ func begin_duel(ev: Dictionary) -> void:
 	_rows.visible = false
 	_split.visible = false
 	var big := not _compact_screen()
-	var dsz := _fs(144 if big else 84)
-	var psz := _fs(92 if big else 60)
-	var title := W.label("DUEL  ·  %s" % T.bar_name(neg.get("barId", "")), _fs(20), T.GOLD, "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
-	_duel_box.add_child(title)
+	var dsz := _fs(136 if big else 82)
+	var psz := _fs(86 if big else 58)
+	var bar_id_d: String = str(neg.get("barId", ""))
+	var bar_col_d: Color = T.bar_color(bar_id_d)
+	var hdr_row := HBoxContainer.new()
+	hdr_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	hdr_row.add_theme_constant_override("separation", _fs(8))
+	var v_ico_d: Texture2D = T.venue_icon(bar_id_d)
+	if v_ico_d != null:
+		hdr_row.add_child(W.icon_rect(v_ico_d, Vector2(_fs(20), _fs(20)), bar_col_d.lightened(0.3)))
+	var title := W.label("DUEL  ·  %s" % T.bar_name(bar_id_d), _fs(20), Color("fff5dc"), "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	title.add_theme_constant_override("outline_size", 6)
+	title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	hdr_row.add_child(title)
+	_duel_box.add_child(hdr_row)
 	var stake := 0
 	if proposal.has(ev["playerA"]) and proposal.has(ev["playerB"]):
 		stake = int(proposal[ev["playerA"]]) + int(proposal[ev["playerB"]])
 	_stake = stake
 	if stake > 0:
 		var plaque := PanelContainer.new()
-		plaque.add_theme_stylebox_override("panel", W.sb(Color("1a1208"), T.GOLD, 3, 20, Vector4(26, 4, 26, 6)))
+		var psb := W.sb(Color("161007f0"), T.GOLD, 3, 18, Vector4(28, 5, 28, 7))
+		psb.shadow_color = Color(0, 0, 0, 0.55)
+		psb.shadow_size = 10
+		plaque.add_theme_stylebox_override("panel", psb)
 		plaque.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		var pv := VBoxContainer.new()
 		pv.add_theme_constant_override("separation", -2)
-		pv.add_child(W.label(tr("판돈 (승자 독식)"), _fs(12), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
-		_pot_label = W.label(T.money(stake), _fs(40), T.GOLD, "money", HORIZONTAL_ALIGNMENT_CENTER, 800)
+		pv.add_child(W.label(tr("판돈 (승자 독식)"), _fs(12), Color("d7c8a8"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
+		_pot_label = W.label(T.money(stake), _fs(38), T.GOLD, "money", HORIZONTAL_ALIGNMENT_CENTER, 800)
+		_pot_label.add_theme_constant_override("outline_size", 5)
+		_pot_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 		pv.add_child(_pot_label)
 		plaque.add_child(pv)
 		_duel_box.add_child(plaque)
 
-	var tie_notice := W.label(T.t("동점 시 도전자(%s) 승리") % _nm(ev["challengerId"]), _fs(13), Color(T.BRASS, 0.95), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
-	_duel_box.add_child(tie_notice)
+	var tie_pill := PanelContainer.new()
+	tie_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	tie_pill.add_theme_stylebox_override("panel", W.sb(Color("1d120de0"), Color(T.GOLD, 0.45), 1, 10, Vector4(12, 2, 12, 2)))
+	var tie_notice := W.label(T.t("동점 시 도전자(%s) 승리") % _nm(ev["challengerId"]), _fs(13), Color("f0cf88"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	tie_pill.add_child(tie_notice)
+	_duel_box.add_child(tie_pill)
 	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", _fs(24))
+	hb.add_theme_constant_override("separation", _fs(18))
 	hb.alignment = BoxContainer.ALIGNMENT_CENTER
 	_duel_box.add_child(hb)
 	var sides := []
 	for side in ["A", "B"]:
 		var pid: String = ev["player" + side]
+		var is_ch: bool = pid == ev["challengerId"]
+		var role_col := Color("ff7262") if is_ch else Color("6eb8ff")
+		var card_bg := Color("201012dc") if is_ch else Color("0d1924dc")
 		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", W.sb(Color(0, 0, 0, 0.32), Color(T.GOLD, 0.55), 2, 18, Vector4(10, 10, 10, 8)))
+		var csb := W.sb(card_bg, Color(role_col, 0.62), 2, 16, Vector4(12, 10, 12, 10))
+		csb.border_width_top = 4
+		csb.shadow_color = Color(0, 0, 0, 0.48)
+		csb.shadow_size = 10
+		card.add_theme_stylebox_override("panel", csb)
 		var vb := VBoxContainer.new()
 		vb.add_theme_constant_override("separation", 4)
-		vb.custom_minimum_size = Vector2(_fs(230 if big else 170), 0)
+		vb.custom_minimum_size = Vector2(_fs(236 if big else 172), 0)
 		card.add_child(vb)
-		# portrait (AI) or a gold monogram ring (me)
+		# portrait (AI) or a gold monogram ring (me) inside an Art Deco medallion ring
 		var face_box := CenterContainer.new()
 		var face: Control = null
 		if personalities.has(pid) and pid != human_id:
+			var f_ring := PanelContainer.new()
+			f_ring.add_theme_stylebox_override("panel", W.sb(Color("0e0b08"), Color(role_col, 0.8), 2, psz / 2 + 3, Vector4(3, 3, 3, 3)))
 			face = Portrait.new()
 			face.personality = personalities[pid]
 			face.character = _nm(pid)
 			face.custom_minimum_size = Vector2(psz, psz)
-			face_box.add_child(face)
+			f_ring.add_child(face)
+			face_box.add_child(f_ring)
 		else:
 			var me := PanelContainer.new()
 			me.custom_minimum_size = Vector2(psz, psz)
-			me.add_theme_stylebox_override("panel", W.sb(Color("2a2014"), T.GOLD, 3, psz / 2, Vector4(0, 0, 0, 0)))
-			var ml := W.label(_nm(pid).substr(0, 1), int(psz * 0.5), T.GOLD, "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
+			me.add_theme_stylebox_override("panel", W.sb(Color("2b2011"), T.GOLD, 3, psz / 2, Vector4(0, 0, 0, 0)))
+			var ml := W.label(_nm(pid).substr(0, 1), int(psz * 0.48), T.GOLD, "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
 			ml.size_flags_vertical = Control.SIZE_EXPAND_FILL
 			ml.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			me.add_child(ml)
 			face_box.add_child(me)
 		vb.add_child(face_box)
-		var is_ch: bool = pid == ev["challengerId"]
+		var role_pill := PanelContainer.new()
+		role_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		role_pill.add_theme_stylebox_override("panel", W.sb(Color(role_col, 0.16), Color(role_col, 0.72), 1, 10, Vector4(10, 2, 10, 2)))
 		var role_box := HBoxContainer.new()
 		role_box.alignment = BoxContainer.ALIGNMENT_CENTER
-		role_box.add_theme_constant_override("separation", int(_fs(4)))
+		role_box.add_theme_constant_override("separation", int(_fs(5)))
 		var role_icon_tex := T.system_icon("challenger" if is_ch else "defender")
-		var role_icon := W.icon_rect(role_icon_tex, Vector2(_fs(14), _fs(14)), Color("ff6b5a") if is_ch else Color("6ab4ff"))
-		role_box.add_child(role_icon)
-		var role_lbl := W.label(tr("도전자") if is_ch else tr("방어자"), _fs(13), Color("ff6b5a") if is_ch else Color("6ab4ff"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
-		role_box.add_child(role_lbl)
-		vb.add_child(role_box)
-		vb.add_child(W.label(_nm(pid) + (_me_tag(pid)), _fs(24 if big else 19), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
-		vb.add_child(W.label(T.t("카드 눈 %d") % int(ev["symbol" + side]), _fs(14), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600))
+		if role_icon_tex != null:
+			role_box.add_child(W.icon_rect(role_icon_tex, Vector2(_fs(13), _fs(13)), role_col))
+		role_box.add_child(W.label(tr("도전자") if is_ch else tr("방어자"), _fs(12), role_col, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800))
+		role_pill.add_child(role_box)
+		vb.add_child(role_pill)
+		vb.add_child(W.label(_nm(pid) + (_me_tag(pid)), _fs(23 if big else 18), Color("fff6e2"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800))
+		# Visual card die pip + text badge
+		var sym_val := int(ev["symbol" + side])
+		var sym_row := HBoxContainer.new()
+		sym_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		sym_row.add_theme_constant_override("separation", _fs(6))
+		var mini_die := W.DieView.new()
+		mini_die.custom_minimum_size = Vector2(_fs(22), _fs(22))
+		mini_die.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mini_die.value = sym_val
+		sym_row.add_child(mini_die)
+		sym_row.add_child(W.label(T.t("카드 눈 %d") % sym_val, _fs(14), Color("dcd0b8"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
+		vb.add_child(sym_row)
 		var other_sym: int = int(ev["symbolB" if side == "A" else "symbolA"])
 		var other_pid: String = str(ev["playerB" if side == "A" else "playerA"])
-		var chance := _duel_prob(pid, int(ev["symbol" + side]), other_pid, other_sym, is_ch, null, _stake)
+		var chance := _duel_prob(pid, sym_val, other_pid, other_sym, is_ch, null, _stake)
 		if Settings.beginner_hints:
-			vb.add_child(W.label(T.t("이길 확률 약 %d%%") % int(round(chance * 100.0)), _fs(15), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
-		vb.add_child(Control.new())
+			vb.add_child(W.label(T.t("이길 확률 약 %d%%") % int(round(chance * 100.0)), _fs(14), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
 		var die := W.DieView.new()
 		die.custom_minimum_size = Vector2(dsz, dsz)
 		die.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		die.idle = true
 		vb.add_child(die)
-		var sum := W.label(T.t("눈 %d + ?") % int(ev["symbol" + side]), _fs(30 if big else 24), T.GOLD, "money", HORIZONTAL_ALIGNMENT_CENTER, 800)
-		sum.pivot_offset = Vector2(_fs(115), _fs(16))
-		vb.add_child(sum)
-		var verdict := W.label(" ", _fs(24 if big else 18), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+		var sum_pill := PanelContainer.new()
+		sum_pill.add_theme_stylebox_override("panel", W.sb(Color("09120de0"), Color(T.GOLD, 0.36), 1, 10, Vector4(10, 3, 10, 3)))
+		var sum := W.label(T.t("눈 %d + ?") % sym_val, _fs(26 if big else 21), T.GOLD, "money", HORIZONTAL_ALIGNMENT_CENTER, 800)
+		sum.pivot_offset = Vector2(_fs(105), _fs(15))
+		sum_pill.add_child(sum)
+		vb.add_child(sum_pill)
+		var verdict := W.label(" ", _fs(22 if big else 17), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
 		vb.add_child(verdict)
-		var bubble := W.label(" ", _fs(14), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
+		var bubble := W.label(" ", _fs(13), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
 		bubble.autowrap_mode = TextServer.AUTOWRAP_WORD
-		bubble.custom_minimum_size = Vector2(_fs(200 if big else 150), _fs(36))
+		bubble.custom_minimum_size = Vector2(_fs(204 if big else 150), _fs(34))
 		vb.add_child(bubble)
 		sides.append({"vb": card, "die": die, "sum": sum, "verdict": verdict, "card": card, "bubble": bubble, "face": face, "chance": chance})
 	hb.add_child(sides[0]["vb"])
-	hb.add_child(W.label("VS", _fs(44 if big else 34), T.DANGER, "stamp", HORIZONTAL_ALIGNMENT_CENTER))
+	var vs_med := VsMedallion.new()
+	vs_med.u = u
+	vs_med.custom_minimum_size = Vector2(_fs(72 if big else 54), _fs(72 if big else 54))
+	vs_med.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hb.add_child(vs_med)
 	hb.add_child(sides[1]["vb"])
 	_bubble_a = sides[0]["bubble"]
 	_bubble_b = sides[1]["bubble"]
@@ -795,7 +912,9 @@ func begin_duel(ev: Dictionary) -> void:
 	if _face_b != null:
 		var ch_b: float = sides[1].get("chance", 0.5)
 		_face_b.emotion = "CONFIDENT" if ch_b >= 0.55 else ("NERVOUS" if ch_b < 0.45 else "NEUTRAL")
-	_duel_banner = W.label("", _fs(30 if big else 22), T.GOLD, "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	_duel_banner = W.label("", _fs(28 if big else 22), T.GOLD, "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	_duel_banner.add_theme_constant_override("outline_size", 6)
+	_duel_banner.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.92))
 	_duel_box.add_child(_duel_banner)
 	_duel_tag = W.label(" ", _fs(15), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
 	_duel_box.add_child(_duel_tag)
@@ -952,7 +1071,14 @@ func finish_duel(ev: Dictionary) -> void:
 	var loser_card: PanelContainer = _card_b if win_side == "A" else _card_a
 	for pair in [[_card_a, _die_a.glow], [_card_b, _die_b.glow]]:
 		if pair[0] != null:
-			pair[0].add_theme_stylebox_override("panel", W.sb(Color(T.GOLD, 0.14) if pair[1] else Color(0, 0, 0, 0.4), T.GOLD if pair[1] else Color(T.BRASS, 0.3), 4 if pair[1] else 1, 18, Vector4(10, 10, 10, 8)))
+			var w_sb: StyleBoxFlat
+			if pair[1]:
+				w_sb = W.sb(Color("2b2009ee"), T.GOLD, 4, 16, Vector4(12, 10, 12, 10))
+				w_sb.shadow_color = Color(T.GOLD, 0.32)
+				w_sb.shadow_size = 14
+			else:
+				w_sb = W.sb(Color("0a0c0cd8"), Color(T.BRASS, 0.25), 1, 16, Vector4(12, 10, 12, 10))
+			pair[0].add_theme_stylebox_override("panel", w_sb)
 	# how surprising / how big: shown as words, from the real symbols and the real pot (the rules and the odds are untouched)
 	var loser_id: String = ev["playerB"] if win_side == "A" else ev["playerA"]
 	var win_face: Control = _face_a if win_side == "A" else _face_b
@@ -1214,39 +1340,46 @@ func ask_response(view: Dictionary) -> String:
 	_action_box.add_child(hb)
 	var mk := func(kind: String, title: String, big: String, line1: String, line2: String, better: bool, col: Color) -> Button:
 		var bt := Button.new()
-		bt.custom_minimum_size = Vector2(_fs(250), _fs(128))
+		bt.custom_minimum_size = Vector2(_fs(256), _fs(134))
 		bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bt.focus_mode = Control.FOCUS_ALL
 		bt.text = ""
-		var bg := Color("1d1710")
-		var normal := W.sb(bg, Color(col, 0.95) if better else Color(T.BRASS, 0.55), 3 if better else 2, 12, Vector4(10, 8, 10, 8))
+		var bg := Color("0f2218") if kind == "ACCEPT" else Color("241012")
+		var normal := W.sb(bg, Color(col, 0.96) if better else Color(col, 0.50), 4 if better else 2, 14, Vector4(12, 10, 12, 10))
+		normal.shadow_color = Color(0, 0, 0, 0.45)
+		normal.shadow_size = 8
+		var hov := W.sb(bg.lightened(0.12), col, 4, 14, Vector4(12, 10, 12, 10))
+		hov.shadow_color = Color(col, 0.25)
+		hov.shadow_size = 12
 		bt.add_theme_stylebox_override("normal", normal)
-		bt.add_theme_stylebox_override("hover", W.sb(bg.lightened(0.1), col, 3, 12, Vector4(10, 8, 10, 8)))
-		bt.add_theme_stylebox_override("pressed", W.sb(bg.lightened(0.05), col, 3, 12, Vector4(10, 8, 10, 8)))
-		bt.add_theme_stylebox_override("focus", W.sb(Color(0, 0, 0, 0), T.TEXT, 3, 12, Vector4(10, 8, 10, 8)))
+		bt.add_theme_stylebox_override("hover", hov)
+		bt.add_theme_stylebox_override("pressed", W.sb(bg.lightened(0.06), col, 4, 14, Vector4(12, 10, 12, 10)))
+		bt.add_theme_stylebox_override("focus", W.sb(Color(0, 0, 0, 0), Color("fff6df"), 3, 14, Vector4(12, 10, 12, 10)))
 		bt.set_meta("kind", kind)
 		bt.set_meta("col", col)
 		var v := VBoxContainer.new()
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
-		v.add_theme_constant_override("separation", 0)
-		var l0 := W.label(title, _fs(17), col, "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
+		v.add_theme_constant_override("separation", 2)
+		var l0 := W.label(title, _fs(18), col.lightened(0.12), "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
 		bt.set_meta("title_label", l0)
 		var l1 := W.label(big, _fs(32), T.GOLD, "money", HORIZONTAL_ALIGNMENT_CENTER, 800)
-		var l2 := W.label(line1, _fs(14), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
-		var l3 := W.label(T.t(line2), _fs(13), col if better else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
+		l1.add_theme_constant_override("outline_size", 4)
+		l1.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		var l2 := W.label(line1, _fs(14), Color("f5ecdc"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
+		var l3 := W.label(T.t(line2), _fs(13), col.lightened(0.15) if better else Color("b9ad97"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
 		for l in [l0, l1, l2, l3]:
 			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			# a long line (a translation, "◀ better on average") wraps inside the card instead of running out of it
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD
-			l.custom_minimum_size = Vector2(maxf(40.0, bt.custom_minimum_size.x - 24.0), 0)
+			l.custom_minimum_size = Vector2(maxf(40.0, bt.custom_minimum_size.x - 26.0), 0)
 			v.add_child(l)
 		bt.add_child(v)
 		# the card is as tall as its lines need (a wrapped line on a small screen or in English never runs out of it)
 		(func():
 			if is_instance_valid(bt) and is_instance_valid(v):
-				bt.custom_minimum_size.y = maxf(bt.custom_minimum_size.y, v.get_combined_minimum_size().y + 16.0)).call_deferred()
+				bt.custom_minimum_size.y = maxf(bt.custom_minimum_size.y, v.get_combined_minimum_size().y + 18.0)).call_deferred()
 		return bt
 	var acc: Button
 	var duel: Button
@@ -1355,7 +1488,13 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 		var h := absi((s_seed * 31 + int(n["symbols"].get(o, 0)) * 13 + int(n["symbols"].get(me, 0)) * 3) % 1000)
 		session_noise[o] = (float(h) / 1000.0 - 0.5) * 0.30
 
-	var my_label := W.label("", _fs(26), T.GOLD, "money", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	var my_plaque := PanelContainer.new()
+	my_plaque.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	my_plaque.add_theme_stylebox_override("panel", W.sb(Color("1c1509e8"), Color(T.GOLD, 0.78), 2, 12, Vector4(22, 5, 22, 5)))
+	var my_label := W.label("", _fs(24), T.GOLD, "money", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	my_label.add_theme_constant_override("outline_size", 4)
+	my_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	my_plaque.add_child(my_label)
 	var warn := W.label("", _fs(13), T.DANGER, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
 	var amount_labels := {}
 	var reaction_labels := {}
@@ -1370,7 +1509,8 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 		for o in others:
 			total += int(alloc[o])
 		var mine := prize - total
-		my_label.text = T.t("내 몫  %s") % T.money(mine)
+		var my_pct := int(round(float(mine) * 100.0 / float(maxi(1, prize))))
+		my_label.text = (T.t("내 몫  %s") % T.money(mine)) + "  (%d%%)" % my_pct
 		var preview := {}
 		preview[me] = mine
 		for o in others:
@@ -1455,8 +1595,15 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 		refresh.call()
 
 	for o in others:
+		var o_card := PanelContainer.new()
+		var o_col := _pcolor(o)
+		var o_sb := W.sb(Color("14100be8"), Color(T.BRASS, 0.34), 1, 12, Vector4(12, 8, 12, 8))
+		o_sb.border_width_left = 4
+		o_sb.border_color = o_col
+		o_card.add_theme_stylebox_override("panel", o_sb)
 		var box := VBoxContainer.new()
-		box.add_theme_constant_override("separation", 2)
+		box.add_theme_constant_override("separation", 4)
+		o_card.add_child(box)
 		var hb := HBoxContainer.new()
 		hb.add_theme_constant_override("separation", _fs(6))
 		hb.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1464,18 +1611,18 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 		var nm_txt: String = T.t("%s 눈 %d") % [_nm(o), int(n["symbols"][o])]
 		if p_short != "":
 			nm_txt += " [" + p_short + "]"
-		var nm := W.label(nm_txt, _fs(16), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
-		nm.custom_minimum_size = Vector2(_fs(130), 0)
+		var nm := W.label(nm_txt, _fs(15), Color("fff4dc"), "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
+		nm.custom_minimum_size = Vector2(_fs(134), 0)
 		hb.add_child(nm)
 		var specs := [["−20k", -step_big], ["−5k", -step_small], [null, 0], ["+5k", step_small], ["+20k", step_big]]
 		for sp in specs:
 			if sp[0] == null:
 				var al := W.label("", _fs(20), T.GOLD, "money", HORIZONTAL_ALIGNMENT_CENTER, 800)
-				al.custom_minimum_size = Vector2(_fs(110), 0)
+				al.custom_minimum_size = Vector2(_fs(104), 0)
 				amount_labels[o] = al
 				hb.add_child(al)
 			else:
-				var bt := W.button(sp[0], "secondary", _fs(14), Vector2(_fs(54), _fs(40)))
+				var bt := W.button(sp[0], "secondary", _fs(13), Vector2(_fs(52), _fs(36)))
 				var delta: int = sp[1]
 				bt.pressed.connect(func():
 					Audio.play("tick")
@@ -1488,6 +1635,22 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 		sl.step = Eng.MONEY_STEP
 		sl.custom_minimum_size = Vector2(0, _fs(26))
 		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var sl_track := StyleBoxFlat.new()
+		sl_track.bg_color = Color("0a0806")
+		sl_track.border_color = Color(T.BRASS, 0.55)
+		sl_track.set_border_width_all(1)
+		sl_track.set_corner_radius_all(5)
+		sl_track.content_margin_top = 4
+		sl_track.content_margin_bottom = 4
+		var sl_fill := StyleBoxFlat.new()
+		sl_fill.bg_color = o_col
+		sl_fill.set_corner_radius_all(5)
+		var sl_fill_hi := StyleBoxFlat.new()
+		sl_fill_hi.bg_color = o_col.lightened(0.22)
+		sl_fill_hi.set_corner_radius_all(5)
+		sl.add_theme_stylebox_override("slider", sl_track)
+		sl.add_theme_stylebox_override("grabber_area", sl_fill)
+		sl.add_theme_stylebox_override("grabber_area_highlight", sl_fill_hi)
 		sl.value_changed.connect(func(v: float):
 			if not syncing[0]:
 				Audio.play("tick")
@@ -1499,8 +1662,8 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 		box.add_child(rx_lbl)
 		hints[o] = W.label("", _fs(12), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
 		box.add_child(hints[o])
-		_action_box.add_child(box)
-	_action_box.add_child(my_label)
+		_action_box.add_child(o_card)
+	_action_box.add_child(my_plaque)
 	_action_box.add_child(warn)
 
 	var presets := HBoxContainer.new()
@@ -1614,28 +1777,69 @@ class SplitBar extends Control:
 			total += int(s["amount"])
 		if total <= 0:
 			return
-		var x := 0.0
-		var f := T.font("ui", 700)
+		# Recessed obsidian bar trough
+		var trough := StyleBoxFlat.new()
+		trough.bg_color = Color("090705")
+		trough.border_color = Color(T.BRASS, 0.45)
+		trough.set_border_width_all(1)
+		trough.set_corner_radius_all(8)
+		trough.draw(get_canvas_item(), Rect2(0, 0, size.x, size.y))
+		var x := 2.0
+		var inner_w := maxf(4.0, size.x - 4.0)
+		var inner_h := maxf(4.0, size.y - 4.0)
+		var f := T.font("ui", 800)
 		for i in range(segments.size()):
 			var s: Dictionary = segments[i]
-			var w := size.x * float(s["amount"]) / float(total)
+			var w := inner_w * float(s["amount"]) / float(total)
 			if w <= 0.5:
 				continue
-			var r := Rect2(x, 0, w - 2.0, size.y)
+			var r := Rect2(x, 2.0, maxf(2.0, w - 2.0), inner_h)
+			var c_base: Color = Color(s["color"])
 			var sb := StyleBoxFlat.new()
-			sb.bg_color = Color(s["color"]).darkened(0.25)
-			sb.border_color = s["color"]
+			sb.bg_color = c_base.darkened(0.26)
+			sb.border_color = c_base.lightened(0.15)
 			sb.set_border_width_all(2)
 			sb.set_corner_radius_all(6)
 			sb.draw(get_canvas_item(), r)
+			# Subtle top lacquer sheen
+			draw_rect(Rect2(r.position.x + 2.0, r.position.y + 2.0, maxf(0.0, r.size.x - 4.0), r.size.y * 0.36), Color(1.0, 1.0, 1.0, 0.11))
 			var txt := "%s %s" % [s["label"], T.money(int(s["amount"]))]
-			var fs := int(minf(T.fs(13.0 * u, 1.5), size.y * 0.62))
+			var fs := int(minf(T.fs(13.0 * u, 1.5), r.size.y * 0.58))
 			if f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > r.size.x - 8:
 				txt = T.money(int(s["amount"]))
 			if f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= r.size.x - 6:
 				T.note_text(self, fs, txt)
-				draw_string(f, Vector2(r.position.x, size.y * 0.66), txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, Color("fff4d8"))
+				draw_string(f, Vector2(r.position.x + 1.0, r.position.y + r.size.y * 0.68 + 1.0), txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, Color(0, 0, 0, 0.85))
+				draw_string(f, Vector2(r.position.x, r.position.y + r.size.y * 0.68), txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, Color("fff7e6"))
 			x += w
+
+
+## Raised Art Deco circular VS medallion between the two duelists.
+class VsMedallion extends Control:
+	const T = preload("res://ui/tokens.gd")
+	var u := 1.0
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := minf(size.x, size.y) * 0.46
+		if r < 8.0:
+			return
+		# Soft outer crimson/gold halo
+		draw_circle(c, r + 4.0 * u, Color(T.DANGER, 0.16))
+		# Obsidian brass coin base
+		draw_circle(c, r, Color("160c0cf2"))
+		draw_arc(c, r, 0.0, TAU, 36, T.GOLD, maxf(2.0, 2.6 * u), true)
+		draw_arc(c, r - 4.5 * u, 0.0, TAU, 36, Color(T.GOLD, 0.42), maxf(1.0, 1.2 * u), true)
+		# Top & bottom Art Deco diamond studs
+		for dy in [-r, r]:
+			var p := c + Vector2(0, dy)
+			var ds := 3.5 * u
+			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -ds), p + Vector2(ds, 0), p + Vector2(0, ds), p + Vector2(-ds, 0)]), T.GOLD)
+		var f := T.font("stamp")
+		var fs := int(round(r * 0.84))
+		T.note_text(self, fs, "VS")
+		draw_string(f, Vector2(0, c.y + fs * 0.36) + Vector2(1.5, 1.5), "VS", HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color(0, 0, 0, 0.88))
+		draw_string(f, Vector2(0, c.y + fs * 0.36), "VS", HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color("ff5c4d"))
 
 
 ## The button a controller should land on in this panel (the answer cards, the roll / result button, the offer button):

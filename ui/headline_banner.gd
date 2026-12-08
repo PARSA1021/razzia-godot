@@ -82,8 +82,8 @@ func play_headline(round_num: int, title_text: String, desc_text: String, u: flo
 	vb.add_child(dismiss_hint)
 
 	Audio.play("stamp")
-	# Comfortable reading duration (3.4s real-time, never halved to a blur; always instant-skippable on click/Space)
-	var hold := 0.0 if Settings.reduce_motion else 3.4
+	# Brisk, comfortable reading duration (2.4s real-time; instant-skippable on click/Space)
+	var hold := 0.0 if Settings.reduce_motion else 2.4
 	if hold <= 0.0:
 		await get_tree().create_timer(1.8, false).timeout
 		_finish()
