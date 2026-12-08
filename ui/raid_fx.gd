@@ -14,6 +14,8 @@ var target := Rect2()          # the raided venue (this control's coordinates); 
 var caption := ""              # e.g. "도박꾼 2명 퇴장  ·  판돈 $45,000 → 경찰 1명"
 var venue := ""                # venue name for the stamp's top line
 var bust_count := 1            # number of gamblers busted (2+ = DOUBLE BUST, 3+ = MEGA RAID)
+var pot_amount := 0            # seized pot shown prominently on the raid bulletin
+var mood := "neutral"          # "win" (player is police) | "lose" (player got busted) | "neutral"
 var u := 1.0
 
 var dark := 0.0: set = _s_dark            # 0..1 the street goes dark
@@ -121,43 +123,94 @@ func _draw() -> void:
 			# the lit spot where the beam lands
 			for i in range(5):
 				draw_circle(hit, spread * (0.25 + 0.14 * i), Color(col, alpha * 0.22))
-	# 3 the police card on the venue
+	# 3 the hero Police Warrant card slamming onto the venue + expanding impact shockwave & starburst
 	if card > 0.001 and _card_tex != null:
-		var k := 1.0 + 0.7 * (1.0 - ease(card, 0.35))
-		var cs := Vector2(f.size.x * 0.62, f.size.x * 0.62 * 1.38)
+		var ec := ease(card, 0.35)
+		var k := 1.0 + 0.72 * (1.0 - ec)
+		var cs := Vector2(f.size.x * 0.66, f.size.x * 0.66 * 1.38)
 		cs = cs.min(Vector2(f.size.y * 0.72 / 1.38, f.size.y * 0.72))
-		var c := f.get_center() + Vector2(0, f.size.y * 0.05)
-		draw_set_transform(c, deg_to_rad(-9.0 + 6.0 * (1.0 - card)), Vector2(k, k))
+		var c := f.get_center() + Vector2(0, f.size.y * 0.03)
+		# Expanding shockwave ring + crisp noir starburst rays right on impact
+		if card > 0.55:
+			var imp := clampf((card - 0.55) / 0.45, 0.0, 1.0)
+			var ring_r := lerpf(cs.x * 0.35, maxf(f.size.x, f.size.y) * 0.85, imp)
+			var ring_a := (1.0 - imp) * 0.78
+			var ring_col: Color = T.GOLD if mood == "win" else Color("ff5c4d")
+			draw_arc(c, ring_r, 0.0, TAU, 36, Color(ring_col, ring_a), maxf(1.5, 4.0 * u * (1.0 - imp * 0.6)), true)
+			for ri in range(12):
+				var ang := float(ri) * (TAU / 12.0) + 0.14
+				var r0 := ring_r * 0.62
+				var r1 := ring_r * (1.08 + 0.14 * float(ri % 2))
+				draw_line(c + Vector2(cos(ang), sin(ang)) * r0, c + Vector2(cos(ang), sin(ang)) * r1, Color(T.GOLD, ring_a * 0.75), maxf(1.2, 2.2 * u))
+		draw_set_transform(c, deg_to_rad(-8.0 + 6.0 * (1.0 - card)), Vector2(k, k))
 		var r := Rect2(-cs / 2.0, cs)
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("1a0d0b")
-		sb.border_color = Color("e0392b")
+		sb.bg_color = Color("0d1016")
+		sb.border_color = T.GOLD if mood == "win" else Color("cad6e8")
 		sb.set_border_width_all(maxi(2, int(3.0 * u)))
-		sb.set_corner_radius_all(int(8.0 * u))
-		sb.shadow_color = Color(0, 0, 0, 0.6 * card)
-		sb.shadow_size = int(10.0 * u)
+		sb.set_corner_radius_all(int(9.0 * u))
+		sb.shadow_color = Color(0, 0, 0, 0.75 * card)
+		sb.shadow_size = int(16.0 * u)
 		sb.draw(get_canvas_item(), r)
-		T.draw_cover(self, _card_tex, r.grow(-5.0 * u), 0.3, Color(1, 1, 1, minf(1.0, card * 1.6)))
+		T.draw_cover(self, _card_tex, r.grow(-4.0 * u), 0.30, Color(1, 1, 1, minf(1.0, card * 1.6)))
+		# Sleek burgundy-crimson top Warrant ribbon + bottom gold plate
+		var rib := Rect2(r.position.x + 4.0 * u, r.position.y + 6.0 * u, r.size.x - 8.0 * u, 20.0 * u)
+		draw_rect(rib, Color("7d181cee"))
+		draw_line(Vector2(rib.position.x, rib.end.y), Vector2(rib.end.x, rib.end.y), Color(T.GOLD, 0.9), maxf(1.0, 1.4 * u))
 		var lf := T.font("title", 800)
-		var lp := int(clampf(cs.x * 0.15, 11.0, 22.0))
-		draw_string(lf, Vector2(r.position.x, r.end.y - lp * 0.5), "RAZZIA", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, lp, Color("ff6b5a"))
+		var lp := int(clampf(cs.x * 0.13, 10.0, 18.0))
+		draw_string(lf, Vector2(rib.position.x, rib.position.y + rib.size.y * 0.74), "POLICE RAID", HORIZONTAL_ALIGNMENT_CENTER, rib.size.x, lp, Color("fff4d4"))
+		# Glossy diagonal sheen across the hero warrant card
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(r.position.x + r.size.x * 0.16, r.position.y + 4.0 * u),
+			Vector2(r.position.x + r.size.x * 0.36, r.position.y + 4.0 * u),
+			Vector2(r.position.x + r.size.x * 0.14, r.end.y - 4.0 * u),
+			Vector2(r.position.x + r.size.x * 0.04, r.end.y - 4.0 * u),
+		]), Color(1.0, 0.96, 0.88, 0.14 * card))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	# 4 the rubber stamp + what it means
+	# 4 vintage diagonal Noir Police Cordon Tape + heavy rubber stamp + crime bulletin
 	if stamp > 0.001:
+		var al := minf(1.0, stamp * 2.2)
+		var tape_w := w * 1.15 * ease(clampf(stamp * 1.25, 0.0, 1.0), 0.35)
+		var tape_h := 26.0 * u
+		var tape_accent: Color = T.GOLD if mood == "win" else Color("f0c869")
+		draw_set_transform(Vector2(w * 0.5, h * 0.5), deg_to_rad(-8.0), Vector2.ONE)
+		var tape_rect := Rect2(-tape_w * 0.5, -tape_h * 0.5, tape_w, tape_h)
+		draw_rect(tape_rect, Color(0.08, 0.06, 0.05, 0.92 * al))
+		draw_line(Vector2(tape_rect.position.x, tape_rect.position.y), Vector2(tape_rect.end.x, tape_rect.position.y), Color(tape_accent, 0.85 * al), maxf(1.5, 2.0 * u))
+		draw_line(Vector2(tape_rect.position.x, tape_rect.end.y), Vector2(tape_rect.end.x, tape_rect.end.y), Color(tape_accent, 0.85 * al), maxf(1.5, 2.0 * u))
+		# Diagonal hazard chevrons along the cordon tape
+		var ch_step := 34.0 * u
+		var ch_x := tape_rect.position.x
+		while ch_x < tape_rect.end.x - 16.0 * u:
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(ch_x, tape_rect.position.y + 2.0 * u),
+				Vector2(ch_x + 12.0 * u, tape_rect.position.y + 2.0 * u),
+				Vector2(ch_x + 4.0 * u, tape_rect.end.y - 2.0 * u),
+				Vector2(ch_x - 8.0 * u, tape_rect.end.y - 2.0 * u),
+			]), Color(tape_accent, 0.22 * al))
+			ch_x += ch_step
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
 		var sf := T.font("stamp")
 		var px := int(round(104.0 * u))
 		var word := "RAZZIA"
 		var tw := sf.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-		var box := Vector2(tw + 70.0 * u, px * 1.15 + 54.0 * u)
+		var box := Vector2(tw + 76.0 * u, px * 1.15 + 56.0 * u)
 		var k2 := 1.0 + 1.3 * (1.0 - ease(stamp, 0.3))
-		var al := minf(1.0, stamp * 2.2)
-		var ink_col := Color(0.86, 0.17, 0.13, 0.92 * al)
+		var ink_col := Color(0.95, 0.78, 0.34, 0.96 * al) if mood == "win" else Color(0.92, 0.22, 0.18, 0.95 * al)
 		draw_set_transform(Vector2(w / 2.0, h * 0.5), deg_to_rad(-8.0), Vector2(k2, k2))
 		var outer := Rect2(-box / 2.0, box)
-		# a soft paper shadow so the stamp reads over anything
-		draw_rect(outer.grow(16.0 * u), Color(0, 0, 0, 0.35 * al))
-		draw_rect(outer, ink_col, false, 7.0 * u)
-		draw_rect(outer.grow(-12.0 * u), ink_col, false, 2.5 * u)
+		# Deep rich crime-stamp backdrop so the stamp dominates cleanly
+		var stamp_sb := StyleBoxFlat.new()
+		stamp_sb.bg_color = Color(0.06, 0.04, 0.04, 0.88 * al)
+		stamp_sb.border_color = ink_col
+		stamp_sb.set_border_width_all(maxi(3, int(6.0 * u)))
+		stamp_sb.set_corner_radius_all(int(8.0 * u))
+		stamp_sb.shadow_color = Color(0, 0, 0, 0.72 * al)
+		stamp_sb.shadow_size = int(18.0 * u)
+		stamp_sb.draw(get_canvas_item(), outer)
+		draw_rect(outer.grow(-11.0 * u), Color(ink_col, 0.75 * al), false, maxf(1.5, 2.2 * u))
 		if venue != "":
 			var vf := T.font("title", 800)
 			var vp := int(round(22.0 * u))
@@ -166,28 +219,31 @@ func _draw() -> void:
 				head_txt += "  ·  MEGA RAID!"
 			elif bust_count == 2:
 				head_txt += "  ·  DOUBLE BUST!"
-			draw_string(vf, Vector2(outer.position.x, outer.position.y + 12.0 * u + vp), head_txt, HORIZONTAL_ALIGNMENT_CENTER, outer.size.x, vp, Color(T.GOLD, 0.96 * al) if bust_count >= 2 else ink_col)
+			draw_string(vf, Vector2(outer.position.x, outer.position.y + 13.0 * u + vp), head_txt, HORIZONTAL_ALIGNMENT_CENTER, outer.size.x, vp, Color(T.GOLD, 0.98 * al) if (bust_count >= 2 or mood == "win") else Color("ff9e92", 0.96 * al))
 		T.note_text(self, px, word)
+		draw_string(sf, Vector2(-tw / 2.0 + 2.0 * u, outer.end.y - 20.0 * u), word, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(0, 0, 0, 0.65 * al))
 		draw_string(sf, Vector2(-tw / 2.0, outer.end.y - 22.0 * u), word, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ink_col)
-		# worn ink: a fixed scatter of paper-coloured specks (same every time, so it never flickers)
+		# worn ink texture specks (deterministic seed: never flickers)
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 7151
-		for i in range(90):
+		for i in range(65):
 			var p := Vector2(rng.randf_range(outer.position.x, outer.end.x), rng.randf_range(outer.position.y, outer.end.y))
-			draw_circle(p, rng.randf_range(0.8, 2.6) * u, Color(0.08, 0.05, 0.04, 0.55 * al))
+			draw_circle(p, rng.randf_range(0.8, 2.2) * u, Color(0.06, 0.04, 0.04, 0.42 * al))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if ink > 0.001 and caption != "":
 		var cf := T.font("ui", 800)
-		var cp := int(round(T.fs(22.0 * u)))
+		var cp := int(round(T.fs(21.0 * u)))
 		var shown := caption.substr(0, int(ceil(caption.length() * clampf(ink, 0.0, 1.0))))
-		var cy := h * 0.5 + 125.0 * u
+		var cy := h * 0.5 + 128.0 * u
 		var cw := cf.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, cp).x
-		var plate := Rect2(Vector2((w - cw) / 2.0 - 20.0 * u, cy - cp - 8.0 * u), Vector2(cw + 40.0 * u, cp + 22.0 * u))
+		var plate := Rect2(Vector2((w - cw) / 2.0 - 26.0 * u, cy - cp - 10.0 * u), Vector2(cw + 52.0 * u, cp + 26.0 * u))
 		var sb2 := StyleBoxFlat.new()
-		sb2.bg_color = Color(0.04, 0.03, 0.02, 0.86)
-		sb2.border_color = Color(0.86, 0.17, 0.13, 0.8)
-		sb2.set_border_width_all(1)
-		sb2.set_corner_radius_all(int(6.0 * u))
+		sb2.bg_color = Color(0.05, 0.04, 0.03, 0.94)
+		sb2.border_color = T.GOLD if mood == "win" else Color(0.92, 0.24, 0.20, 0.92)
+		sb2.set_border_width_all(2)
+		sb2.set_corner_radius_all(int(10.0 * u))
+		sb2.shadow_color = Color(0, 0, 0, 0.72)
+		sb2.shadow_size = int(12.0 * u)
 		sb2.draw(get_canvas_item(), plate)
 		T.note_text(self, cp, caption)
-		draw_string(cf, Vector2((w - cw) / 2.0, cy + 2.0 * u), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, cp, Color("f3ead6"))
+		draw_string(cf, Vector2((w - cw) / 2.0, cy + 2.0 * u), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, cp, Color("fff8e8"))

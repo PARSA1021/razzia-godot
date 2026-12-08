@@ -247,7 +247,7 @@ func _fx_razzia(ev: Dictionary = {}) -> void:
 	if d <= 0.0 or skip:
 		layer.queue_free()
 		return
-	layer.z_index = 13              # 30 + 13: above the raided venue (lit at 41) so the police card lands on it
+	layer.z_index = 22              # 30 + 22 = 52: cleanly above the raided venue (41) AND all its stacked mini cards (41..49)
 	var fx := RaidFX.new()
 	fx.u = u
 	var bid := str(ev.get("barId", ""))
@@ -259,10 +259,15 @@ func _fx_razzia(ev: Dictionary = {}) -> void:
 		fx.venue = T.bar_name(bid)
 	if not ev.is_empty():
 		fx.caption = _raid_caption(ev)
-		fx.bust_count = (ev.get("shutOut", []) as Array).size()
+		var outs_arr: Array = ev.get("shutOut", [])
+		var cops_arr: Array = ev.get("razzias", [])
+		fx.bust_count = outs_arr.size()
+		fx.pot_amount = int(ev.get("money", 0))
+		fx.mood = "win" if (human_id in cops_arr) else ("lose" if (human_id in outs_arr) else "neutral")
 	layer.add_child(fx)
 	var siren_end := 0.18 + 0.12 * 4.0
 	Audio.siren_start()
+	Audio.play("police_whistle")
 	var stamp_at := maxf(Settings.dur(0.72), siren_end)
 	var tws: Array = []
 	var tw := create_tween().set_parallel(true)
@@ -277,7 +282,9 @@ func _fx_razzia(ev: Dictionary = {}) -> void:
 	tw.tween_property(fx, "card", 1.0, Settings.dur(0.2)).set_delay(maxf(Settings.dur(0.45), 0.42)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_property(fx, "stamp", 1.0, Settings.dur(0.22)).set_delay(stamp_at)
 	tw.tween_property(fx, "ink", 1.0, Settings.dur(0.45)).set_delay(stamp_at + Settings.dur(0.18))
-	tw.tween_callback(func(): Audio.play("stamp")).set_delay(stamp_at)
+	tw.tween_callback(func():
+		Audio.play("stamp")
+		Audio.play("gavel")).set_delay(stamp_at)
 	# the table jolts when the stamp hits (a few pixels, settles in ~0.2 s)
 	var base_pos := position
 	if not Settings.reduce_motion and Settings.screen_shake:

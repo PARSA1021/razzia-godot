@@ -267,18 +267,17 @@ func mini_rects(n: int) -> Array:
 		var reg_h := maxf(10.0, bottom - top)
 		var cols := 1 if n == 1 else 2
 		var rows := ceili(float(n) / float(cols))
-		if rows > 3:
-			cols = 3
-			rows = ceili(float(n) / 3.0)
-		var mw := minf(size.x * (0.52 if n == 1 else 0.44 if cols == 2 else 0.30), (reg_h - float(rows - 1) * gap) / float(rows) / 1.38)
+		# Keep cards comfortably large (full mini-art, never squashed into tiny unreadable boxes); cascade rows cleanly when 5+ cards stack
+		var mw := minf(size.x * (0.52 if n == 1 else 0.44), (reg_h - gap) / (2.0 * 1.38) if rows >= 2 else reg_h / 1.38)
 		var mh := mw * 1.38
+		var step_y := mh + gap if rows <= 1 else minf(mh + gap, maxf(18.0 * k, (reg_h - mh) / float(rows - 1)))
 		for i in range(n):
 			var r := i / cols                       # row counted from the bottom
 			var c := i % cols
 			var in_row := mini(cols, n - r * cols)
 			var row_w := float(in_row) * mw + float(in_row - 1) * gap
 			var x := (size.x - row_w) / 2.0 + float(c) * (mw + gap)
-			var y := bottom - mh - float(r) * (mh + gap)
+			var y := bottom - mh - float(r) * step_y
 			out.append(Rect2(Vector2(x, y), Vector2(mw, mh)))
 	else:
 		var avail_w := size.x * 0.52

@@ -365,12 +365,12 @@ func _update_relic_tray() -> void:
 	var was_vis := relic_tray.visible
 	if relics.is_empty() and not has_hl:
 		relic_tray.visible = false
-		if was_vis and _built and has_method("_layout"):
-			call("_layout")
+		if was_vis and _built and has_method("_relayout"):
+			call_deferred("_relayout")
 		return
 	relic_tray.visible = true
-	if not was_vis and _built and has_method("_layout"):
-		call_deferred("_layout")
+	if not was_vis and _built and has_method("_relayout"):
+		call_deferred("_relayout")
 	if has_hl:
 		var hl_title: String = str(hl.get("title_en" if Settings.language == "en" else "title_ko", ""))
 		var hl_desc: String = str(hl.get("desc_en" if Settings.language == "en" else "desc_ko", ""))
