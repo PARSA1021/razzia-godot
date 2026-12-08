@@ -118,13 +118,66 @@ func _play_scene(kind: String, extra: Dictionary = {}) -> void:
 
 
 func _mid_scene_ok() -> bool:
+	if tutorial != null or skip or bot.is_valid() or not is_inside_tree() or _ai_players().is_empty():
+		return false
+	if OS.get_environment("RAZZIA_NO_DIALOGUE") == "1":
+		return false
+	if not Settings.dialogue_on:
+		return _scene_mid < MID_SCENES_MAX and int(disp.get("round", 0)) - _scene_last_round >= 2
 	return Settings.dialogue_mid and _scene_ok() and _scene_mid < MID_SCENES_MAX and int(disp.get("round", 0)) - _scene_last_round >= 2
 
 
 func _mid_scene(kind: String, extra: Dictionary) -> void:
 	_scene_mid += 1
 	_scene_last_round = int(disp.get("round", 0))
+	if not Settings.dialogue_on:
+		# Non-blocking rival speech bubble beside their portrait chip (zero click friction, keeps character charm!)
+		var actor: Dictionary = extra.get("actor", {})
+		if not actor.is_empty():
+			var seed_n := int(state.get("config", {}).get("seed", 0)) % 9973 + int(state.get("seq", 0)) + int(state.get("round", 0)) * 7
+			var ctx := {"total": T.money(int(state.get("totalMoney", 0)))}
+			ctx.merge(extra.get("ctx", {}), true)
+			var k := kind
+			if kind == "duel":
+				k = "duel_win" if bool(extra.get("ai_won", false)) else "duel_lose"
+			elif kind == "raid":
+				k = "raided" if bool(extra.get("me_raided_them", false)) else "raiding"
+			var line: String = Characters.scene_text(k, str(actor.get("name", "")), str(actor.get("personality", "")), seed_n, ctx)
+			if line != "":
+				_show_rival_bark(str(actor.get("id", "")), str(actor.get("name", "")), line)
+		return
 	await _play_scene(kind, extra)
+
+
+## Non-blocking floating rival speech bubble next to their portrait chip (never pauses or steals clicks).
+func _show_rival_bark(actor_id: String, actor_name: String, text: String) -> void:
+	if not is_inside_tree() or fx_layer == null or not is_instance_valid(fx_layer):
+		return
+	var bubble := PanelContainer.new()
+	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bubble.z_index = 48
+	var sb := W.sb(Color("110d09f2"), Color(T.GOLD, 0.85), 1, 10, Vector4(12, 7, 12, 7))
+	sb.shadow_color = Color(0, 0, 0, 0.65)
+	sb.shadow_size = 8
+	bubble.add_theme_stylebox_override("panel", sb)
+	var lbl := W.label("%s: \"%s\"" % [actor_name, text], int(14 * u), Color("fff6e0"), "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	lbl.custom_minimum_size = Vector2(minf(300.0 * u, size.x * 0.42), 0)
+	bubble.add_child(lbl)
+	fx_layer.add_child(bubble)
+	bubble.reset_size()
+	var pos := Vector2(210.0 * u, 96.0 * u)
+	if chips.has(actor_id) and is_instance_valid(chips[actor_id]) and chips[actor_id].is_visible_in_tree():
+		var ch: Control = chips[actor_id]
+		var gpos := ch.get_global_transform_with_canvas() * Vector2(ch.size.x + 10.0 * u, 0.0)
+		pos = gpos - fx_layer.global_position
+	pos.x = clampf(pos.x, 12.0, maxf(12.0, size.x - bubble.size.x - 16.0))
+	pos.y = clampf(pos.y, 12.0, maxf(12.0, size.y - bubble.size.y - 16.0))
+	bubble.position = pos
+	get_tree().create_timer(2.8, true, false, true).timeout.connect(func():
+		if is_instance_valid(bubble):
+			bubble.queue_free())
 
 
 ## how the cast calls me: by the name I chose, or "신입" / "Rookie" when I kept the default

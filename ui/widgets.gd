@@ -236,10 +236,10 @@ class StatView extends Control:
 	func _draw() -> void:
 		var h := size.y
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("120e09")
-		sb.border_color = T.GOLD if accent else T.BRASS
+		sb.bg_color = Color("0e0b08b8")
+		sb.border_color = T.GOLD if accent else Color(T.BRASS, 0.38)
 		sb.set_border_width_all(2 if accent else 1)
-		sb.set_corner_radius_all(int(h * 0.18))
+		sb.set_corner_radius_all(int(h * 0.24))
 		sb.anti_aliasing = true
 		sb.draw(get_canvas_item(), Rect2(Vector2.ZERO, size))
 		var tf := T.font("title", 600)
@@ -313,10 +313,10 @@ class PlayerChip extends Control:
 	func _draw() -> void:
 		var h := size.y
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("14100b")
-		sb.border_color = T.GOLD if is_me else T.BRASS
+		sb.bg_color = Color("120e09d4") if is_me else Color("0d0a07b2")
+		sb.border_color = T.GOLD if is_me else Color(T.BRASS, 0.42)
 		sb.set_border_width_all(2 if is_me else 1)
-		sb.set_corner_radius_all(int(h * 0.22))
+		sb.set_corner_radius_all(int(h * 0.24))
 		sb.anti_aliasing = true
 		sb.draw(get_canvas_item(), Rect2(Vector2.ZERO, size))
 		var art := personality != ""

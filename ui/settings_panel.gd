@@ -57,22 +57,22 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 				b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED     # each language names itself
 		g.add_child(_row(u, "언어", lgseg))
 
-	# ① 진행 스타일 1줄 프리셋 (연출 속도 + 대화 + 상대 결투 + 라운드 정산을 하나로 통합)
+	# ① 진행 스타일 1줄 프리셋 (연출 속도 + 컷신 + 상대 결투 + 라운드 정산을 하나로 통합)
 	var style_idx := 1
 	if Settings.speed_name == "FAST" or Settings.nonstop_tempo:
 		style_idx = 2
-	elif Settings.dialogue_on and Settings.dialogue_mid and Settings.ai_duel_mode == "FULL":
+	elif Settings.dialogue_on:
 		style_idx = 0
 	var style_desc := W.label("", int(13 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
 	style_desc.autowrap_mode = TextServer.AUTOWRAP_WORD
 	style_desc.custom_minimum_size = Vector2(380.0 * u, 0)
 	var set_style_desc := func(idx: int) -> void:
 		if idx == 0:
-			style_desc.text = T.t("스토리: 모든 대화와 결투 연출을 여유롭게 감상합니다.")
+			style_desc.text = T.t("스토리: 캐릭터 컷신과 결투 연출을 여유롭게 감상합니다.")
 		elif idx == 2:
 			style_desc.text = T.t("쾌속: 2배속 연출·논스톱 라운드 정산으로 속도감 있게 플레이합니다.")
 		else:
-			style_desc.text = T.t("표준: 핵심 연출만 깔끔하게 유지하는 추천 밸런스입니다.")
+			style_desc.text = T.t("표준: 흐름을 끊는 컷신 없이 깔끔한 카드 게임 템포로 즐깁니다.")
 	set_style_desc.call(style_idx)
 
 	g.add_child(_row(u, "진행 스타일", W.segmented(["스토리", "표준 (추천)", "쾌속"], style_idx, func(i):
@@ -90,7 +90,7 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 			Settings.nonstop_tempo = true
 		else:
 			Settings.speed_name = "NORMAL"
-			Settings.dialogue_on = true
+			Settings.dialogue_on = false
 			Settings.dialogue_mid = false
 			Settings.ai_duel_mode = "COMPACT"
 			Settings.nonstop_tempo = false

@@ -57,11 +57,11 @@ static var sfx_vol := 1.0
 static var master_vol := 1.0
 static var mute_all := false        # everything silent (M key / the master switch); the volumes themselves are kept
 static var ui_vol := 0.8           # button clicks, sliders, panels
-static var dialogue_on := true     # short character dialogue scenes at key moments (Phase 14)
+static var dialogue_on := false    # full-screen blocking cutscenes OFF by default (non-blocking rival barks run instead)
 static var coach_on := true        # first-game hints at the moments they are needed (Phase 19); off after one finished game
 static var focus_mute := true      # silence everything while the window is in the background
 ## 화면·성능 (Steam Deck 대응). "" = 자동: SteamDeckManager가 실행 환경을 보고 고릅니다.
-static var dialogue_mid := true    # mid-game scenes (big duel, raid, lead change); false = "핵심만": opening, last round, end
+static var dialogue_mid := false   # mid-game blocking cutscenes OFF by default; enable via "스토리" style
 static var tutorial_done := false   # Sal's tutorial finished or skipped once (the first NEW GAME stops offering it)
 static var display_mode := ""      # "" 자동 | "fullscreen" | "borderless" | "windowed"
 static var quality := ""           # "" 자동 | "HIGH" | "BALANCED" | "DECK_40" | "BATTERY"
@@ -106,10 +106,10 @@ static func load_settings() -> void:
 		mute_all = bool(cf.get_value("audio", "mute_all", false))
 		ui_vol = clampf(float(cf.get_value("audio", "ui_vol", 0.8)), 0.0, 1.0)
 		focus_mute = bool(cf.get_value("audio", "focus_mute", true))
-		dialogue_on = bool(cf.get_value("anim", "dialogue", true))
+		dialogue_on = bool(cf.get_value("anim", "dialogue", false))
 		coach_on = bool(cf.get_value("anim", "coach", true))
 		tutorial_done = bool(cf.get_value("anim", "tutorial_done", false))
-		dialogue_mid = bool(cf.get_value("anim", "dialogue_mid", true))
+		dialogue_mid = bool(cf.get_value("anim", "dialogue_mid", false))
 		display_mode = str(cf.get_value("display", "mode", ""))
 		if not display_mode in ["", "fullscreen", "borderless", "windowed"]:
 			display_mode = ""

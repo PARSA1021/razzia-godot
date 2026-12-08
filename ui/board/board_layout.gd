@@ -57,15 +57,14 @@ func _build_ui() -> void:
 		add_child(bv)
 		bar_views[id] = bv
 
-	# strip (face-down cards before the reveal) + narration
-	now_label = W.label("", 20, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	# strip (face-down cards before the reveal) + airy floating narration caption (no heavy box borders)
+	now_label = W.label("", 19, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
 	now_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	now_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	# High-contrast dark backing plate so narration text NEVER blends into the table felt
-	var now_sb := W.sb(Color("0e0b07e6"), Color(T.GOLD, 0.55), 1, 10, Vector4(16, 6, 16, 6))
+	var now_sb := W.sb(Color("0a08069e"), Color(0, 0, 0, 0), 0, 14, Vector4(18, 5, 18, 5))
 	now_label.add_theme_stylebox_override("normal", now_sb)
-	now_label.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02, 0.95))
-	now_label.add_theme_constant_override("outline_size", 3)
+	now_label.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02, 0.90))
+	now_label.add_theme_constant_override("outline_size", 2)
 	add_child(now_label)
 
 	# hand tray
@@ -249,19 +248,6 @@ func _draw() -> void:
 		var top := Color("0f1914")
 		var bot := Color("07090a")
 		draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, 0), r.end, Vector2(0, r.end.y)]), PackedColorArray([top, top, bot, bot]))
-	# Speakeasy table atmosphere: refined double brass hairline rail with Art Deco corner ornaments
-	if size.x > 100.0 and size.y > 100.0:
-		var inset := 8.0 * u
-		var tr := Rect2(inset, inset, size.x - 2.0 * inset, size.y - 2.0 * inset)
-		# Outer brass rail hairline
-		draw_rect(tr, Color(T.BRASS, 0.35), false, maxf(1.0, 1.5 * u))
-		# Inner subtle gold hairline
-		var tr2 := tr.grow(-4.0 * u)
-		draw_rect(tr2, Color(T.GOLD, 0.20), false, maxf(1.0, 1.0 * u))
-		# Deco corner diamonds
-		var s := 3.5 * u
-		for pt in [tr.position + Vector2(10 * u, 10 * u), Vector2(tr.end.x - 10 * u, tr.position.y + 10 * u), Vector2(tr.position.x + 10 * u, tr.end.y - 10 * u), tr.end - Vector2(10 * u, 10 * u)]:
-			draw_polygon(PackedVector2Array([pt + Vector2(0, -s), pt + Vector2(s, 0), pt + Vector2(0, s), pt + Vector2(-s, 0)]), PackedColorArray([Color(T.GOLD, 0.45)]))
 
 
 func _relayout() -> void:
@@ -345,7 +331,7 @@ func _layout_landscape(W_: float, H: float, m: float) -> void:
 	opp_btn.visible = false
 
 	var played_w := (46.0 * u * _chip_k / 1.38 + 14.0 * u) if compact else 0.0     # the face-down card column beside the rail
-	var bx0 := rx + rail_w + 16.0 * u + played_w
+	var bx0 := rx + rail_w + 22.0 * u + played_w
 	var bw := cx0 + cw_max - m - bx0
 	var has_tray := relic_tray != null and is_instance_valid(relic_tray) and relic_tray.visible
 	if relic_tray != null and is_instance_valid(relic_tray):
@@ -373,26 +359,26 @@ func _layout_landscape(W_: float, H: float, m: float) -> void:
 	# bottom safe area: the fan dips (outer cards) and rotates, so keep the whole fan inside the screen
 	var hand_y := H - pad - hand_h - (10.0 * u + hand_h * 0.05) - 4.0 * u
 	var now_y := hand_y - 58.0 * u          # clear of the lifted / focused card ring (up to ~29u above the hand)
-	# submission row: big enough to read "who has played" at a glance (was a fixed 46x64 strip)
-	var strip_h := clampf(H * 0.19, 100.0 * u, 190.0 * u)
+	# Sleeker submission strip leaves generous emerald felt breathing room between venues and hand
+	var strip_h := clampf(H * 0.145, 82.0 * u, 136.0 * u)
 	var strip_card_h := strip_h - 14.0 * u
-	var strip_y := now_y - strip_h - 4.0 * u
+	var strip_y := now_y - strip_h - 8.0 * u
 	if compact:
 		strip_h = 0.0
 		strip_y = now_y
-	var y0 := 46.0 * u if has_tray else 12.0 * u
+	var y0 := 48.0 * u if has_tray else 16.0 * u
 	# the PLAY button sits right beside the hand (short thumb / stick travel); it is the only big button on the board
 	confirm_btn.custom_minimum_size = Vector2(btn_w, 68.0 * u)
 	_place(confirm_btn, Vector2(gx + hand_total + btn_gap, hand_y + hand_h * 0.5 - 34.0 * u), Vector2(btn_w, 68.0 * u))
-	_place(now_label, Vector2(bx0, now_y), Vector2(bw - 110.0 * u, 26.0 * u))
+	_place(now_label, Vector2(bx0, now_y), Vector2(bw - 110.0 * u, 28.0 * u))
 	skip_btn.custom_minimum_size = Vector2(100.0 * u, 30.0 * u)
-	_place(skip_btn, Vector2(bx0 + bw - 100.0 * u, now_y - 2.0 * u), Vector2(100.0 * u, 30.0 * u))
+	_place(skip_btn, Vector2(bx0 + bw - 100.0 * u, now_y - 1.0 * u), Vector2(100.0 * u, 30.0 * u))
 
-	# venues: width-limited, then as tall as the free height allows (the posters are portrait)
-	var avail := strip_y - 16.0 * u - y0
+	# venues: generous spacing between plaques so the table feels open and uncrowded
+	var avail := strip_y - 20.0 * u - y0
 	var n := bar_order.size()
-	var gap_b := 12.0 * u
-	var venue_w := minf((bw - (n - 1) * gap_b) / float(n), 200.0 * u)
+	var gap_b := 16.0 * u
+	var venue_w := minf((bw - (n - 1) * gap_b) / float(n), 196.0 * u)
 	# Layout B ("card-centred"): no reserved landing zone under the posters. Played cards land ON the lower part of the
 	# poster (BarView.mini_rects), so every pixel under the venues goes to the submission row and the hand.
 	var venue_h := clampf(avail, venue_w * 1.25, venue_w * 1.85)

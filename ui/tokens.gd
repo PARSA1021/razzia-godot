@@ -15,14 +15,14 @@ const POLICE_BLUE := Color("3b82f6")
 const OK := Color("3ee07a")
 const INK := Color("120d09")
 
-## 6 high-contrast, maximally separated venue hues (zero yellow/orange muddiness on dark felt)
+## 6 refined 1920s jewel-tone venue hues: classy against noir art yet maximally distinct across the hue wheel
 const BAR_COLORS := {
-	"COLIBRI": Color("38bdf8"),      # Sky Cyan
-	"COTTON_CLUB": Color("ef4444"),  # Ruby Red
-	"HAVANA_BAR": Color("facc15"),   # Golden Yellow
-	"THE_JUNGLE": Color("22c55e"),   # Emerald Green
-	"LINCOLNS": Color("c084fc"),     # Vivid Violet
-	"JAZZ_HOUSE": Color("f472b6"),   # Hot Magenta Rose
+	"COLIBRI": Color("3b9bd9"),      # Sapphire Azure
+	"COTTON_CLUB": Color("d14949"),  # Velvet Crimson
+	"HAVANA_BAR": Color("e5b842"),   # Champagne Amber Gold
+	"THE_JUNGLE": Color("36a868"),   # Speakeasy Emerald
+	"LINCOLNS": Color("9f6be0"),     # Royal Amethyst
+	"JAZZ_HOUSE": Color("de6b9e"),   # Art Deco Rose
 }
 const BAR_NAMES := {
 	"COLIBRI": "COLIBRI", "COTTON_CLUB": "COTTON CLUB", "HAVANA_BAR": "HAVANA BAR",
