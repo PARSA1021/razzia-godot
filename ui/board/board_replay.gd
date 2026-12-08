@@ -190,7 +190,7 @@ func _play_event(ev: Dictionary) -> void:
 			var r_pid: String = str(ev.get("playerId", ""))
 			var r_amt: int = int(ev.get("amount", 0))
 			var r_det: String = str(ev.get("detail", ""))
-			if r_pid != "" and r_amt >= 1000 and disp["money"].has(r_pid):
+			if r_det == "ASSET_LIQUIDATION" and r_pid != "" and r_amt >= 1000 and disp["money"].has(r_pid):
 				_set_player_money(r_pid, int(disp["money"][r_pid]) + r_amt, 0.25)
 			if r_det == "ASSET_LIQUIDATION" and _is_me(r_pid) and r_amt > 0:
 				_toast(tr("[유물 자산 정산] +%s 환급!") % T.money(r_amt), 2.5)
@@ -326,19 +326,17 @@ func _ev_cards_revealed(ev: Dictionary) -> void:
 		if sv == null:
 			sv = _make_strip_card_late(pc["playerId"])
 		flips.append([sv, pc])
-	Audio.play("flip")
-	var tw := _tween()
-	tw.set_parallel(true)
 	for f in flips:
-		tw.tween_property(f[0], "scale:x", 0.0, Settings.dur(0.14) + 0.001)
-	await tw.finished
+		f[0].visible = true
+		f[0].scale.x = 0.0
+	Audio.play("flip")
 	for f in flips:
 		f[0].card = _card_dict(f[1])
 		f[0].face_up = true
 	var tw2 := _tween()
 	tw2.set_parallel(true)
 	for f in flips:
-		tw2.tween_property(f[0], "scale:x", 1.0, Settings.dur(0.14) + 0.001)
+		tw2.tween_property(f[0], "scale:x", 1.0, Settings.dur(0.18) + 0.001)
 	await tw2.finished
 	await _wait(0.5)
 	# the human's own card leaves the hand
@@ -538,7 +536,9 @@ func _ev_money_awarded(ev: Dictionary) -> void:
 		_float_text("+" + T.money(amount), bv.global_center(), T.OK if _is_me(pid) else T.GOLD)
 	if chips.has(pid) and is_instance_valid(chips[pid]) and chips[pid].is_visible_in_tree():
 		var ch: Control = chips[pid]
-		_float_text("+" + T.money(amount), ch.get_global_transform_with_canvas() * Vector2(ch.size.x * 0.5, 0.0), T.OK if _is_me(pid) else T.GOLD)
+		# Float outside the right edge of the chip so it NEVER covers adjacent rivals' portraits or balances
+		var float_off := Vector2(ch.size.x + 54.0 * u, ch.size.y * 0.35) if landscape else Vector2(ch.size.x * 0.5, -8.0 * u)
+		_float_text("+" + T.money(amount), ch.get_global_transform_with_canvas() * float_off, T.OK if _is_me(pid) else T.GOLD, 0.88)
 	var negotiated: bool = nego.visible and not nego.neg.is_empty()
 	if negotiated:
 		nego.set_stage(3)

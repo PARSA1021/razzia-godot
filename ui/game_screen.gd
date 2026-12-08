@@ -228,6 +228,8 @@ func _ask_human(pending: Dictionary) -> Dictionary:
 		"PLACE_EXTRA_MONEY":
 			var extra: int = int(state["extraMoneyCard"]["value"]) if state["extraMoneyCard"] != null else 0
 			_now_live(func(): return tr("내가 딜러 — 추가 머니카드 %s를 놓을 술집을 고르세요") % T.money(extra))
+			if not bot.is_valid() and tutorial == null:
+				_toast(tr("내가 딜러 — 추가 머니카드 %s를 놓을 술집을 고르세요") % T.money(extra), 3.6)
 			confirm_btn.text = "PICK A BAR"
 			confirm_btn.disabled = true
 			_show_held_extra(extra)

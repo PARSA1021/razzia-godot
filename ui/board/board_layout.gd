@@ -57,14 +57,11 @@ func _build_ui() -> void:
 		add_child(bv)
 		bar_views[id] = bv
 
-	# strip (face-down cards before the reveal) + airy floating narration caption (no heavy box borders)
+	# strip (face-down cards before the reveal) + hidden narration node (keeps test hooks without cluttering the table)
 	now_label = W.label("", 19, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
 	now_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	now_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var now_sb := W.sb(Color("0a08069e"), Color(0, 0, 0, 0), 0, 14, Vector4(18, 5, 18, 5))
-	now_label.add_theme_stylebox_override("normal", now_sb)
-	now_label.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02, 0.90))
-	now_label.add_theme_constant_override("outline_size", 2)
+	now_label.visible = false
 	add_child(now_label)
 
 	# hand tray

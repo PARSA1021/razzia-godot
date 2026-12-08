@@ -288,6 +288,8 @@ static func buy_relic(s: Dictionary, pid: String, relic_id: String) -> Dictionar
 	# Atomic transaction: money moves to Black Market Vault (INV-002 preserved)
 	target_p["money"] -= price
 	s["blackMarketVault"] = int(s.get("blackMarketVault", 0)) + price
+	if s.has("roundStartMoney") and s["roundStartMoney"] is Dictionary and s["roundStartMoney"].has(pid):
+		s["roundStartMoney"][pid] = int(s["roundStartMoney"][pid]) - price
 	add_relic(s, pid, relic_id)
 
 	s["seq"] = int(s.get("seq", 0)) + 1
@@ -321,6 +323,8 @@ static func sell_relic(s: Dictionary, pid: String, relic_id: String) -> Dictiona
 	var list: Array = s["relics"][pid]
 	list.erase(relic_id)
 	target_p["money"] = int(target_p.get("money", 0)) + refund
+	if s.has("roundStartMoney") and s["roundStartMoney"] is Dictionary and s["roundStartMoney"].has(pid):
+		s["roundStartMoney"][pid] = int(s["roundStartMoney"][pid]) + refund
 	var vault: int = int(s.get("blackMarketVault", 0))
 	var from_vault: int = mini(vault, refund)
 	s["blackMarketVault"] = vault - from_vault
@@ -605,6 +609,8 @@ static func reroll_shop(s: Dictionary, pid: String) -> Dictionary:
 
 	target_p["money"] -= REROLL_PRICE
 	s["blackMarketVault"] = int(s.get("blackMarketVault", 0)) + REROLL_PRICE
+	if s.has("roundStartMoney") and s["roundStartMoney"] is Dictionary and s["roundStartMoney"].has(pid):
+		s["roundStartMoney"][pid] = int(s["roundStartMoney"][pid]) - REROLL_PRICE
 	s["shopRerolls"] = int(s.get("shopRerolls", 0)) + 1
 
 	s["seq"] = int(s.get("seq", 0)) + 1

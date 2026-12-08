@@ -174,22 +174,17 @@ func _fly_money_card(id: String) -> void:
 		cv.queue_free())
 
 
-func _add_strip_back(pid: String, animate: bool) -> void:
+func _add_strip_back(pid: String, _animate: bool) -> void:
 	var cv := CardView.new()
 	cv.card = {}
 	cv.face_up = false
-	cv.caption = "" if compact else _nm(pid)      # phone layout: the card sits beside the player's own chip
+	cv.caption = "" if compact else _nm(pid)
+	# Keep face-down backs hidden while thinking (left rail ✓ already shows who is ready); revealed cleanly at flip time
+	cv.visible = false
 	_add_below_overlays(cv)
 	strip_views[pid] = cv
 	cv.size = _strip_metrics["card"]
 	cv.position = strip_slot_pos(pid)
-	if animate:
-		cv.scale = Vector2(0.4, 0.4)
-		cv.modulate.a = 0.0
-		var tw := _tween()
-		tw.set_parallel(true)
-		tw.tween_property(cv, "scale", Vector2.ONE, Settings.dur(0.25) + 0.001).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_property(cv, "modulate:a", 1.0, Settings.dur(0.2) + 0.001)
 
 
 func _make_strip_card_late(pid: String) -> Control:

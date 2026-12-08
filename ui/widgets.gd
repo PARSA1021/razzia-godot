@@ -346,7 +346,8 @@ class PlayerChip extends Control:
 		var shown_name := T.ellipsize(T.font("ui", 700), player_name, npx, maxf(24.0, name_w))
 		T.note_text(self, npx, shown_name)
 		draw_string(T.font("ui", 700), Vector2(x0, h * 0.42), shown_name, HORIZONTAL_ALIGNMENT_LEFT, maxf(24.0, name_w), npx, T.TEXT)
-		var mstr := T.money(int(round(shown)))
+		var disp_m := int(round(shown / 1000.0)) * 1000 if (money % 1000 == 0 and absf(shown - float(money)) > 1.0) else int(round(shown))
+		var mstr := T.money(disp_m)
 		var mf := T.font("money", 800)
 		var mfs := int(T.fs(h * 0.36, 1.4))
 		while mfs > 9 and mf.get_string_size(mstr, HORIZONTAL_ALIGNMENT_LEFT, -1, mfs).x > money_w:

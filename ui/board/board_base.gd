@@ -272,18 +272,19 @@ func _show_toast_now(text: String, sec: float) -> void:
 	_toast_token += 1
 	var tok := _toast_token
 	toast_label.text = text
-	var max_w := minf(760.0 * u, maxf(260.0, size.x - 40.0))
-	toast_label.custom_minimum_size = Vector2(0, 0)
-	toast_label.size = Vector2(max_w, 0)
+	var max_w := minf(760.0 * u, maxf(300.0, size.x - 48.0))
+	var tf: Font = toast_label.get_theme_font("font")
+	var tfs: int = toast_label.get_theme_font_size("font_size")
+	var line_w: float = tf.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, tfs).x if tf != null else 360.0
+	var want_w := clampf(line_w + 56.0 * u, minf(220.0 * u, max_w), max_w)
+	toast_label.custom_minimum_size = Vector2(want_w, 0)
+	toast_label.size = Vector2(want_w, 0)
 	toast_label.reset_size()
-	if toast_label.size.x > max_w:
-		toast_label.custom_minimum_size = Vector2(max_w, 0)
-		toast_label.reset_size()
 	toast_label.visible = true
 	toast_label.modulate.a = 1.0
-	var top_y := clampf(size.y * 0.08, 16.0, 68.0)
+	var top_y := clampf(10.0 * u, 8.0, 22.0)
 	toast_label.position = Vector2((size.x - toast_label.size.x) / 2.0, top_y)
-	toast_label.z_index = 54
+	toast_label.z_index = 60
 	# Token-guarded timer: older toasts can NEVER wipe out newer toasts early
 	get_tree().create_timer(sec, true, false, true).timeout.connect(func():
 		if tok != _toast_token or not is_instance_valid(toast_label):
@@ -378,8 +379,8 @@ func _update_relic_tray() -> void:
 		hl_btn.tooltip_text = hl_desc
 		hl_btn.focus_mode = Control.FOCUS_NONE
 		hl_btn.mouse_filter = Control.MOUSE_FILTER_PASS
-		W.set_kind(hl_btn, "danger", int(14 * u))
-		hl_btn.custom_minimum_size = Vector2(0, 30.0 * u)
+		W.set_kind(hl_btn, "danger", int(12 * u))
+		hl_btn.custom_minimum_size = Vector2(0, 26.0 * u)
 		hl_btn.pressed.connect(func(): _toast("[%s] %s" % [hl_title, hl_desc], 4.2))
 		relic_tray.add_child(hl_btn)
 	for r in relics:
@@ -391,9 +392,9 @@ func _update_relic_tray() -> void:
 		var earned_amt: int = int(stats.get("amount", 0))
 		var stat_suffix := ""
 		if earned_amt >= 1000:
-			stat_suffix = " (+" + T.money(earned_amt) + ")"
+			stat_suffix = " +$%dk" % int(round(float(earned_amt) / 1000.0))
 		elif trig_cnt > 0:
-			stat_suffix = " (×%d)" % trig_cnt
+			stat_suffix = " ×%d" % trig_cnt
 		var badge := Button.new()
 		badge.text = tr(r_name) + stat_suffix
 		badge.icon = T.relic_icon(rid)
@@ -401,8 +402,8 @@ func _update_relic_tray() -> void:
 		badge.tooltip_text = tr(r_desc)
 		badge.focus_mode = Control.FOCUS_NONE
 		badge.mouse_filter = Control.MOUSE_FILTER_PASS
-		W.set_kind(badge, "active", int(14 * u))
-		badge.custom_minimum_size = Vector2(0, 30.0 * u)
+		W.set_kind(badge, "active", int(12 * u))
+		badge.custom_minimum_size = Vector2(0, 26.0 * u)
 		badge.pressed.connect(func():
 			var s_now: Dictionary = RelicManager.get_relic_stats(state, human_id, rid)
 			var extra_txt := ""

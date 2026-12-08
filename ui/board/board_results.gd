@@ -314,7 +314,11 @@ func _show_round_result(ev: Dictionary) -> void:
 		for c in counters:
 			var cl: Label = c["label"]
 			var d: float = Settings.dur(0.25) + per * float(stages[0].size())
-			tw.tween_method(func(v: float): cl.text = c["prefix"] + T.money(int(round(v))), float(c["from"]), float(c["to"]), Settings.dur(0.45)).set_delay(d).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			var to_v: int = int(c["to"])
+			var step_k: bool = (to_v % 1000 == 0)
+			tw.tween_method(func(v: float):
+				var disp_i := int(round(v / 1000.0)) * 1000 if step_k else int(round(v))
+				cl.text = c["prefix"] + T.money(disp_i), float(c["from"]), float(c["to"]), Settings.dur(0.45)).set_delay(d).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 			cl.text = c["prefix"] + T.money(int(c["from"]))
 	var finish := func():
 		if tw != null and tw.is_valid():

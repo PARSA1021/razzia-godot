@@ -130,6 +130,9 @@ class ExtraTag extends Control:
 	func _draw() -> void:
 		if bar == null:
 			return
+		# Once cards have landed on the venue for reveal/settlement, hide the tag so it never covers played cards
+		if not bar.minis.is_empty():
+			return
 		var amount: int = bar.extra_amount
 		var preview: bool = false
 		if amount <= 0 and bar.preview_extra > 0 and bar.clickable and (bar.hovering or (bar.focused and not bar.sibling_hovered())):
@@ -452,7 +455,7 @@ func _draw_card_mode() -> void:
 	draw_rect(art, Color(T.BRASS, 0.9), false, maxf(1.0, 1.4 * k))
 	draw_rect(art.grow(-1.2 * k), Color(0, 0, 0, 0.4), false, maxf(1.0, 1.0 * k))
 
-	# Highest-pot hotspot ribbon (instant visual hierarchy for players)
+	# Highest-pot hotspot ribbon: placed cleanly at bottom-right of art window so it NEVER collides with top ExtraTag
 	if is_hot and money >= 25000 and minis.is_empty():
 		var hot_txt := tr("★ 최고 판돈")
 		var hf := T.font("ui", 800)
@@ -460,7 +463,7 @@ func _draw_card_mode() -> void:
 		var htw := hf.get_string_size(hot_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, hfs).x
 		var pill_w := minf(art.size.x - 10.0 * k, htw + 14.0 * k)
 		var pill_h := 19.0 * k
-		var pill_rect := Rect2(art.end.x - pill_w - 4.0 * k, art.position.y + 4.0 * k, pill_w, pill_h)
+		var pill_rect := Rect2(art.end.x - pill_w - 4.0 * k, art.end.y - pill_h - 4.0 * k, pill_w, pill_h)
 		_sb(Color("1c1409ee"), Color(T.GOLD, 0.95), maxf(1.0, 1.3 * k), 5.0 * k).draw(get_canvas_item(), pill_rect)
 		_text(hot_txt, Vector2(pill_rect.position.x, pill_rect.position.y + pill_h * 0.76), hf, 11.0 * k, T.GOLD, pill_w, HORIZONTAL_ALIGNMENT_CENTER)
 
@@ -474,7 +477,8 @@ func _draw_card_mode() -> void:
 	# Pot Amount: Steam Deck 28px Headline tier
 	var mf := T.font("money", 800)
 	var ms := int(maxf(24.0, 28.0 * k))
-	var money_str := T.money(int(round(shown)))
+	var disp_m := int(round(shown / 1000.0)) * 1000 if (money % 1000 == 0 and absf(shown - float(money)) > 1.0) else int(round(shown))
+	var money_str := T.money(disp_m)
 	_text(money_str, Vector2(0, vault_rect.position.y + 30.0 * k), mf, ms, T.GOLD.lerp(Color.WHITE, flash * 0.6), w, HORIZONTAL_ALIGNMENT_CENTER)
 
 	# Money clip badge with card count + physical casino chip stacks flanking it
