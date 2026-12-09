@@ -54,6 +54,24 @@ const BY_NAME := {
 }
 
 
+## Signature tactical tells per rival (matched to ai/ai.gd CHARACTER_BIAS) so solo players can read & counter-play them.
+const TELL_BY_NAME := {
+	"Vito": "단속 선호 · 협상에 강경함",
+	"Lola": "최고 판돈 집중 · 결투는 피하는 편",
+	"Mack": "원한 시 결투 집착 · 큰 눈 선호",
+	"Dutch": "중형 술집 빈집 털이 선호",
+	"Rosie": "평화 합의 선호 · 안정적 분배",
+	"Sal": "딜러일 때 공격적 · 단속 경계",
+	"Nico": "하이리스크 올인 성향",
+}
+
+
+static func tell_for(name: String, personality) -> String:
+	if TELL_BY_NAME.has(name):
+		return T.t(str(TELL_BY_NAME[name]))
+	return str(info(personality).get("blurb", ""))
+
+
 ## `line()` for a named character: a name-specific line if there is one, otherwise the personality's line.
 static func line_for(name: String, personality, situation: String, seed_n: int) -> String:
 	var by: Dictionary = BY_NAME.get(name, {})

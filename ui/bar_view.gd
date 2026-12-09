@@ -33,6 +33,8 @@ var extra_by := ""
 ## While the human dealer is choosing: the hovered / focused venue previews what the card would do ("+$20,000 → $65,000").
 var preview_extra := 0
 var intel_target := ""
+var boss_target_name := ""
+var boss_target_bounty := 0
 var _tag: Control = null
 
 
@@ -88,6 +90,13 @@ func set_preview(amount: int) -> void:
 
 func set_intel(target_name: String) -> void:
 	intel_target = target_name
+	_ensure_tag()
+	_set_extra_redraw()
+
+
+func set_boss_target(b_name: String, bounty: int = 0) -> void:
+	boss_target_name = b_name
+	boss_target_bounty = bounty
 	_ensure_tag()
 	_set_extra_redraw()
 
@@ -387,24 +396,44 @@ func _draw_deco_diamond(center: Vector2, r: float, color: Color) -> void:
 
 
 ## Collects round statuses sorted by priority (max 2 displayed in the fixed StatusRibbon slot under the header):
-##   0 = Bonus / Dealer extra (or live dealer preview)
-##   1 = Top Pot
-##   2 = Informant Intel
+##  -1 = Live dealer hover preview
+##   0 = Boss Target Telegraph (counter-play bounty)
+##   1 = Informant Intel
+##   2 = Bonus / Dealer extra
+##   3 = Top Pot
 func _active_status_items() -> Array:
 	var items: Array = []
 	var show_preview: bool = extra_amount <= 0 and preview_extra > 0 and clickable and (hovering or (focused and not sibling_hovered()))
 	if show_preview:
 		items.append({
-			"priority": 0,
+			"priority": -1,
 			"text": "+%s → %s" % [T.money(preview_extra), T.money(money + preview_extra)],
 			"bg": Color("211b0d"),
 			"fg": T.GOLD,
 			"border": T.GOLD,
 		})
-	elif extra_amount > 0:
-		var who := (" · %s" % T.t(extra_by)) if extra_by != "" else ""
+	if boss_target_name != "":
+		var b_lbl := tr("보스 표적 · +%s") % T.money_compact(boss_target_bounty) if boss_target_bounty > 0 else (tr("보스 표적 · %s") % boss_target_name)
 		items.append({
 			"priority": 0,
+			"text": b_lbl,
+			"icon": T.system_icon("status_boss"),
+			"bg": Color("4a1014"),
+			"fg": Color("ffe6b8"),
+			"border": T.RAID_RED.lightened(0.22),
+		})
+	if intel_target != "":
+		items.append({
+			"priority": 1,
+			"text": T.t("정보: %s") % intel_target,
+			"bg": Color("181a1f"),
+			"fg": T.TEXT,
+			"border": T.FRAME_MUTED,
+		})
+	if not show_preview and extra_amount > 0:
+		var who := (" · %s" % T.t(extra_by)) if extra_by != "" else ""
+		items.append({
+			"priority": 2,
 			"text": "+%s%s" % [T.money(extra_amount), who],
 			"bg": Color("2a210f"),
 			"fg": T.GOLD,
@@ -412,19 +441,11 @@ func _active_status_items() -> Array:
 		})
 	if is_hot and money >= 25000:
 		items.append({
-			"priority": 1,
+			"priority": 3,
 			"text": tr("★ 최고 판돈"),
 			"bg": Color("1f190d"),
 			"fg": T.GOLD,
 			"border": Color(T.GOLD, 0.72),
-		})
-	if intel_target != "":
-		items.append({
-			"priority": 2,
-			"text": T.t("정보: %s") % intel_target,
-			"bg": Color("181a1f"),
-			"fg": T.TEXT,
-			"border": T.FRAME_MUTED,
 		})
 	items.sort_custom(func(a, b): return int(a["priority"]) < int(b["priority"]))
 	return items
@@ -485,11 +506,20 @@ func _draw_card_mode() -> void:
 			var sr := Rect2(5.0 * k, cur_y, w - 10.0 * k, row_h)
 			_sb(st["bg"], st["border"], maxf(1.0, 1.1 * k), 3.0 * k).draw(get_canvas_item(), sr)
 			var stxt: String = str(st["text"])
+			var s_icon: Texture2D = st.get("icon", null) as Texture2D
+			var ico_pad := (15.0 * k) if s_icon != null else 0.0
 			var spx := int(round(maxf(T.MIN_SCREEN_PX, T.fs(12.0 * k, 1.25))))
-			while spx > int(T.MIN_FLOOR_PX) and rf.get_string_size(stxt, HORIZONTAL_ALIGNMENT_LEFT, -1, spx).x > sr.size.x - 10.0 * k:
+			while spx > int(T.MIN_FLOOR_PX) and rf.get_string_size(stxt, HORIZONTAL_ALIGNMENT_LEFT, -1, spx).x > sr.size.x - 10.0 * k - ico_pad:
 				spx -= 1
 			T.note_text(self, spx, stxt)
-			draw_string(rf, Vector2(sr.position.x + 4.0 * k, sr.position.y + row_h * 0.5 + spx * 0.36), stxt, HORIZONTAL_ALIGNMENT_CENTER, sr.size.x - 8.0 * k, spx, st["fg"])
+			if s_icon != null:
+				var tw_s := rf.get_string_size(stxt, HORIZONTAL_ALIGNMENT_LEFT, -1, spx).x
+				var isz := 12.0 * k
+				var sx0 := sr.position.x + maxf(4.0 * k, (sr.size.x - (tw_s + isz + 4.0 * k)) * 0.5)
+				draw_texture_rect(s_icon, Rect2(sx0, sr.position.y + (row_h - isz) * 0.5, isz, isz), false, st["fg"])
+				draw_string(rf, Vector2(sx0 + isz + 4.0 * k, sr.position.y + row_h * 0.5 + spx * 0.36), stxt, HORIZONTAL_ALIGNMENT_LEFT, sr.end.x - (sx0 + isz + 6.0 * k), spx, st["fg"])
+			else:
+				draw_string(rf, Vector2(sr.position.x + 4.0 * k, sr.position.y + row_h * 0.5 + spx * 0.36), stxt, HORIZONTAL_ALIGNMENT_CENTER, sr.size.x - 8.0 * k, spx, st["fg"])
 			cur_y += row_h + 2.0 * k
 
 	# 6. Fixed Slot 3 — Art Frame (completely clean of arbitrary overlays; hosts poster + stacked committed icons)

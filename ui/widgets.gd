@@ -359,7 +359,7 @@ class PlayerChip extends Control:
 	var _tween: Tween
 
 	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mouse_filter = Control.MOUSE_FILTER_PASS
 
 	func _set_dealer(v: bool) -> void:
 		dealer = v

@@ -289,6 +289,7 @@ static func create_game(config: Dictionary = {}) -> Dictionary:
 		"rngState": seed_v, "events": [], "seq": 0,
 	}
 
+	var ai_diffs: Array = config.get("aiDifficulties", [])
 	var ai_seat := 0
 	for i in range(n):
 		var id := "P%d" % (i + 1)
@@ -302,7 +303,7 @@ static func create_game(config: Dictionary = {}) -> Dictionary:
 			"id": id, "name": nm, "isHuman": is_human, "seatIndex": i, "money": 0, "hand": [], "selectedCardId": null,
 		}
 		if not is_human:
-			p["aiDifficulty"] = difficulty
+			p["aiDifficulty"] = str(ai_diffs[ai_seat]) if (ai_seat < ai_diffs.size() and str(ai_diffs[ai_seat]) != "") else difficulty
 			p["personality"] = PERSONALITIES[ai_seat % PERSONALITIES.size()]
 			ai_seat += 1
 		s["players"].append(p)
@@ -886,6 +887,83 @@ static func get_pending_input(s: Dictionary):
 
 ## What a player may legitimately know (docs/06 §9): own hand, revealed cards, discards, bar money, public money,
 ## public actions. Never the draw pile order, other hands, or other players' hidden selections or responses.
+## Pure public-log summary of each player's observable tendencies over the last `window_rounds` rounds.
+## Never inspects hidden hands or draw piles — strictly derived from public events in `s["events"]`.
+static func _compute_table_memory(s: Dictionary, window_rounds: int = 4) -> Dictionary:
+	var cur_r := int(s.get("round", 1))
+	var min_r := maxi(1, cur_r - window_rounds)
+	var mem := {}
+	for p in s.get("players", []):
+		mem[str(p["id"])] = {
+			"raidCount": 0,
+			"duelCalls": 0,
+			"accepts": 0,
+			"totalPlays": 0,
+			"topBarPlays": 0,
+			"duelCallRate": 0.0,
+			"raidRate": 0.0,
+			"topBarRate": 0.0,
+			"samples": 0,
+		}
+	# Track public bar pots as events unfold so we know which bar was the top pot when cards were revealed
+	var bar_money := {}
+	for b in s.get("bars", []):
+		bar_money[str(b["id"])] = 0
+	for e in s.get("events", []):
+		var et: String = str(e.get("type", ""))
+		var er: int = int(e.get("round", 0))
+		match et:
+			"MONEY_DEALT":
+				for d in e.get("dealt", []):
+					var bid := str(d.get("barId", ""))
+					bar_money[bid] = int(bar_money.get(bid, 0)) + int(d.get("value", 0))
+			"EXTRA_MONEY_PLACED":
+				var bid2 := str(e.get("barId", ""))
+				bar_money[bid2] = int(bar_money.get(bid2, 0)) + int(e.get("value", 0))
+			"CARDS_REVEALED":
+				if er >= min_r:
+					var top_pot := -1
+					for k in bar_money:
+						top_pot = maxi(top_pot, int(bar_money[k]))
+					for pc in e.get("plays", []):
+						var pid := str(pc.get("playerId", ""))
+						if not mem.has(pid):
+							continue
+						mem[pid]["totalPlays"] = int(mem[pid]["totalPlays"]) + 1
+						var bid3 := str(pc.get("barId", ""))
+						if top_pot > 0 and int(bar_money.get(bid3, 0)) >= top_pot:
+							mem[pid]["topBarPlays"] = int(mem[pid]["topBarPlays"]) + 1
+			"RAZZIA_ACTIVATED":
+				if er >= min_r:
+					for pid_v in e.get("razzias", []):
+						var pid := str(pid_v)
+						if mem.has(pid):
+							mem[pid]["raidCount"] = int(mem[pid]["raidCount"]) + 1
+			"PROPOSAL_ACCEPTED":
+				if er >= min_r:
+					var pid := str(e.get("playerId", ""))
+					if mem.has(pid):
+						mem[pid]["accepts"] = int(mem[pid]["accepts"]) + 1
+			"DUEL_CALLED":
+				if er >= min_r:
+					var pid := str(e.get("playerId", ""))
+					if mem.has(pid):
+						mem[pid]["duelCalls"] = int(mem[pid]["duelCalls"]) + 1
+			"BAR_RESOLVED":
+				var bid4 := str(e.get("barId", ""))
+				if str(e.get("kind", "")) != "CARRYOVER":
+					bar_money[bid4] = 0
+	for pid in mem:
+		var m: Dictionary = mem[pid]
+		var plays: int = int(m["totalPlays"])
+		var resps: int = int(m["duelCalls"]) + int(m["accepts"])
+		m["duelCallRate"] = float(m["duelCalls"]) / float(maxi(1, resps))
+		m["raidRate"] = float(m["raidCount"]) / float(maxi(1, plays))
+		m["topBarRate"] = float(m["topBarPlays"]) / float(maxi(1, plays))
+		m["samples"] = plays + resps
+	return mem
+
+
 static func get_public_view(s: Dictionary, pid: String) -> Dictionary:
 	var me := get_player(s, pid)
 	var revealed: bool = s["phase"] != "CARD_SELECTION" and s["phase"] != "MONEY_DISTRIBUTION"
@@ -925,6 +1003,7 @@ static func get_public_view(s: Dictionary, pid: String) -> Dictionary:
 		"playedCards": Util.clone(s["playedCards"]) if revealed else [],
 		"extraMoneyCard": Util.clone(s["extraMoneyCard"]),
 		"moneyDeckCount": s["moneyDeck"].size(), "unseen": unseen, "negotiation": null,
+		"tableMemory": _compute_table_memory(s),
 	}
 	if neg != null:
 		view["negotiation"] = {

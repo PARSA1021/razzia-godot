@@ -186,6 +186,11 @@ func _make_chip(pid: String, is_me: bool) -> Control:
 		for pl in state.get("players", []):
 			if pl["id"] == pid and pl.get("personality") != null and not pl.get("isHuman", false):
 				c.personality = str(pl["personality"])
+		var pinfo := Characters.info(c.personality)
+		var tell := Characters.tell_for(c.player_name, c.personality)
+		var plbl := str(pinfo.get("label", ""))
+		if tell != "":
+			c.tooltip_text = ("%s · %s\n%s: %s" % [c.player_name, plbl, tr("성향"), tell]) if plbl != "" else ("%s\n%s: %s" % [c.player_name, tr("성향"), tell])
 	chips[pid] = c
 	c.set_money(0)
 	return c

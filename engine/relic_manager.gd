@@ -394,7 +394,16 @@ static func init_boss(s: Dictionary, ascension: int = 0) -> void:
 	var bp: Dictionary = pool[idx]
 	var primary: String = str(BOSS_TRICK_BY_NAME.get(str(bp.get("name", "")), BOSS_TRICK_ORDER[idx % BOSS_TRICK_ORDER.size()]))
 	var secondary: String = BOSS_TRICK_ORDER[(BOSS_TRICK_ORDER.find(primary) + 1) % BOSS_TRICK_ORDER.size()]
-	s["boss"] = {"id": str(bp["id"]), "name": str(bp.get("name", "")), "trick": primary, "trick2": secondary, "duelBonus": 0}
+	s["boss"] = {
+		"id": str(bp["id"]),
+		"name": str(bp.get("name", "")),
+		"trick": primary,
+		"trick2": secondary,
+		"duelBonus": 0,
+		"targetBarId": "",
+		"bounty": BOSS_BOUNTY,
+		"stunnedRounds": 0,
+	}
 
 
 static func boss_duel_bonus(s: Dictionary, pid: String) -> int:
@@ -471,6 +480,20 @@ static func _apply_boss_trick(s: Dictionary, boss_pid: String, kind: String, str
 	return true
 
 
+static func _pick_boss_target_bar(s: Dictionary, rnd: int) -> String:
+	var active: Array = []
+	for b in s.get("bars", []):
+		if bool(b.get("active", false)):
+			active.append(b)
+	if active.is_empty():
+		return ""
+	active.sort_custom(func(a, b): return int(a.get("money", 0)) > int(b.get("money", 0)))
+	var pool_n := mini(2, active.size())
+	var seed_v := int(s.get("config", {}).get("seed", 1))
+	var idx := absi(seed_v * 13 + rnd * 17) % pool_n
+	return str(active[idx].get("id", ""))
+
+
 static func _boss_round_start(s: Dictionary) -> void:
 	if not has_boss(s):
 		return
@@ -480,6 +503,7 @@ static func _boss_round_start(s: Dictionary) -> void:
 	var act := act_for(s)
 	var rnd := int(s.get("round", 1))
 	boss["duelBonus"] = 0
+	boss["targetBarId"] = ""
 	if rnd <= 1 and int(prm["boss_cash"]) > 0:
 		_grant_bonus_cash(s, bpid, int(prm["boss_cash"]), "", "boss", "BOSS_STAKE")
 	if int(s.get("act", 0)) != act:
@@ -489,6 +513,25 @@ static func _boss_round_start(s: Dictionary) -> void:
 			"title_ko": info["title_ko"], "title_en": info["title_en"], "desc_ko": info["desc_ko"], "desc_en": info["desc_en"]})
 	if act < int(prm["trick_start_act"]) or rnd < 2:
 		return
+	# If the boss was countered last round, skip this round's tricks (counter-play reward!)
+	if int(boss.get("stunnedRounds", 0)) > 0:
+		boss["stunnedRounds"] = int(boss["stunnedRounds"]) - 1
+		return
+	# Telegraph the boss's target venue and counter-play bounty before players pick cards
+	var t_bar := _pick_boss_target_bar(s, rnd)
+	var raw_bounty := BOSS_BOUNTY + (10000 if act >= 3 else 0) + (5000 if int(prm["level"]) >= 5 else 0)
+	var bounty := mini(35000, raw_bounty)
+	boss["targetBarId"] = t_bar
+	boss["bounty"] = bounty
+	if t_bar != "":
+		_emit_raw(s, "BOSS_TELEGRAPH", {
+			"bossId": bpid,
+			"bossName": str(boss.get("name", "")),
+			"barId": t_bar,
+			"bounty": bounty,
+			"title_ko": "보스 표적 예고",
+			"title_en": "Boss Target Telegraph",
+		})
 	var kinds: Array = [str(boss["trick"])]
 	if int(prm["tricks"]) >= 2:
 		kinds.append(str(boss["trick2"]))
@@ -740,8 +783,21 @@ static func _check_boss_takedown(s: Dictionary, winner_id: String, loser_id: Str
 	var prm := ascension_params(int(s.get("ascension", 0)))
 	if int(s.get("act", 1)) < int(prm["trick_start_act"]):
 		return
+	var boss: Dictionary = s["boss"]
+	var is_counter := (bar_id != "" and bar_id == str(boss.get("targetBarId", "")))
+	var pay := int(boss.get("bounty", BOSS_BOUNTY)) if is_counter else BOSS_BOUNTY
 	s["bossDefeated"] = true
-	_grant_bonus_cash(s, winner_id, BOSS_BOUNTY, bar_id, "boss_bounty", "BOSS_TAKEDOWN")
+	_grant_bonus_cash(s, winner_id, pay, bar_id, "boss_bounty", "BOSS_COUNTER" if is_counter else "BOSS_TAKEDOWN")
+	if is_counter:
+		boss["targetBarId"] = ""
+		boss["stunnedRounds"] = 1
+		_emit_raw(s, "BOSS_COUNTERED", {
+			"winnerId": winner_id,
+			"bossId": loser_id,
+			"bossName": str(boss.get("name", "")),
+			"barId": bar_id,
+			"bounty": pay,
+		})
 
 
 static func _check_vendetta_bounty(s: Dictionary, winner_id: String, loser_id: String, bar_id: String) -> void:

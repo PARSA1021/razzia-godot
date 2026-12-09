@@ -165,6 +165,26 @@ func _play_event(ev: Dictionary) -> void:
 				await hb_act.finished
 			elif act_n >= 2:
 				_toast("%s · %s" % [act_title, act_desc], 2.4)
+		"BOSS_TELEGRAPH":
+			var bt_bar: String = str(ev.get("barId", ""))
+			var bt_boss: String = str(ev.get("bossName", ""))
+			var bt_bounty: int = int(ev.get("bounty", 20000))
+			for id in bar_order:
+				bar_views[id].set_boss_target("", 0)
+			if bt_bar != "" and bar_views.has(bt_bar):
+				bar_views[bt_bar].set_boss_target(bt_boss, bt_bounty)
+				if not Settings.reduce_motion:
+					bar_views[bt_bar].pulse(0.55)
+			_toast(tr("[보스 예고] %s · %s 표적 · 저지 시 +%s") % [bt_boss, T.bar_name(bt_bar), T.money(bt_bounty)], 3.0)
+		"BOSS_COUNTERED":
+			var cw_id: String = str(ev.get("winnerId", ""))
+			var cb_bar: String = str(ev.get("barId", ""))
+			var cb_name: String = str(ev.get("bossName", ""))
+			var cb_bounty: int = int(ev.get("bounty", 20000))
+			if cb_bar != "" and bar_views.has(cb_bar):
+				bar_views[cb_bar].set_boss_target("", 0)
+			Audio.play("relic_chime")
+			_toast(tr("[보스 저지!] %s이(가) %s 제압 · +%s (다음 라운드 반칙 차단)") % [_nm(cw_id), cb_name, T.money(cb_bounty)], 3.2)
 		"BOSS_TRICK":
 			Audio.play("gavel")
 			var b_pid: String = str(ev.get("bossId", ""))
@@ -300,6 +320,7 @@ func _ev_round_started(ev: Dictionary) -> void:
 	for id in bar_views:
 		bar_views[id].clear_minis()
 		bar_views[id].set_extra(0, "")
+		bar_views[id].set_boss_target("", 0)
 	_drop_held_extra()
 	if _compact_duel != null and is_instance_valid(_compact_duel):
 		_compact_duel.queue_free()

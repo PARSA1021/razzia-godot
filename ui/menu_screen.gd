@@ -22,7 +22,7 @@ signal continue_requested(slot)
 signal tutorial_requested(config)     # Sal's tutorial, then a real game with this config
 
 var player_count := 4
-var difficulty := "NORMAL"
+var difficulty := "ADAPTIVE"
 var game_mode := "CLASSIC"
 var ascension := 0
 var save_slot := 0                   # 0 = not chosen yet: the first empty slot (see _default_slot)
@@ -545,12 +545,12 @@ func _build_card() -> Control:
 	_rule_hint.autowrap_mode = TextServer.AUTOWRAP_WORD
 	pr.add_child(_rule_hint)
 	v.add_child(pr)
-	var dkeys := ["EASY", "NORMAL", "HARD"]
+	var dkeys := ["ADAPTIVE", "EASY", "NORMAL", "HARD"]
 	var dhint := W.label(_diff_hint(difficulty), 13, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 500)
 	dhint.autowrap_mode = TextServer.AUTOWRAP_WORD
-	v.add_child(_row("라이벌 수준", W.segmented(["쉬움", "보통", "어려움"], maxi(0, dkeys.find(difficulty)), func(i):
+	v.add_child(_row("라이벌 수준", W.segmented([T.t("적응형"), T.t("쉬움"), T.t("보통"), T.t("어려움")], maxi(0, dkeys.find(difficulty)), func(i):
 		difficulty = dkeys[i]
-		dhint.text = _diff_hint(difficulty), 16)))
+		dhint.text = _diff_hint(difficulty), 15)))
 	v.add_child(dhint)
 	var mode_hint := W.label(T.t("정통 1920s 시카고 룰"), 13, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 500)
 	mode_hint.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -709,10 +709,17 @@ func _config() -> Dictionary:
 	var names: Array = [Settings.seat_name()]
 	for i in range(player_count - 1):
 		names.append(T.AI_NAMES[i % T.AI_NAMES.size()])
+	var eff_diff := difficulty
+	var ai_diffs: Array = []
+	if difficulty == "ADAPTIVE":
+		eff_diff = "NORMAL"
+		ai_diffs = Rec.adaptive_profile(player_count - 1).get("seats", [])
 	var cfg := {
 		"playerCount": player_count, "seed": int(Time.get_unix_time_from_system()) & 0x7fffffff,
-		"humanPlayerId": "P1", "names": names, "aiDifficulty": difficulty, "slot": save_slot,
+		"humanPlayerId": "P1", "names": names, "aiDifficulty": eff_diff, "slot": save_slot,
 	}
+	if not ai_diffs.is_empty():
+		cfg["aiDifficulties"] = ai_diffs
 	if game_mode == "RELIC":
 		cfg["relics"] = []
 		cfg["ascension"] = ascension
@@ -1109,12 +1116,16 @@ func _sound_hint() -> String:
 
 static func _diff_hint(d: String) -> String:
 	match d:
+		"ADAPTIVE":
+			var prof := Rec.adaptive_profile(5)
+			var tier_lbl: String = str(prof["label_en" if Settings.language == "en" else "label_ko"])
+			return T.t("적응형 (추천) — 최근 전적에 맞춰 라이벌 수준을 자동 조절 · 현재: %s") % tier_lbl
 		"EASY":
-			return "쉬움 — 실수가 잦고 제안을 쉽게 받아줘요. 처음 하거나 규칙을 익힐 때 좋아요."
+			return T.t("쉬움 — 실수가 잦고 제안을 쉽게 받아줘요. 처음 하거나 규칙을 익힐 때 좋아요.")
 		"HARD":
-			return "어려움 — 실수 없이 확률을 계산하고 과감하게 승부해요. 익숙한 사람용."
+			return T.t("어려움 — 실수 없이 확률을 계산하고 과감하게 승부해요. 익숙한 사람용.")
 		_:
-			return "보통 — 균형 잡힌 상대. 가끔 실수해요."
+			return T.t("보통 — 균형 잡힌 상대. 가끔 실수해요.")
 
 
 ## B / Esc closes the panel on top (settings, slot list, overwrite question, custom game, tutorial ask), like the help and records screens

@@ -70,6 +70,51 @@ static func today_key() -> String:
 	return "%04d%02d%02d" % [int(dt["year"]), int(dt["month"]), int(dt["day"])]
 
 
+## Computes an adaptive AI seat-difficulty mix from the player's recent 5-game history & win streak
+## so solo runs stay tense without snowball boredom or hopeless losing streaks.
+static func adaptive_profile(ai_count: int = 5) -> Dictionary:
+	var r := load_records()
+	var games := int(r.get("games", 0))
+	var streak := int(r.get("streak", 0))
+	var hist: Array = r.get("history", [])
+	var recent_n := mini(5, hist.size())
+	var recent_wins := 0
+	for i in range(recent_n):
+		var h = hist[i]
+		if h is Dictionary and int(h.get("rank", 99)) == 1:
+			recent_wins += 1
+	var win_rate := float(recent_wins) / float(maxi(1, recent_n))
+
+	var tier := "MID"
+	var label_ko := "치열한 테이블"
+	var label_en := "Competitive Table"
+	var pattern: Array = ["HARD", "NORMAL", "NORMAL", "EASY", "NORMAL", "HARD", "NORMAL"]
+
+	if (recent_n >= 3 and win_rate >= 0.60) or streak >= 2:
+		tier = "HIGH"
+		label_ko = "고수 테이블"
+		label_en = "Shark Table"
+		pattern = ["HARD", "HARD", "NORMAL", "HARD", "HARD", "NORMAL", "HARD"]
+	elif games < 2 or (recent_n >= 2 and recent_wins == 0):
+		tier = "LOW"
+		label_ko = "입문 테이블"
+		label_en = "Rookie Table"
+		pattern = ["NORMAL", "EASY", "NORMAL", "EASY", "EASY", "NORMAL", "EASY"]
+
+	var seats: Array = []
+	for i in range(maxi(1, ai_count)):
+		seats.append(pattern[i % pattern.size()])
+	return {
+		"tier": tier,
+		"label_ko": label_ko,
+		"label_en": label_en,
+		"seats": seats,
+		"recent_wins": recent_wins,
+		"recent_n": recent_n,
+		"streak": streak,
+	}
+
+
 static func load_records() -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return blank()
