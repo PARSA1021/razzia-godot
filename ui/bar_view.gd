@@ -395,29 +395,33 @@ func _draw_card_mode() -> void:
 		# Inner crisp gold ring
 		_sb(Color(0, 0, 0, 0), Color(T.GOLD, 0.85 + 0.15 * flash), 2.5 * k, 10.0 * k).draw(get_canvas_item(), Rect2(-2 * k, -2 * k, w + 4 * k, vh + 4 * k))
 
-	# 3. Refined Speakeasy Venue Plaque (subtle jewel-tone rim, zero neon box clutter)
-	var base_frame_col: Color = Color(col, 0.85) if not highlight else col.lightened(0.35)
-	_sb(Color("110d09f2"), base_frame_col, maxf(1.8, 2.4 * k), 9.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, vh))
+	# 3. Refined Speakeasy Art Deco Venue Plaque (echoes ZOCARI card-back gold double frame)
+	var base_frame_col: Color = T.GOLD.lerp(col, 0.35) if not highlight else col.lightened(0.35)
+	_sb(Color("110d09f2"), base_frame_col, maxf(1.6, 2.2 * k), 8.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, vh))
+	W.draw_deco_corners(self, Vector2(w, vh), Color(T.GOLD, 0.72), 10.0 * k, 4.5 * k, false, maxf(1.0, 1.2 * k))
 
-	# 4. Refined Dark-Glass Venue Header with Top Jewel-Tone Accent Rail
-	var header_rect := Rect2(4.0 * k, 4.0 * k, w - 8.0 * k, 26.0 * k)
-	draw_rect(header_rect, Color(col, 0.22).darkened(0.55))
-	draw_rect(Rect2(header_rect.position.x, header_rect.position.y, header_rect.size.x, 4.0 * k), col)
-	draw_line(Vector2(6 * k, header_rect.end.y), Vector2(w - 6 * k, header_rect.end.y), Color(col, 0.55), maxf(1.0, 1.2 * k))
+	# 4. Art Deco Marquee Header (double brass-gold frame + jewel-tone club rail + double diamonds)
+	var header_rect := Rect2(5.5 * k, 5.5 * k, w - 11.0 * k, 24.5 * k)
+	draw_rect(header_rect, Color(col, 0.16).darkened(0.68))
+	draw_rect(Rect2(header_rect.position.x, header_rect.position.y, header_rect.size.x, 3.0 * k), col)
+	draw_rect(header_rect, Color(T.GOLD, 0.62), false, maxf(1.0, 1.1 * k))
+	draw_line(Vector2(header_rect.position.x, header_rect.end.y + 1.8 * k), Vector2(header_rect.end.x, header_rect.end.y + 1.8 * k), Color(col, 0.45), maxf(0.8, 1.0 * k))
 
 	var tf := T.font("title", 800)
-	var fit := T.fit_bar_name(bar_id, tf, int(T.fs(14.0 * k, 1.35)), int(minf(14.0 * k, T.fs(11.0 * k, 1.35))), w - 34.0 * k)
+	var fit := T.fit_bar_name(bar_id, tf, int(T.fs(13.8 * k, 1.35)), int(minf(13.8 * k, T.fs(10.8 * k, 1.35))), w - 36.0 * k)
 	var hs: int = fit["px"]
 	var title: String = fit["text"]
 	var tw := tf.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, hs).x
 	T.note_text(self, hs, title)
 
-	var mid_y := 18.5 * k
-	_draw_deco_diamond(Vector2(13 * k, mid_y), 3.4 * k, col.lightened(0.25))
-	_draw_deco_diamond(Vector2(w - 13 * k, mid_y), 3.4 * k, col.lightened(0.25))
+	var mid_y := header_rect.position.y + header_rect.size.y * 0.56
+	_draw_deco_diamond(Vector2(14.5 * k, mid_y), 3.6 * k, Color(T.GOLD, 0.90))
+	_draw_deco_diamond(Vector2(14.5 * k, mid_y), 1.9 * k, col.lightened(0.2))
+	_draw_deco_diamond(Vector2(w - 14.5 * k, mid_y), 3.6 * k, Color(T.GOLD, 0.90))
+	_draw_deco_diamond(Vector2(w - 14.5 * k, mid_y), 1.9 * k, col.lightened(0.2))
 
-	draw_string(tf, Vector2((w - tw) / 2.0 + 1, 23.0 * k + 1), title, HORIZONTAL_ALIGNMENT_LEFT, -1, hs, Color(0, 0, 0, 0.9))
-	draw_string(tf, Vector2((w - tw) / 2.0, 23.0 * k), title, HORIZONTAL_ALIGNMENT_LEFT, -1, hs, Color("fff7e6"))
+	draw_string(tf, Vector2((w - tw) / 2.0 + 1, header_rect.end.y - 5.5 * k + 1), title, HORIZONTAL_ALIGNMENT_LEFT, -1, hs, Color(0, 0, 0, 0.92))
+	draw_string(tf, Vector2((w - tw) / 2.0, header_rect.end.y - 5.5 * k), title, HORIZONTAL_ALIGNMENT_LEFT, -1, hs, Color("fff7e6"))
 
 	# 5. Recessed Poster Artwork Window (reduced to elevate pot hierarchy)
 	var vault_h := 66.0 * k
@@ -457,11 +461,12 @@ func _draw_card_mode() -> void:
 		_text(hot_txt, Vector2(pill_rect.position.x, pill_rect.position.y + pill_h * 0.76), hf, 11.0 * k, T.GOLD, pill_w, HORIZONTAL_ALIGNMENT_CENTER)
 
 	# 6. Casino Vault / Pot Plaque (Headline Pot Amount + Money Clip Badge)
-	_sb(Color("0d0a07"), Color(T.BRASS, 0.75), maxf(1.0, 1.4 * k), 5.0 * k).draw(get_canvas_item(), vault_rect)
-	draw_rect(vault_rect.grow(-2.0 * k), Color(col, 0.15))
+	_sb(Color("0d0a07"), Color(T.GOLD, 0.78), maxf(1.0, 1.3 * k), 3.5 * k).draw(get_canvas_item(), vault_rect)
+	draw_rect(vault_rect.grow(-2.0 * k), Color(col, 0.13))
 
-	# Vault top accent line
-	draw_line(Vector2(vault_rect.position.x + 4 * k, vault_rect.position.y + 1), Vector2(vault_rect.end.x - 4 * k, vault_rect.position.y + 1), Color(T.GOLD, 0.5), maxf(1.0, k))
+	# Vault double Art Deco top accent line (club jewel + gold hairline)
+	draw_line(Vector2(vault_rect.position.x + 2 * k, vault_rect.position.y + 1.5 * k), Vector2(vault_rect.end.x - 2 * k, vault_rect.position.y + 1.5 * k), Color(col, 0.80), maxf(1.2, 1.8 * k))
+	draw_line(Vector2(vault_rect.position.x + 4 * k, vault_rect.position.y + 4.0 * k), Vector2(vault_rect.end.x - 4 * k, vault_rect.position.y + 4.0 * k), Color(T.GOLD, 0.45), maxf(0.8, 0.9 * k))
 
 	# Pot Amount: Steam Deck 28px Headline tier
 	var mf := T.font("money", 800)

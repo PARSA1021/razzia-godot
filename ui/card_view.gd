@@ -175,109 +175,132 @@ static func _on_color_ink(col: Color) -> Color:
 	return Color("100c07") if col.get_luminance() > 0.40 else Color("fff8eb")
 
 
-## ----- full face (hand / big) — Luxury Full-Bleed 1920s Playing Card -----
+## ----- full face (hand / big) — 1920s Art Deco Plaque + Playing-Card Corner Index -----
 func _draw_face(w: float, h: float) -> void:
 	var k := w / 130.0
 	var col := T.bar_color(card["barId"])
 	var razzia := is_razzia()
-	var on_col := _on_color_ink(col)
-	var rad := 10.0 * k
+	var rad := 8.5 * k
 
 	# 1. Soft elevated drop shadow
 	var sh := 4.5 * k + 10.0 * k * lift
 	_sb(Color(0, 0, 0, 0.50 + 0.12 * lift), Color(0, 0, 0, 0), 0, rad).draw(get_canvas_item(), Rect2(2.5 * k + 3.0 * k * lift, sh, w, h))
 	if lift > 0.01:
-		_sb(Color(0, 0, 0, 0.22 * lift), Color(0, 0, 0, 0), 0, 14.0 * k).draw(get_canvas_item(), Rect2(-3.0 * k, sh + 3.0 * k, w + 8.0 * k, h + 6.0 * k))
+		_sb(Color(0, 0, 0, 0.22 * lift), Color(0, 0, 0, 0), 0, 13.0 * k).draw(get_canvas_item(), Rect2(-3.0 * k, sh + 3.0 * k, w + 8.0 * k, h + 6.0 * k))
 
-	# 2. Card base material: Warm vintage ivory-gold frame (Gambler) vs Matte obsidian & brushed platinum (Police)
-	var base_bg := Color("0d1016") if razzia else Color("17120c")
-	var rim_col := Color("c8d4e3") if razzia else Color("e8d8b5")
-	_sb(base_bg, rim_col, maxf(1.8, 2.6 * k), rad).draw(get_canvas_item(), Rect2(0, 0, w, h))
+	# 2. Card stock & outer rim matching the ZOCARI Art Deco deck back
+	var base_bg := Color("0c0f15") if razzia else Color("14100b")
+	var rim_col := Color("cfd9e6") if razzia else Color("d8b773")
+	_sb(base_bg, rim_col, maxf(1.6, 2.4 * k), rad).draw(get_canvas_item(), Rect2(0, 0, w, h))
 
-	# 3. Full-bleed artwork filling the card face (eliminates clunky nested-box look)
+	# 3. Full-bleed artwork (upper ~78% completely unobstructed)
 	var art := Rect2(3.5 * k, 3.5 * k, w - 7.0 * k, h - 7.0 * k)
 	var tex: Texture2D = T.art("razzia", str(card.get("barId", ""))) if razzia else T.art("zocker", str(card["barId"]))
 	if tex != null:
-		T.draw_cover(self, tex, art, 0.32)
+		T.draw_cover(self, tex, art, 0.28)
 	else:
 		_draw_art_fallback(art, col, razzia, k)
 
-	# 4. Cinematic soft top & bottom gradient scrims so typography floats cleanly without harsh boxes
-	var top_scrim := Rect2(art.position.x, art.position.y, art.size.x, 42.0 * k)
-	var top_dark := Color(0.04, 0.05, 0.09, 0.88) if razzia else Color(0.06, 0.04, 0.02, 0.84)
-	draw_polygon(
-		PackedVector2Array([top_scrim.position, Vector2(top_scrim.end.x, top_scrim.position.y), top_scrim.end, Vector2(top_scrim.position.x, top_scrim.end.y)]),
-		PackedColorArray([top_dark, top_dark, Color(top_dark, 0.0), Color(top_dark, 0.0)]))
-
-	var bot_scrim := Rect2(art.position.x, art.end.y - 62.0 * k, art.size.x, 62.0 * k)
-	var bot_dark := Color(0.04, 0.05, 0.09, 0.94) if razzia else Color(0.06, 0.04, 0.02, 0.92)
+	# Soft bottom transition scrim right behind the nameplate (no heavy top banner obscuring art)
+	var pq_h := 38.0 * k
+	var bot_scrim := Rect2(art.position.x, art.end.y - pq_h - 18.0 * k, art.size.x, pq_h + 18.0 * k)
+	var bot_dark := Color(0.05, 0.03, 0.05, 0.88) if razzia else Color(0.05, 0.04, 0.02, 0.85)
 	draw_polygon(
 		PackedVector2Array([bot_scrim.position, Vector2(bot_scrim.end.x, bot_scrim.position.y), bot_scrim.end, Vector2(bot_scrim.position.x, bot_scrim.end.y)]),
 		PackedColorArray([Color(bot_dark, 0.0), Color(bot_dark, 0.0), bot_dark, bot_dark]))
 
-	# 5. Subtle venue jewel-tone accent strip along the top edge (clean, refined color coding)
-	var hf := T.font("title", 800)
+	# Inner Art Deco hairline & top-right corner bracket echoing ZOCARI card back
+	var inner_col := Color("c8342d", 0.72) if razzia else Color(T.GOLD, 0.52)
+	draw_rect(art, inner_col, false, maxf(1.0, 1.2 * k))
+	var tr_o := Vector2(art.end.x - 4.0 * k, art.position.y + 4.0 * k)
+	var corner_col := Color("f0d284", 0.85) if razzia else Color(T.GOLD, 0.78)
+	draw_line(tr_o, tr_o + Vector2(-12.0 * k, 0), corner_col, maxf(1.0, 1.3 * k), true)
+	draw_line(tr_o, tr_o + Vector2(0, 12.0 * k), corner_col, maxf(1.0, 1.3 * k), true)
+	var tr_dot := tr_o + Vector2(-4.0 * k, 4.0 * k)
+	_draw_deco_diamond(tr_dot, 2.2 * k, corner_col)
+
+	# 4. Top-Left Playing-Card Corner Index (always readable even when fanned/overlapped)
 	if razzia:
-		# Police card: sleek brushed-platinum inner hairline + crimson wax-seal RAID ribbon across top
-		draw_rect(art, Color(Color("c8d4e3"), 0.45), false, maxf(1.0, 1.2 * k))
-		var raid_ribbon := Rect2(art.position.x, art.position.y + 4.0 * k, art.size.x, 22.0 * k)
-		draw_rect(raid_ribbon, Color("7d181ce8"))
-		draw_line(Vector2(raid_ribbon.position.x, raid_ribbon.position.y), Vector2(raid_ribbon.end.x, raid_ribbon.position.y), Color(T.GOLD, 0.85), maxf(1.0, 1.2 * k))
-		draw_line(Vector2(raid_ribbon.position.x, raid_ribbon.end.y), Vector2(raid_ribbon.end.x, raid_ribbon.end.y), Color(T.GOLD, 0.85), maxf(1.0, 1.2 * k))
+		# Police crest: compact crimson-gold shield badge + bottom club-color target stripe
+		var cr := Rect2(art.position.x + 3.5 * k, art.position.y + 3.5 * k, 25.0 * k, 27.0 * k)
+		_sb(Color("7a1317f2"), Color("f2cf78"), maxf(1.2, 1.5 * k), 3.0 * k).draw(get_canvas_item(), cr)
+		draw_rect(Rect2(cr.position.x + 1.5 * k, cr.end.y - 4.5 * k, cr.size.x - 3.0 * k, 3.0 * k), col)
 		var p_icon: Texture2D = T.police_icon()
 		if p_icon != null:
-			draw_texture_rect(p_icon, Rect2(raid_ribbon.position.x + 6.0 * k, raid_ribbon.position.y + 3.5 * k, 15.0 * k, 15.0 * k), false, Color("f6d97e"))
-			draw_texture_rect(p_icon, Rect2(raid_ribbon.end.x - 21.0 * k, raid_ribbon.position.y + 3.5 * k, 15.0 * k, 15.0 * k), false, Color("f6d97e"))
+			draw_texture_rect(p_icon, Rect2(cr.position.x + 4.5 * k, cr.position.y + 3.0 * k, 16.0 * k, 16.0 * k), false, Color("ffe28a"))
 		else:
-			_draw_police_star(Vector2(raid_ribbon.position.x + 13.0 * k, raid_ribbon.position.y + 11.0 * k), 4.5 * k, Color("f6d97e"))
-			_draw_police_star(Vector2(raid_ribbon.end.x - 13.0 * k, raid_ribbon.position.y + 11.0 * k), 4.5 * k, Color("f6d97e"))
+			_draw_police_star(Vector2(cr.position.x + cr.size.x * 0.5, cr.position.y + 11.0 * k), 6.2 * k, Color("ffe28a"))
+	else:
+		# Gambler crest: compact obsidian Art Deco jewel frame with club icon
+		var cr := Rect2(art.position.x + 3.5 * k, art.position.y + 3.5 * k, 23.0 * k, 23.0 * k)
+		_sb(Color("120e0ae8"), col, maxf(1.3, 1.7 * k), 3.0 * k).draw(get_canvas_item(), cr)
+		draw_rect(cr.grow(-2.2 * k), Color(T.GOLD, 0.52), false, maxf(0.8, 0.9 * k))
+		var v_icon: Texture2D = T.venue_icon(str(card.get("barId", "")))
+		if v_icon != null:
+			draw_texture_rect(v_icon, Rect2(cr.position.x + 4.0 * k, cr.position.y + 4.0 * k, 15.0 * k, 15.0 * k), false, col.lightened(0.32))
+		else:
+			_draw_deco_diamond(cr.get_center(), 5.5 * k, col.lightened(0.25))
+
+	# 5. Unified Bottom Art Deco Nameplate Plaque (Club Name + Role + Integrated Die Chamber)
+	var pq := Rect2(art.position.x + 1.0 * k, art.end.y - pq_h - 1.0 * k, art.size.x - 2.0 * k, pq_h)
+	var pq_bg := Color("15090cf5") if razzia else Color("120e0af2")
+	var pq_border := Color("eac671", 0.90) if razzia else Color(T.GOLD, 0.80)
+	_sb(pq_bg, pq_border, maxf(1.0, 1.3 * k), 3.0 * k).draw(get_canvas_item(), pq)
+
+	# Bold jewel-tone club rail along plaque top + far-left club anchor bar
+	draw_rect(Rect2(pq.position.x + 1.0 * k, pq.position.y + 1.0 * k, pq.size.x - 2.0 * k, 3.0 * k), col)
+	draw_line(Vector2(pq.position.x + 1.0 * k, pq.position.y + 4.5 * k), Vector2(pq.end.x - 1.0 * k, pq.position.y + 4.5 * k), Color(T.GOLD, 0.55), maxf(0.8, 0.9 * k))
+	draw_rect(Rect2(pq.position.x + 1.0 * k, pq.position.y + 4.0 * k, 4.0 * k, pq.size.y - 5.0 * k), col)
+
+	# Right chamber: integrated casino die separated by a crisp gold Art Deco rule
+	var die_sz := 27.0 * k
+	var div_x := pq.end.x - die_sz - 7.0 * k
+	draw_line(Vector2(div_x, pq.position.y + 5.5 * k), Vector2(div_x, pq.end.y - 3.0 * k), Color(T.GOLD, 0.58), maxf(1.0, 1.1 * k))
+	var die_rect := Rect2(div_x + 3.5 * k, pq.position.y + 4.5 * k + (pq.size.y - 5.5 * k - die_sz) * 0.5, die_sz, die_sz)
+	if razzia:
+		_draw_die_police(die_rect, int(card["dieSymbol"]), k * 0.92, T.DANGER)
+	else:
+		_draw_die(die_rect, int(card["dieSymbol"]), k * 0.92)
+
+	# Left chamber: crisp 2-tier Art Deco typography
+	var hf := T.font("title", 800)
+	var uf := T.font("ui", 800)
+	var tx := pq.position.x + 6.5 * k
+	var tw := maxf(24.0 * k, div_x - tx - 2.5 * k)
+	if razzia:
+		# Upper crimson micro-banner: "경찰 단속"
+		var r_strip := Rect2(pq.position.x + 5.0 * k, pq.position.y + 4.5 * k, maxf(10.0, div_x - (pq.position.x + 5.0 * k)), 14.0 * k)
+		draw_rect(r_strip, Color("721419e0"))
 		var r_hdr := T.t("경찰 단속")
-		var r_px := int(round(T.fs(11.5 * k, 1.35)))
-		while r_px > int(round(8.5 * k)) and hf.get_string_size(r_hdr, HORIZONTAL_ALIGNMENT_LEFT, -1, r_px).x > raid_ribbon.size.x - 46.0 * k:
+		var r_px := int(round(T.fs(9.8 * k, 1.3)))
+		while r_px > int(round(8.0 * k)) and uf.get_string_size(r_hdr, HORIZONTAL_ALIGNMENT_LEFT, -1, r_px).x > tw - 4.0 * k:
 			r_px -= 1
 		T.note_text(self, r_px, r_hdr)
-		draw_string(hf, Vector2(raid_ribbon.position.x + 23.0 * k, raid_ribbon.position.y + 16.0 * k), r_hdr, HORIZONTAL_ALIGNMENT_CENTER, raid_ribbon.size.x - 46.0 * k, r_px, Color("fff6de"))
-	else:
-		# Gambler card: refined jewel-tone top accent bar + clean floating venue nameplate
-		draw_rect(Rect2(art.position.x, art.position.y, art.size.x, 4.5 * k), col)
-		draw_rect(art, Color(col, 0.55), false, maxf(1.0, 1.4 * k))
-		var v_icon: Texture2D = T.venue_icon(str(card.get("barId", "")))
-		var ty := art.position.y + 21.5 * k
-		if v_icon != null:
-			draw_texture_rect(v_icon, Rect2(art.position.x + 6.0 * k, art.position.y + 8.5 * k, 15.0 * k, 15.0 * k), false, col.lightened(0.28))
-		var fit := T.fit_bar_name(str(card["barId"]), hf, int(round(T.fs(12.5 * k, 1.4))), int(round(9.0 * k)), art.size.x - 32.0 * k)
-		T.note_text(self, fit["px"], fit["text"])
-		draw_string(hf, Vector2(art.position.x + 23.0 * k + 1, ty + 1), fit["text"], HORIZONTAL_ALIGNMENT_CENTER, art.size.x - 30.0 * k, int(fit["px"]), Color(0, 0, 0, 0.92))
-		draw_string(hf, Vector2(art.position.x + 23.0 * k, ty), fit["text"], HORIZONTAL_ALIGNMENT_CENTER, art.size.x - 30.0 * k, int(fit["px"]), Color("fff7e6"))
-
-	# 6. Bottom overlay: Crisp Casino Die (bottom-right) + Clean Role / Venue Badge (bottom-left)
-	var die_sz := 32.0 * k
-	var die_rect := Rect2(w - die_sz - 8.0 * k, h - die_sz - 8.0 * k, die_sz, die_sz)
-	if razzia:
-		_draw_die_police(die_rect, int(card["dieSymbol"]), k, T.DANGER)
-	else:
-		_draw_die(die_rect, int(card["dieSymbol"]), k)
-
-	var left_w := die_rect.position.x - 14.0 * k
-	if razzia:
-		# Police card bottom-left: Venue target jewel-tone pill so you immediately see which bar is targeted
-		var pill := Rect2(8.0 * k, h - 34.0 * k, left_w, 24.0 * k)
-		_sb(col, Color(0, 0, 0, 0.6), maxf(1.0, k), 6.0 * k).draw(get_canvas_item(), pill)
-		var fit_r := T.fit_bar_name(str(card["barId"]), hf, int(round(T.fs(10.8 * k, 1.3))), int(round(8.0 * k)), pill.size.x - 8.0 * k)
+		draw_string(uf, Vector2(tx, r_strip.position.y + 10.8 * k), r_hdr, HORIZONTAL_ALIGNMENT_CENTER, tw, r_px, Color("ffe38e"))
+		# Lower primary target club name
+		var fit_r := T.fit_bar_name(str(card["barId"]), hf, int(round(T.fs(11.4 * k, 1.35))), int(round(8.2 * k)), tw)
 		T.note_text(self, fit_r["px"], fit_r["text"])
-		draw_string(hf, Vector2(pill.position.x + 4.0 * k, pill.position.y + 16.5 * k), fit_r["text"], HORIZONTAL_ALIGNMENT_CENTER, pill.size.x - 8.0 * k, int(fit_r["px"]), on_col)
+		draw_string(hf, Vector2(tx, pq.end.y - 5.2 * k), fit_r["text"], HORIZONTAL_ALIGNMENT_CENTER, tw, int(fit_r["px"]), Color("fff7e6"))
 	else:
-		# Gambler card bottom-left: Sleek jewel-tone dot + clean role caption
-		var pill := Rect2(8.0 * k, h - 32.0 * k, left_w, 22.0 * k)
-		_sb(Color(0.08, 0.06, 0.04, 0.80), Color(col, 0.85), maxf(1.0, 1.3 * k), 11.0 * k).draw(get_canvas_item(), pill)
-		draw_circle(Vector2(pill.position.x + 10.0 * k, pill.position.y + pill.size.y * 0.5), 4.0 * k, col)
-		var gf := T.font("ui", 800)
+		# Upper primary club name
+		var fit := T.fit_bar_name(str(card["barId"]), hf, int(round(T.fs(11.8 * k, 1.35))), int(round(8.5 * k)), tw)
+		T.note_text(self, fit["px"], fit["text"])
+		draw_string(hf, Vector2(tx, pq.position.y + 18.8 * k), fit["text"], HORIZONTAL_ALIGNMENT_CENTER, tw, int(fit["px"]), Color("fff7e6"))
+		# Lower engraved role line flanked by tiny Art Deco diamonds
 		var g_text := T.t("도박꾼")
-		var g_sz := int(round(T.fs(11.0 * k, 1.3)))
-		while g_sz > int(round(8.5 * k)) and gf.get_string_size(g_text, HORIZONTAL_ALIGNMENT_LEFT, -1, g_sz).x > pill.size.x - 20.0 * k:
-			g_sz -= 1
-		T.note_text(self, g_sz, g_text)
-		draw_string(gf, Vector2(pill.position.x + 17.0 * k, pill.position.y + 15.0 * k), g_text, HORIZONTAL_ALIGNMENT_CENTER, pill.size.x - 20.0 * k, g_sz, Color("f6eedc"))
+		var g_px := int(round(T.fs(9.5 * k, 1.3)))
+		while g_px > int(round(8.0 * k)) and uf.get_string_size(g_text, HORIZONTAL_ALIGNMENT_LEFT, -1, g_px).x > tw - 16.0 * k:
+			g_px -= 1
+		var g_w := uf.get_string_size(g_text, HORIZONTAL_ALIGNMENT_LEFT, -1, g_px).x
+		var g_mid_x := tx + tw * 0.5
+		var g_mid_y := pq.end.y - 8.2 * k
+		_draw_deco_diamond(Vector2(g_mid_x - g_w * 0.5 - 5.5 * k, g_mid_y), 2.1 * k, Color(col.lightened(0.2), 0.9))
+		_draw_deco_diamond(Vector2(g_mid_x + g_w * 0.5 + 5.5 * k, g_mid_y), 2.1 * k, Color(col.lightened(0.2), 0.9))
+		T.note_text(self, g_px, g_text)
+		draw_string(uf, Vector2(tx, pq.end.y - 4.8 * k), g_text, HORIZONTAL_ALIGNMENT_CENTER, tw, g_px, Color("d2bc8c"))
+
+	# Re-stroke outer rim cleanly over edges so rounded card silhouette stays razor sharp
+	_sb(Color(0, 0, 0, 0), rim_col, maxf(1.6, 2.4 * k), rad).draw(get_canvas_item(), Rect2(0, 0, w, h))
 
 	# Tactile foil specular sheen on hovered / selected playable cards (event-driven, zero idle cost)
 	if interactive and (hovering or selected) and not locked:
@@ -296,6 +319,15 @@ func _draw_face(w: float, h: float) -> void:
 			Vector2(x4, h - 4.0 * k),
 		]), sheen_col)
 		draw_line(Vector2(8.0 * k, 4.0 * k), Vector2(w - 8.0 * k, 4.0 * k), Color(1.0, 0.96, 0.88, 0.42), maxf(1.0, 1.4 * k))
+
+
+func _draw_deco_diamond(center: Vector2, r: float, color: Color) -> void:
+	draw_colored_polygon(PackedVector2Array([
+		center + Vector2(0, -r),
+		center + Vector2(r * 0.78, 0),
+		center + Vector2(0, r),
+		center + Vector2(-r * 0.78, 0),
+	]), color)
 
 
 func _draw_police_star(center: Vector2, r: float, color: Color) -> void:
@@ -423,14 +455,16 @@ func _draw_mini_face(w: float, h: float) -> void:
 	else:
 		_draw_art_fallback(art, col, razzia, art.size.x / 130.0)
 	if razzia:
-		# Sleek burgundy-crimson RAID ribbon with gold police star across top of mini police cards
-		var sbh := maxf(8.5, art.size.y * 0.22)
-		draw_rect(Rect2(art.position.x, art.position.y, art.size.x, sbh), Color("7d181ce8"))
-		draw_line(Vector2(art.position.x, art.position.y + sbh), Vector2(art.end.x, art.position.y + sbh), Color(T.GOLD, 0.85), maxf(1.0, k))
-		_draw_police_star(Vector2(art.position.x + art.size.x * 0.5, art.position.y + sbh * 0.5), sbh * 0.38, Color("f6d97e"))
+		# Compact crimson-gold police star crest in top-left (leaves art unobstructed)
+		var m_cr := Rect2(art.position.x + 2.5 * k, art.position.y + 2.5 * k, maxf(14.0, 18.0 * k), maxf(14.0, 18.0 * k))
+		_sb(Color("7a1317f0"), Color("f2cf78"), maxf(1.0, 1.2 * k), 2.5 * k).draw(get_canvas_item(), m_cr)
+		_draw_police_star(m_cr.get_center(), m_cr.size.x * 0.33, Color("ffe28a"))
+		draw_rect(art, Color("c8342d", 0.65), false, maxf(1.0, 1.1 * k))
 	else:
-		draw_rect(Rect2(art.position.x, art.position.y, art.size.x, 3.5 * k), col)
-	var y1 := art.end.y + 3.0 * k
+		draw_rect(art, Color(T.GOLD, 0.48), false, maxf(1.0, 1.0 * k))
+	var y1 := art.end.y + 2.5 * k
+	# Crisp club-color Art Deco divider bar above mini nameplate
+	draw_rect(Rect2(3.0 * k, art.end.y, w - 6.0 * k, 2.2 * k), col)
 	var d := minf(r1, w * 0.4)
 	if razzia:
 		_draw_die_police(Rect2(w - 4.0 * k - d, y1, d, d), int(card["dieSymbol"]), k * 0.9, col)
