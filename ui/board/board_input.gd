@@ -258,7 +258,9 @@ func _set_hand(cards: Array, animate: bool) -> void:
 			tw.chain().tween_callback(func():
 				if is_instance_valid(cv):
 					cv.remove_meta("intro")
-					_layout_hand(true))
+					_layout_hand(true)
+					if cv.has_method("play_raid_entrance"):
+						cv.play_raid_entrance())
 			i += 1
 
 
@@ -273,9 +275,13 @@ func _deselect() -> void:
 	if selected_view != null and is_instance_valid(selected_view):
 		selected_view.selected = false
 	selected_view = null
+	for v in hand_views:
+		if is_instance_valid(v):
+			v.sibling_dim = false
 	_clear_bar_selection_highlights()
+	W.set_kind(confirm_btn, "primary", int(round(22.0 * u)))
 	confirm_btn.disabled = true
-	confirm_btn.text = "PICK A CARD"
+	confirm_btn.text = "PLAY"
 	_update_hint()
 	_layout_hand()
 
@@ -300,15 +306,18 @@ func _on_hand_pressed(cv: Control) -> void:
 	selected_view = cv
 	cv.selected = true
 	for v in hand_views:
-		if is_instance_valid(v) and v != cv:
-			v.hovering = false    # touch screens never send "mouse exit": avoid a lifted card getting stuck
+		if is_instance_valid(v):
+			if v != cv:
+				v.hovering = false    # touch screens never send "mouse exit": avoid a lifted card getting stuck
+			v.sibling_dim = (v != cv)
 	_clear_bar_selection_highlights()
 	var bid: String = str(cv.card.get("barId", ""))
 	if bar_views.has(bid) and is_instance_valid(bar_views[bid]):
 		bar_views[bid].highlight = true
-	confirm_btn.disabled = false
 	var is_rz: bool = cv.card.get("type", "") == "RAZZIA"
-	confirm_btn.text = "RAID" if is_rz else "PLAY CARD"
+	W.set_kind(confirm_btn, "danger" if is_rz else "primary", int(round(22.0 * u)))
+	confirm_btn.disabled = false
+	confirm_btn.text = "RAID" if is_rz else "PLAY"
 	var fl := _focus_list()
 	if fl.has(cv):
 		for v in fl:
@@ -333,7 +342,11 @@ func _on_confirm() -> void:
 	if not _awaiting_select or selected_view == null or confirm_btn.disabled:
 		return
 	confirm_btn.disabled = true            # processing: no second submit from a double tap / second Enter
+	W.set_kind(confirm_btn, "primary", int(round(22.0 * u)))
 	confirm_btn.text = "PLAYED"
+	for v in hand_views:
+		if is_instance_valid(v):
+			v.sibling_dim = false
 	_clear_bar_selection_highlights()
 	_human_action.emit({"type": "SELECT_CARD", "playerId": human_id, "cardId": selected_view.card["id"]})
 

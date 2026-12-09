@@ -199,19 +199,19 @@ static func icon_rect(tex: Texture2D, min_size: Vector2 = Vector2.ZERO, modulate
 static func set_kind(b: Button, kind: String, size: int = -1) -> void:
 	if size > 0:
 		b.add_theme_font_size_override("font_size", int(T.fs(size, 1.35)))     # never unreadable on a small screen (T.fs)
-	var bg := Color("2a2014")
-	var border := T.BRASS
-	var fg := T.GOLD
+	var bg := Color("1f1d1a")
+	var border := T.FRAME_MUTED
+	var fg := T.TEXT
 	if kind == "primary":
-		bg = Color("b88f46")
-		border = Color("e6c98c")
-		fg = Color("1a120e")
+		bg = Color("e0b34e")
+		border = Color("f7df9f")
+		fg = Color("140f0a")
 	elif kind == "danger":
-		bg = Color("5a1a14")
-		border = T.DANGER
-		fg = Color("ffd7cf")
+		bg = T.RAID_RED
+		border = Color("ff8c94")
+		fg = Color("fff5f5")
 	elif kind == "active":
-		bg = Color("4a3a1c")
+		bg = Color("3d3018")
 		border = T.GOLD
 		fg = Color("fff0c8")
 	elif kind == "ghost":
@@ -219,14 +219,14 @@ static func set_kind(b: Button, kind: String, size: int = -1) -> void:
 		bg = Color(0, 0, 0, 0)
 		border = Color(0, 0, 0, 0)
 		fg = T.TEXT_DIM
-	b.add_theme_stylebox_override("normal", sb(bg, border, 2, 8, Vector4(18, 8, 18, 8)))
-	b.add_theme_stylebox_override("hover", sb(bg.lightened(0.14), border.lightened(0.2), 2, 8, Vector4(18, 8, 18, 8)))
-	b.add_theme_stylebox_override("pressed", sb(bg.darkened(0.2), border, 2, 8, Vector4(18, 9, 18, 7)))
-	b.add_theme_stylebox_override("focus", sb(Color(0, 0, 0, 0), T.GOLD, 3, 9, Vector4(18, 8, 18, 8)))
-	b.add_theme_stylebox_override("disabled", sb(Color(0.02, 0.05, 0.03, 0.4), Color(T.BRASS, 0.4), 2, 8, Vector4(18, 8, 18, 8)))    # translucent: sits on the felt, not a brown block
+	b.add_theme_stylebox_override("normal", sb(bg, border, 2, 6, Vector4(18, 8, 18, 8)))
+	b.add_theme_stylebox_override("hover", sb(bg.lightened(0.14), border.lightened(0.2), 2, 6, Vector4(18, 8, 18, 8)))
+	b.add_theme_stylebox_override("pressed", sb(bg.darkened(0.2), border, 2, 6, Vector4(18, 9, 18, 7)))
+	b.add_theme_stylebox_override("focus", sb(Color(0, 0, 0, 0), T.GOLD, 3, 7, Vector4(18, 8, 18, 8)))
+	b.add_theme_stylebox_override("disabled", sb(T.DISABLED_BG, T.DISABLED_BORDER, 2, 6, Vector4(18, 8, 18, 8)))
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(c, fg)
-	b.add_theme_color_override("font_disabled_color", Color("8f8266"))
+	b.add_theme_color_override("font_disabled_color", T.DISABLED_TEXT)
 
 
 ## Segmented choice (one of N): returns an HBoxContainer; `on_select.call(index)` runs when another segment is picked.
@@ -309,36 +309,36 @@ class StatView extends Control:
 	func _draw() -> void:
 		var h := size.y
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("0e0b08b8")
-		sb.border_color = T.GOLD if accent else Color(T.BRASS, 0.38)
+		sb.bg_color = Color("100f0ed4")
+		sb.border_color = T.GOLD if accent else T.FRAME_MUTED
 		sb.set_border_width_all(2 if accent else 1)
-		sb.set_corner_radius_all(int(h * 0.24))
+		sb.set_corner_radius_all(int(h * 0.20))
 		sb.anti_aliasing = true
 		sb.draw(get_canvas_item(), Rect2(Vector2.ZERO, size))
 		var tf := T.font("title", 600)
 		var vf := T.font("money", 800)
-		var ts := int(T.fs(h * 0.34, 1.5))
-		var vs := int(h * 0.50)
+		var ts := int(T.fs(h * 0.32, 1.4))
+		var vs := int(maxf(T.MIN_SCREEN_PX, h * 0.46))
 		var ttl := title
 		var tw := tf.get_string_size(ttl, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x
 		var vw := vf.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, vs).x
-		var gap := h * 0.25
-		var fit := (size.x - h * 0.5) / maxf(1.0, tw + gap + vw)    # shrink to fit long values ("$150,000")
+		var gap := h * 0.22
+		var fit := (size.x - h * 0.42) / maxf(1.0, tw + gap + vw)    # shrink to fit long values ("$150,000")
 		if fit < 0.85 and short_title != "":
 			ttl = short_title                                            # the value is what matters: keep it large
 			tw = tf.get_string_size(ttl, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x
-			fit = (size.x - h * 0.5) / maxf(1.0, tw + gap + vw)
+			fit = (size.x - h * 0.42) / maxf(1.0, tw + gap + vw)
 		if fit < 1.0:
-			ts = maxi(10, int(ts * fit))
-			vs = maxi(10, int(vs * fit))
+			ts = maxi(int(T.MIN_FLOOR_PX), int(ts * fit))
+			vs = maxi(int(T.MIN_FLOOR_PX), int(vs * fit))
 			tw *= fit
 			vw *= fit
 			gap *= fit
 		var x := (size.x - tw - gap - vw) / 2.0
 		T.note_text(self, ts, ttl)
 		T.note_text(self, vs, value)
-		draw_string(tf, Vector2(x, h * 0.64), ttl, HORIZONTAL_ALIGNMENT_LEFT, -1, ts, T.TEXT_DIM)
-		draw_string(vf, Vector2(x + tw + gap, h * 0.70), value, HORIZONTAL_ALIGNMENT_LEFT, -1, vs, T.GOLD)
+		draw_string(tf, Vector2(x, h * 0.63), ttl, HORIZONTAL_ALIGNMENT_LEFT, -1, ts, T.TEXT_DIM)
+		draw_string(vf, Vector2(x + tw + gap, h * 0.68), value, HORIZONTAL_ALIGNMENT_LEFT, -1, vs, T.GOLD if accent else T.TEXT)
 
 
 ## One player: avatar, name, money, dealer tag, ready mark.
@@ -391,10 +391,10 @@ class PlayerChip extends Control:
 	func _draw() -> void:
 		var h := size.y
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("120e09d4") if is_me else (Color("1c0d0ed8") if is_boss else Color("0d0a07b2"))
-		sb.border_color = T.GOLD if is_me else (Color("e85446cc") if is_boss else Color(T.BRASS, 0.42))
+		sb.bg_color = Color("141210e2") if is_me else (Color("1c0d0ed8") if is_boss else Color("100f0ec4"))
+		sb.border_color = T.GOLD if is_me else (T.RAID_RED if is_boss else T.FRAME_MUTED)
 		sb.set_border_width_all(2 if (is_me or is_boss) else 1)
-		sb.set_corner_radius_all(int(h * 0.24))
+		sb.set_corner_radius_all(int(h * 0.20))
 		sb.anti_aliasing = true
 		sb.draw(get_canvas_item(), Rect2(Vector2.ZERO, size))
 		var art := personality != ""
@@ -679,18 +679,18 @@ class PileView extends Control:
 		_top.visible = count > 0
 		if count <= 0:
 			var sb := StyleBoxFlat.new()
-			sb.bg_color = Color(0, 0, 0, 0.18)
-			sb.border_color = Color(T.BRASS, 0.4)
+			sb.bg_color = Color(0, 0, 0, 0.22)
+			sb.border_color = T.FRAME_MUTED
 			sb.set_border_width_all(2)
-			sb.set_corner_radius_all(int(cw * 0.07))
+			sb.set_corner_radius_all(int(cw * 0.06))
 			sb.draw(get_canvas_item(), Rect2(0, 0, cw, ch))
 			return
 		for i in range(n, 0, -1):
 			var sb2 := StyleBoxFlat.new()
-			sb2.bg_color = Color("120d09")
-			sb2.border_color = T.BRASS
+			sb2.bg_color = Color("12100e")
+			sb2.border_color = T.FRAME_MUTED
 			sb2.set_border_width_all(2)
-			sb2.set_corner_radius_all(int(cw * 0.07))
+			sb2.set_corner_radius_all(int(cw * 0.06))
 			sb2.draw(get_canvas_item(), Rect2(off * i, off * i, cw, ch))
 
 

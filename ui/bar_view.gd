@@ -56,6 +56,11 @@ func _update_tooltip() -> void:
 	tooltip_text = tr("돈 카드 %d장") % money_cards
 
 
+func _set_extra_redraw() -> void:
+	queue_redraw()
+	_redraw_tag()
+
+
 func _set_highlight(v: bool) -> void:
 	highlight = v
 	queue_redraw()
@@ -72,19 +77,19 @@ func set_extra(amount: int, by: String) -> void:
 	extra_amount = amount
 	extra_by = by
 	_ensure_tag()
-	_redraw_tag()
+	_set_extra_redraw()
 
 
 func set_preview(amount: int) -> void:
 	preview_extra = amount
 	_ensure_tag()
-	_redraw_tag()
+	_set_extra_redraw()
 
 
 func set_intel(target_name: String) -> void:
 	intel_target = target_name
 	_ensure_tag()
-	_redraw_tag()
+	_set_extra_redraw()
 
 
 func sibling_hovered() -> bool:
@@ -110,26 +115,26 @@ func _redraw_tag() -> void:
 		_tag.queue_redraw()
 
 
-## The gold tag rect (bar-local), for the flight that lands on it.
+## The status ribbon rect (bar-local), for the extra-money flight that lands cleanly in the ribbon slot.
 func extra_tag_rect() -> Rect2:
 	if mode == "card":
 		var k := size.x / 190.0
-		return Rect2(9.0 * k, 37.0 * k, size.x - 18.0 * k, 42.0 * k)
+		return Rect2(6.0 * k, 32.0 * k, size.x - 12.0 * k, 22.0 * k)
 	var h := size.y
 	return Rect2(size.x * 0.30, h * 0.52, size.x * 0.24, h * 0.40)
 
 
-## Drawn above the cards lying on the venue (z_index), never takes input.
+## Drawn in row mode only (card mode renders all round statuses in its fixed StatusRibbon slot under the header).
 class ExtraTag extends Control:
 	var bar: Control
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		z_index = 20                  # above the cards on the venue (z = their index), below the wash (40) and the panels (45+)
+		z_index = 20
 		z_as_relative = true
 
 	func _draw() -> void:
-		if bar == null:
+		if bar == null or bar.mode == "card":
 			return
 		# Once cards have landed on the venue for reveal/settlement, hide the tag so it never covers played cards
 		if not bar.minis.is_empty():
@@ -263,8 +268,10 @@ func mini_rects(n: int) -> Array:
 	if mode == "card":
 		var k := size.x / 190.0
 		var gap := 5.0 * k
-		var top := 36.0 * k
-		var bottom := venue_h - 72.0 * k
+		var ribbon_cnt := mini(2, _active_status_items().size())
+		var ribbon_h := (float(ribbon_cnt) * 20.0 * k + 3.0 * k) if ribbon_cnt > 0 else 0.0
+		var top := 34.0 * k + ribbon_h
+		var bottom := venue_h - 54.0 * k
 		var reg_h := maxf(10.0, bottom - top)
 		var cols := 1 if n == 1 else 2
 		var rows := ceili(float(n) / float(cols))
@@ -309,6 +316,7 @@ func add_mini(card: Dictionary, caption: String, face_up := true) -> Control:
 	add_child(cv)
 	minis.append(cv)
 	layout_minis()
+	queue_redraw()
 	return cv
 
 
@@ -318,6 +326,7 @@ func clear_minis() -> void:
 		if is_instance_valid(m):
 			m.queue_free()
 	minis.clear()
+	queue_redraw()
 
 
 ## Where card number `index` (of `total` that will lie here) lands, in global coordinates.
@@ -377,144 +386,180 @@ func _draw_deco_diamond(center: Vector2, r: float, color: Color) -> void:
 	]), color)
 
 
+## Collects round statuses sorted by priority (max 2 displayed in the fixed StatusRibbon slot under the header):
+##   0 = Bonus / Dealer extra (or live dealer preview)
+##   1 = Top Pot
+##   2 = Informant Intel
+func _active_status_items() -> Array:
+	var items: Array = []
+	var show_preview: bool = extra_amount <= 0 and preview_extra > 0 and clickable and (hovering or (focused and not sibling_hovered()))
+	if show_preview:
+		items.append({
+			"priority": 0,
+			"text": "+%s → %s" % [T.money(preview_extra), T.money(money + preview_extra)],
+			"bg": Color("211b0d"),
+			"fg": T.GOLD,
+			"border": T.GOLD,
+		})
+	elif extra_amount > 0:
+		var who := (" · %s" % T.t(extra_by)) if extra_by != "" else ""
+		items.append({
+			"priority": 0,
+			"text": "+%s%s" % [T.money(extra_amount), who],
+			"bg": Color("2a210f"),
+			"fg": T.GOLD,
+			"border": Color(T.GOLD, 0.85),
+		})
+	if is_hot and money >= 25000:
+		items.append({
+			"priority": 1,
+			"text": tr("★ 최고 판돈"),
+			"bg": Color("1f190d"),
+			"fg": T.GOLD,
+			"border": Color(T.GOLD, 0.72),
+		})
+	if intel_target != "":
+		items.append({
+			"priority": 2,
+			"text": T.t("정보: %s") % intel_target,
+			"bg": Color("181a1f"),
+			"fg": T.TEXT,
+			"border": T.FRAME_MUTED,
+		})
+	items.sort_custom(func(a, b): return int(a["priority"]) < int(b["priority"]))
+	return items
+
+
 func _draw_card_mode() -> void:
 	var w := size.x
 	var vh := venue_h
 	var k := w / 190.0
 	var col := T.bar_color(bar_id)
+	var active_emph: bool = highlight or flash > 0.0 or (clickable and hovering) or focused
 
-	# 1. Soft atmospheric drop shadow
-	_sb(Color(0, 0, 0, 0.55), Color(0, 0, 0, 0), 0, 9.0 * k).draw(get_canvas_item(), Rect2(2.5 * k, 4.5 * k, w, vh))
+	# 1. Unified drop shadow + dark outer outline separating every LocationCard from the green felt
+	_sb(Color(0, 0, 0, 0.56), Color(0, 0, 0, 0), 0, 7.0 * k).draw(get_canvas_item(), Rect2(2.5 * k, 4.5 * k, w, vh))
+	_sb(T.FRAME_OUTLINE, T.FRAME_OUTLINE, 2.0, 8.0 * k).draw(get_canvas_item(), Rect2(-1.0, -1.0, w + 2.0, vh + 2.0))
 
-	# 2. Signature venue aura & targeting glow
-	if is_hot and money >= 25000 and not highlight:
-		_sb(Color(0, 0, 0, 0), Color(T.GOLD, 0.24), 4.0 * k, 11.0 * k).draw(get_canvas_item(), Rect2(-3 * k, -3 * k, w + 6 * k, vh + 6 * k))
-	if highlight or flash > 0.0 or (clickable and hovering):
-		# Outer diffuse club-color bloom
-		_sb(Color(0, 0, 0, 0), Color(col, 0.40 + 0.35 * flash), 7.0 * k, 13.0 * k).draw(get_canvas_item(), Rect2(-5 * k, -5 * k, w + 10 * k, vh + 10 * k))
-		# Inner crisp gold ring
-		_sb(Color(0, 0, 0, 0), Color(T.GOLD, 0.85 + 0.15 * flash), 2.5 * k, 10.0 * k).draw(get_canvas_item(), Rect2(-2 * k, -2 * k, w + 4 * k, vh + 4 * k))
+	# 2. Emphasis glow ONLY when active / targeted / hovered / focused (gold restraint!)
+	if active_emph:
+		_sb(Color(0, 0, 0, 0), Color(T.GOLD, 0.32 + 0.30 * flash), 6.0 * k, 11.0 * k).draw(get_canvas_item(), Rect2(-4.0 * k, -4.0 * k, w + 8.0 * k, vh + 8.0 * k))
+		_sb(Color(0, 0, 0, 0), T.GOLD, 2.5 * k, 8.0 * k).draw(get_canvas_item(), Rect2(-1.5 * k, -1.5 * k, w + 3.0 * k, vh + 3.0 * k))
 
-	# 3. Refined Speakeasy Art Deco Venue Plaque (echoes ZOCARI card-back gold double frame)
-	var base_frame_col: Color = T.GOLD.lerp(col, 0.35) if not highlight else col.lightened(0.35)
-	_sb(Color("110d09f2"), base_frame_col, maxf(1.6, 2.2 * k), 8.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, vh))
-	W.draw_deco_corners(self, Vector2(w, vh), Color(T.GOLD, 0.72), 10.0 * k, 4.5 * k, false, maxf(1.0, 1.2 * k))
+	# 3. Card base: Muted dark neutral frame by default; gold strictly when highlighted/interactive-active
+	var frame_col: Color = T.GOLD.lerp(Color.WHITE, flash * 0.4) if active_emph else T.FRAME_MUTED
+	_sb(Color("121110"), frame_col, maxf(1.8, 2.2 * k), 7.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, vh))
 
-	# 4. Art Deco Marquee Header (double brass-gold frame + jewel-tone club rail + double diamonds)
-	var header_rect := Rect2(5.5 * k, 5.5 * k, w - 11.0 * k, 24.5 * k)
-	draw_rect(header_rect, Color(col, 0.16).darkened(0.68))
-	draw_rect(Rect2(header_rect.position.x, header_rect.position.y, header_rect.size.x, 3.0 * k), col)
-	draw_rect(header_rect, Color(T.GOLD, 0.62), false, maxf(1.0, 1.1 * k))
-	draw_line(Vector2(header_rect.position.x, header_rect.end.y + 1.8 * k), Vector2(header_rect.end.x, header_rect.end.y + 1.8 * k), Color(col, 0.45), maxf(0.8, 1.0 * k))
+	# 4. Fixed Slot 1 — Header (Venue 24px monochrome icon + Venue Name + CVD-safe accent rail)
+	var header_rect := Rect2(4.0 * k, 4.0 * k, w - 8.0 * k, 27.0 * k)
+	draw_rect(header_rect, Color("161412"))
+	draw_rect(Rect2(header_rect.position.x, header_rect.position.y, header_rect.size.x, 3.5 * k), col)
+	draw_line(Vector2(header_rect.position.x, header_rect.end.y), Vector2(header_rect.end.x, header_rect.end.y), T.FRAME_MUTED, maxf(1.0, k))
 
-	var tf := T.font("title", 800)
-	var fit := T.fit_bar_name(bar_id, tf, int(T.fs(13.8 * k, 1.35)), int(minf(13.8 * k, T.fs(10.8 * k, 1.35))), w - 36.0 * k)
-	var hs: int = fit["px"]
-	var title: String = fit["text"]
+	var tf := T.font("title", 700)
+	var v_icon: Texture2D = T.venue_icon(bar_id)
+	var ico_sz := 17.0 * k
+	var avail_title_w := header_rect.size.x - (ico_sz + 18.0 * k if v_icon != null else 14.0 * k)
+	var fit := T.fit_bar_name(bar_id, tf, int(round(maxf(T.MIN_SCREEN_PX, T.fs(14.0 * k, 1.35)))), int(T.MIN_FLOOR_PX), avail_title_w)
+	var hs: int = int(fit["px"])
+	var title: String = str(fit["text"])
 	var tw := tf.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, hs).x
+	var grp_w := tw + (ico_sz + 6.0 * k if v_icon != null else 0.0)
+	var gx := header_rect.position.x + (header_rect.size.x - grp_w) * 0.5
+	var hy := header_rect.position.y + 3.5 * k + (header_rect.size.y - 3.5 * k) * 0.5
+	if v_icon != null:
+		draw_texture_rect(v_icon, Rect2(gx, hy - ico_sz * 0.5, ico_sz, ico_sz), false, col.lightened(0.22))
+		gx += ico_sz + 6.0 * k
 	T.note_text(self, hs, title)
+	draw_string(tf, Vector2(gx, hy + hs * 0.36), title, HORIZONTAL_ALIGNMENT_LEFT, -1, hs, Color("fff7e6"))
 
-	var mid_y := header_rect.position.y + header_rect.size.y * 0.56
-	_draw_deco_diamond(Vector2(14.5 * k, mid_y), 3.6 * k, Color(T.GOLD, 0.90))
-	_draw_deco_diamond(Vector2(14.5 * k, mid_y), 1.9 * k, col.lightened(0.2))
-	_draw_deco_diamond(Vector2(w - 14.5 * k, mid_y), 3.6 * k, Color(T.GOLD, 0.90))
-	_draw_deco_diamond(Vector2(w - 14.5 * k, mid_y), 1.9 * k, col.lightened(0.2))
+	# 5. Fixed Slot 2 — Unified Status Ribbon right beneath header (priority-sorted, max 2 badges; never floating on art!)
+	var cur_y := header_rect.end.y + 2.0 * k
+	var statuses := _active_status_items()
+	var shown_st := mini(2, statuses.size())
+	if shown_st > 0:
+		var rf := T.font("ui", 700)
+		var row_h := 19.0 * k
+		for i in range(shown_st):
+			var st: Dictionary = statuses[i]
+			var sr := Rect2(5.0 * k, cur_y, w - 10.0 * k, row_h)
+			_sb(st["bg"], st["border"], maxf(1.0, 1.1 * k), 3.0 * k).draw(get_canvas_item(), sr)
+			var stxt: String = str(st["text"])
+			var spx := int(round(maxf(T.MIN_SCREEN_PX, T.fs(12.0 * k, 1.25))))
+			while spx > int(T.MIN_FLOOR_PX) and rf.get_string_size(stxt, HORIZONTAL_ALIGNMENT_LEFT, -1, spx).x > sr.size.x - 10.0 * k:
+				spx -= 1
+			T.note_text(self, spx, stxt)
+			draw_string(rf, Vector2(sr.position.x + 4.0 * k, sr.position.y + row_h * 0.5 + spx * 0.36), stxt, HORIZONTAL_ALIGNMENT_CENTER, sr.size.x - 8.0 * k, spx, st["fg"])
+			cur_y += row_h + 2.0 * k
 
-	draw_string(tf, Vector2((w - tw) / 2.0 + 1, header_rect.end.y - 5.5 * k + 1), title, HORIZONTAL_ALIGNMENT_LEFT, -1, hs, Color(0, 0, 0, 0.92))
-	draw_string(tf, Vector2((w - tw) / 2.0, header_rect.end.y - 5.5 * k), title, HORIZONTAL_ALIGNMENT_LEFT, -1, hs, Color("fff7e6"))
-
-	# 5. Recessed Poster Artwork Window (reduced to elevate pot hierarchy)
-	var vault_h := 66.0 * k
-	var vault_rect := Rect2(6 * k, vh - vault_h - 4 * k, w - 12 * k, vault_h)
-	var art := Rect2(7 * k, 33 * k, w - 14 * k, vh - 33 * k - vault_h - 8 * k)
+	# 6. Fixed Slot 3 — Art Frame (completely clean of arbitrary overlays; hosts poster + stacked committed icons)
+	var bot_h := 48.0 * k
+	var bot_rect := Rect2(4.0 * k, vh - bot_h - 4.0 * k, w - 8.0 * k, bot_h)
+	var art := Rect2(5.0 * k, cur_y + 1.0 * k, w - 10.0 * k, maxf(24.0, bot_rect.position.y - cur_y - 4.0 * k))
 	var poster: Texture2D = T.art("bar", bar_id)
 	if poster != null:
-		T.draw_cover(self, poster, art, 0.38)
+		T.draw_cover(self, poster, art, 0.36)
 	else:
-		var top_c := Color(col, 0.6).darkened(0.45)
+		var top_c := Color(col, 0.55).darkened(0.45)
 		var bot_c := Color("0a0705")
 		draw_polygon(PackedVector2Array([art.position, Vector2(art.end.x, art.position.y), art.end, Vector2(art.position.x, art.end.y)]),
 			PackedColorArray([top_c, top_c, bot_c, bot_c]))
-		var c := art.get_center() + Vector2(0, art.size.y * 0.05)
-		for i in range(-7, 8):
-			var ang := -PI / 2.0 + i * 0.16
-			var p := Vector2(c.x + cos(ang) * art.size.x, c.y + art.size.y * 0.55 + sin(ang) * art.size.x)
-			var from := Vector2(c.x, art.end.y)
-			var to := Vector2(clampf(p.x, art.position.x, art.end.x), clampf(p.y, art.position.y, art.end.y))
-			draw_line(from, to, Color(col.lightened(0.35), 0.09), maxf(1.0, 1.4 * k))
-		_draw_icon(c, minf(art.size.x, art.size.y) * 0.32, col)
+		_draw_icon(art.get_center(), minf(art.size.x, art.size.y) * 0.30, col)
+	draw_rect(art, T.FRAME_DARK, false, maxf(1.0, 1.2 * k))
 
-	# Art bevel frame with inner depth
-	draw_rect(art, Color(T.BRASS, 0.9), false, maxf(1.0, 1.4 * k))
-	draw_rect(art.grow(-1.2 * k), Color(0, 0, 0, 0.4), false, maxf(1.0, 1.0 * k))
+	# Small stacked hand/raid icons at bottom-left of art slot showing cards already committed this round
+	if not minis.is_empty():
+		var chip_sz := 16.0 * k
+		var step := 14.0 * k
+		var max_icons := mini(minis.size(), 6)
+		var strip_w := float(max_icons - 1) * step + chip_sz + 8.0 * k
+		var strip_r := Rect2(art.position.x + 4.0 * k, art.position.y + 4.0 * k, strip_w, chip_sz + 6.0 * k)
+		_sb(Color("0e0d0ce6"), T.FRAME_MUTED, 1.0, 3.0 * k).draw(get_canvas_item(), strip_r)
+		for i in range(max_icons):
+			var mv = minis[i]
+			var is_rz: bool = mv != null and is_instance_valid(mv) and mv.has_method("is_razzia") and mv.is_razzia()
+			var ic: Texture2D = T.police_icon() if is_rz else v_icon
+			if ic != null:
+				var ic_col := Color("ff5c66") if is_rz else col.lightened(0.22)
+				draw_texture_rect(ic, Rect2(strip_r.position.x + 4.0 * k + float(i) * step, strip_r.position.y + 3.0 * k, chip_sz, chip_sz), false, ic_col)
 
-	# Highest-pot hotspot ribbon: placed cleanly at bottom-right of art window so it NEVER collides with top ExtraTag
-	if is_hot and money >= 25000 and minis.is_empty():
-		var hot_txt := tr("★ 최고 판돈")
-		var hf := T.font("ui", 800)
-		var hfs := int(round(T.fs(11.0 * k)))
-		var htw := hf.get_string_size(hot_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, hfs).x
-		var pill_w := minf(art.size.x - 10.0 * k, htw + 14.0 * k)
-		var pill_h := 19.0 * k
-		var pill_rect := Rect2(art.end.x - pill_w - 4.0 * k, art.end.y - pill_h - 4.0 * k, pill_w, pill_h)
-		_sb(Color("1c1409ee"), Color(T.GOLD, 0.95), maxf(1.0, 1.3 * k), 5.0 * k).draw(get_canvas_item(), pill_rect)
-		_text(hot_txt, Vector2(pill_rect.position.x, pill_rect.position.y + pill_h * 0.76), hf, 11.0 * k, T.GOLD, pill_w, HORIZONTAL_ALIGNMENT_CENTER)
+	# 7. Fixed Slot 4 — Bottom Info Bar: Large Serif Lining-Figure Amount + Meaningful Players-Bet Icon & Count (NO decorative coins!)
+	_sb(Color("0e0d0c"), T.GOLD if active_emph else T.FRAME_MUTED, maxf(1.0, 1.2 * k), 4.0 * k).draw(get_canvas_item(), bot_rect)
+	draw_line(Vector2(bot_rect.position.x + 2.0 * k, bot_rect.position.y + 1.0), Vector2(bot_rect.end.x - 2.0 * k, bot_rect.position.y + 1.0), Color(col, 0.72), maxf(1.2, 1.8 * k))
 
-	# 6. Casino Vault / Pot Plaque (Headline Pot Amount + Money Clip Badge)
-	_sb(Color("0d0a07"), Color(T.GOLD, 0.78), maxf(1.0, 1.3 * k), 3.5 * k).draw(get_canvas_item(), vault_rect)
-	draw_rect(vault_rect.grow(-2.0 * k), Color(col, 0.13))
+	# Players committed badge on the right (person silhouette + tabular count >= 12px)
+	var committed_cnt := minis.size()
+	var p_ico: Texture2D = T.system_icon("players")
+	var pf := T.font("ui", 700)
+	var p_px := int(round(maxf(T.MIN_SCREEN_PX, T.fs(13.0 * k, 1.3))))
+	var p_str := str(committed_cnt)
+	var p_tw := pf.get_string_size(p_str, HORIZONTAL_ALIGNMENT_LEFT, -1, p_px).x
+	var p_ico_sz := 15.0 * k
+	var p_bw := p_ico_sz + 4.0 * k + p_tw + 10.0 * k
+	var p_bh := 24.0 * k
+	var p_rect := Rect2(bot_rect.end.x - p_bw - 5.0 * k, bot_rect.position.y + (bot_rect.size.y - p_bh) * 0.5, p_bw, p_bh)
+	var p_bg := Color("241e12") if committed_cnt > 0 else Color("171615")
+	var p_bd := Color(T.GOLD, 0.7) if committed_cnt > 0 else T.FRAME_MUTED
+	_sb(p_bg, p_bd, 1.0, 4.0 * k).draw(get_canvas_item(), p_rect)
+	if p_ico != null:
+		draw_texture_rect(p_ico, Rect2(p_rect.position.x + 4.5 * k, p_rect.position.y + (p_bh - p_ico_sz) * 0.5, p_ico_sz, p_ico_sz), false, T.GOLD if committed_cnt > 0 else T.TEXT_DIM)
+	T.note_text(self, p_px, p_str)
+	draw_string(pf, Vector2(p_rect.position.x + 4.5 * k + p_ico_sz + 4.0 * k, p_rect.position.y + p_bh * 0.5 + p_px * 0.36), p_str, HORIZONTAL_ALIGNMENT_LEFT, -1, p_px, T.TEXT if committed_cnt > 0 else T.TEXT_DIM)
 
-	# Vault double Art Deco top accent line (club jewel + gold hairline)
-	draw_line(Vector2(vault_rect.position.x + 2 * k, vault_rect.position.y + 1.5 * k), Vector2(vault_rect.end.x - 2 * k, vault_rect.position.y + 1.5 * k), Color(col, 0.80), maxf(1.2, 1.8 * k))
-	draw_line(Vector2(vault_rect.position.x + 4 * k, vault_rect.position.y + 4.0 * k), Vector2(vault_rect.end.x - 4 * k, vault_rect.position.y + 4.0 * k), Color(T.GOLD, 0.45), maxf(0.8, 0.9 * k))
-
-	# Pot Amount: Steam Deck 28px Headline tier
+	# Large Serif Amount with Lining + Tabular Figures on the left/center
 	var mf := T.font("money", 800)
-	var ms := int(maxf(24.0, 28.0 * k))
 	var disp_m := int(round(shown / 1000.0)) * 1000 if (money % 1000 == 0 and absf(shown - float(money)) > 1.0) else int(round(shown))
 	var money_str := T.money(disp_m)
-	_text(money_str, Vector2(0, vault_rect.position.y + 30.0 * k), mf, ms, T.GOLD.lerp(Color.WHITE, flash * 0.6), w, HORIZONTAL_ALIGNMENT_CENTER)
-
-	# Money clip badge with card count + physical casino chip stacks flanking it
-	_draw_money_badge(Vector2(w / 2.0, vault_rect.position.y + 50.0 * k), k, true)
-	_draw_chip_stacks(vault_rect, int(round(shown)), k)
-
-
-## Visualizes the pot physically as layered golden & emerald casino chips flanking the vault badge (1~5 tiers).
-func _draw_chip_stacks(vault_rect: Rect2, amount: int, k: float) -> void:
-	if amount < 5000:
-		return
-	var tier := clampi(1 + int(amount / 20000), 1, 5)
-	var cw := 16.0 * k
-	var ch := 4.4 * k
-	var step_y := 3.1 * k
-	var base_y := vault_rect.end.y - 7.5 * k
-	var left_x := vault_rect.position.x + 16.0 * k
-	var right_x := vault_rect.end.x - 16.0 * k
-	# Left stack (golden casino chips) + Right stack (greenback/brass chips for big pots >= $20k)
-	var stacks := [[left_x, tier, T.GOLD, Color("7a5a18")]]
-	if tier >= 2:
-		stacks.append([right_x, maxi(1, tier - 1), Color("58d68d"), Color("1c5230")])
-	if tier >= 4:
-		stacks.append([left_x + cw * 0.92, tier - 2, Color("f0c975"), Color("6e4d12")])
-		stacks.append([right_x - cw * 0.92, tier - 2, T.GOLD, Color("7a5a18")])
-	for st in stacks:
-		var sx: float = float(st[0])
-		var cnt: int = int(st[1])
-		var top_col: Color = st[2]
-		var rim_col: Color = st[3]
-		for i in range(cnt):
-			var cy := base_y - float(i) * step_y
-			var r_bot := Rect2(sx - cw * 0.5, cy - ch * 0.3, cw, ch)
-			var r_top := Rect2(sx - cw * 0.5, cy - ch * 0.6, cw, ch * 0.72)
-			_sb(rim_col, Color(0, 0, 0, 0.55), maxf(0.8, 0.9 * k), ch * 0.45).draw(get_canvas_item(), r_bot)
-			_sb(top_col, Color(1, 0.97, 0.85, 0.45), maxf(0.8, 0.8 * k), ch * 0.45).draw(get_canvas_item(), r_top)
-			# Center casino stripe accent on top chip
-			if i == cnt - 1:
-				draw_line(Vector2(sx - cw * 0.22, cy - ch * 0.25), Vector2(sx + cw * 0.22, cy - ch * 0.25), Color(0.12, 0.09, 0.04, 0.55), maxf(1.0, 1.1 * k))
+	var amt_avail := maxf(40.0, p_rect.position.x - bot_rect.position.x - 10.0 * k)
+	var ms := int(round(maxf(18.0, 24.0 * k)))
+	while ms > int(T.MIN_SCREEN_PX) and mf.get_string_size(money_str, HORIZONTAL_ALIGNMENT_LEFT, -1, ms).x > amt_avail:
+		ms -= 1
+	var amt_col := (T.GOLD if (active_emph or is_hot) else Color("f7f1e1")).lerp(Color.WHITE, flash * 0.6)
+	T.note_text(self, ms, money_str)
+	draw_string(mf, Vector2(bot_rect.position.x + 7.0 * k, bot_rect.position.y + bot_rect.size.y * 0.5 + ms * 0.35), money_str, HORIZONTAL_ALIGNMENT_LEFT, amt_avail, ms, amt_col)
 
 
-## Banknote strap / money clip badge showing number of money cards
+## Banknote strap / money clip badge (used in row mode)
 func _draw_money_badge(center: Vector2, k: float, centered: bool) -> void:
 	var count_str := "%d" % money_cards
 	var uf := T.font("money", 700)

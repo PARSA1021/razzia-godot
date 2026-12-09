@@ -166,7 +166,7 @@ func _run() -> void:
 		await _real(1.0)
 		_structure(g4, "4")
 		_ok("4 bar choice is active", g4._awaiting_bar)
-		_ok("4 button reads PICK A BAR (disabled), not PLAYED", g4.confirm_btn.text == "PICK A BAR" and g4.confirm_btn.disabled, "('%s')" % g4.confirm_btn.text)
+		_ok("4 button reads PLAY (disabled), not PLAYED", g4.confirm_btn.text == "PLAY" and g4.confirm_btn.disabled, "('%s')" % g4.confirm_btn.text)
 		_ok("4 narration names the extra money card", g4.now_label.text.contains("추가 머니카드"), "('%s')" % g4.now_label.text)
 		_hud_matches_engine(g4, "4")
 		g4.queue_free()
@@ -179,7 +179,7 @@ func _run() -> void:
 		await _real(1.0)
 		_structure(g5, "5")
 		_hud_matches_engine(g5, "5")
-		_ok("5 can choose a card (prompt active, button 'PICK A CARD')", g5._awaiting_select and g5.confirm_btn.text == "PICK A CARD")
+		_ok("5 can choose a card (prompt active, button 'PLAY' disabled)", g5._awaiting_select and g5.confirm_btn.disabled and g5.confirm_btn.text == "PLAY")
 		g5.queue_free()
 
 	# ---- 7: quit at a negotiation question
@@ -312,7 +312,7 @@ func _on_idle_N(p: Dictionary) -> void:
 	_ok("2 (fresh game) a card is selected in the UI", N.selected_view != null and not N.confirm_btn.disabled)
 	var g2 = _resume(saved_text, saved_rng)
 	await _real(1.0)
-	_ok("2 resume shows no selected card and 'PICK A CARD'", g2.selected_view == null and g2.confirm_btn.disabled and g2.confirm_btn.text == "PICK A CARD")
+	_ok("2 resume shows no selected card and disabled 'PLAY'", g2.selected_view == null and g2.confirm_btn.disabled and g2.confirm_btn.text == "PLAY")
 	_structure(g2, "2")
 	g2.queue_free()
 	# 3: submit, then resume from the autosave that was written before the submit

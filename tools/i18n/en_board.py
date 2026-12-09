@@ -290,4 +290,6 @@ T = {
 "해금 열기": "Heat Unlocked",
 "유물 도감  %d / %d": "Relic Codex  %d / %d",
 "보스 제압 기록  %d / %d": "Boss Trophies  %d / %d",
+"경찰 단속 → %s · 주사위 %d · 도박꾼을 쫓아내고 판돈 차지": "Police Raid → %s · Die %d · Bust gamblers and seize the pot",
+"%s · 주사위 %d · 혼자면 판돈 독식, 여럿이면 높은 주사위가 먼저 협상 제안": "%s · Die %d · Take all if alone, or highest die proposes split first",
 }

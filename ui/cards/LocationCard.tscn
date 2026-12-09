@@ -1,0 +1,56 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://ui/cards/Card.tscn" id="1_base"]
+[ext_resource type="Script" path="res://ui/cards/location_card.gd" id="2_script"]
+
+[node name="LocationCard" instance=ExtResource("1_base")]
+custom_minimum_size = Vector2(180, 260)
+offset_right = 180.0
+offset_bottom = 260.0
+script = ExtResource("2_script")
+
+[node name="CommittedStrip" type="HBoxContainer" parent="FramePanel/Content/ArtFrame" index="1"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 6.0
+offset_top = -24.0
+offset_right = 120.0
+offset_bottom = -4.0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="BottomInfoBar" parent="FramePanel/Content" index="3"]
+visible = true
+
+[node name="AmountLabel" type="Label" parent="FramePanel/Content/BottomInfoBar/Row" index="0"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+text = "$0"
+horizontal_alignment = 0
+vertical_alignment = 1
+
+[node name="PlayersBadge" type="HBoxContainer" parent="FramePanel/Content/BottomInfoBar/Row" index="1"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+alignment = 2
+
+[node name="Icon" type="TextureRect" parent="FramePanel/Content/BottomInfoBar/Row/PlayersBadge"]
+custom_minimum_size = Vector2(16, 16)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Count" type="Label" parent="FramePanel/Content/BottomInfoBar/Row/PlayersBadge"]
+layout_mode = 2
+mouse_filter = 2
+text = "0"
+horizontal_alignment = 2
+vertical_alignment = 1
+

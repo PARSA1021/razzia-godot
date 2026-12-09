@@ -34,7 +34,9 @@ func _build_ui() -> void:
 		disp["ready"][p["id"]] = false
 	disp["deck"] = 84 if int(state["playerCount"]) >= 4 else 72
 
-	# felt table cloth (behind everything; z -1 so the tray band / table outline drawn by this node stay on top)
+	if theme == null:
+		theme = T.app_theme()
+	# felt table cloth (behind everything; z -1 so the stage backdrop drawn by this node stays on top)
 	felt = FeltTable.new()
 	felt.z_index = -1
 	add_child(felt)
@@ -49,15 +51,15 @@ func _build_ui() -> void:
 		add_child(bv)
 		bar_views[id] = bv
 
-	# strip (face-down cards before the reveal) + hidden narration node (keeps test hooks without cluttering the table)
-	now_label = W.label("", 19, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
+	# Clear guidance prompt line above the center stage (separated from the PLAY button!)
+	now_label = W.label("", 15, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
 	now_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	now_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	now_label.visible = false
+	now_label.visible = true
 	add_child(now_label)
 
-	# hand tray
-	confirm_btn = W.button("PLAY CARD", "primary", 22, Vector2(260, 46))
+	# hand tray: explicit PLAY button (active gold when a card is selected, flat slate gray when disabled)
+	confirm_btn = W.button("PLAY", "primary", 22, Vector2(170, 56))
 	confirm_btn.set_meta("no_auto_focus", true)
 	confirm_btn.disabled = true
 	confirm_btn.pressed.connect(_on_confirm)
@@ -227,6 +229,14 @@ func _draw() -> void:
 		var top := Color("0f1914")
 		var bot := Color("07090a")
 		draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, 0), r.end, Vector2(0, r.end.y)]), PackedColorArray([top, top, bot, bot]))
+	# Center Table Stage backdrop: frames the active turn stage (submitted cards, raids, payouts) + adjacent deck
+	if _table_rect.size.x > 40.0 and _table_rect.size.y > 40.0:
+		var stage_sb := W.sb(Color(0.03, 0.06, 0.04, 0.34), Color(T.FRAME_MUTED, 0.55), 1, 10, Vector4.ZERO)
+		stage_sb.draw(get_canvas_item(), _table_rect)
+	# Subtle guidance backdrop behind prompt line only when prompt text is active
+	if now_label != null and now_label.visible and now_label.text.strip_edges() != "":
+		var nr := Rect2(now_label.position - Vector2(6.0, 2.0), now_label.size + Vector2(12.0, 4.0))
+		W.sb(Color(0.04, 0.05, 0.04, 0.58), Color(T.FRAME_MUTED, 0.55), 1, 6, Vector4.ZERO).draw(get_canvas_item(), nr)
 
 
 func _relayout() -> void:
@@ -262,7 +272,7 @@ func _relayout() -> void:
 	nego.dock_x1 = _land_x1
 	nego.wide_width = minf(_land_x1 - _land_x0, 760.0 * u)
 	nego._queue_fit()
-	now_label.add_theme_font_size_override("font_size", int(round((20.0 if landscape else 22.0) * u)))
+	now_label.add_theme_font_size_override("font_size", int(round(maxf(T.MIN_SCREEN_PX, (14.5 if landscape else 16.0) * u))))
 	_layout_hand()
 	_layout_opp()          # before the strip: in the phone layout the played cards sit next to the rail chips
 	_layout_strip()
@@ -290,7 +300,7 @@ func _layout_landscape(W_: float, H: float, m: float) -> void:
 	var rail_w := 188.0 * u * (1.12 if compact else 1.0)
 	var rx := cx0 + m
 	var ry := 10.0 * u
-	var bh := 38.0 * u
+	var bh := maxf(44.0, 44.0 * u)
 	var gap_x := 8.0 * u
 	var gap_y := 8.0 * u
 	exit_btn.custom_minimum_size = Vector2(bh, bh)
@@ -298,9 +308,9 @@ func _layout_landscape(W_: float, H: float, m: float) -> void:
 	_place(exit_btn, Vector2(rx, ry), Vector2(exit_w, bh))
 	_place(stat_round, Vector2(rx + exit_w + gap_x, ry), Vector2(maxf(40.0 * u, rail_w - exit_w - gap_x), bh))
 	ry += bh + gap_y
-	stat_deck.visible = false                    # the deck is a real pile of cards in the table area (landscape)
+	stat_deck.visible = false                    # the deck is a real pile of cards integrated right beside the center stage
 	pile.visible = true
-	var table_h := 38.0 * u
+	var table_h := maxf(40.0, 40.0 * u)
 	_place(stat_table, Vector2(rx, ry), Vector2(rail_w, table_h))
 	ry += table_h + 10.0 * u
 	opp_rail_pos = Vector2(rx, ry)
@@ -324,8 +334,8 @@ func _layout_landscape(W_: float, H: float, m: float) -> void:
 	var hand_w := hand_h / 1.385
 	var hand_gap := 12.0 * u
 	var hand_total := 5.0 * hand_w + 4.0 * hand_gap
-	# the button is as wide as its longest label needs (PICK A CARD...), so shrinking the row never pushes it off the screen
-	var btn_w := maxf(190.0 * u, _confirm_text_w() + 36.0 * u)
+	# Explicit PLAY button: compact, high-contrast, >= 44px touch target right beside the hand
+	var btn_w := maxf(168.0 * u, _confirm_text_w() + 44.0 * u)
 	var btn_gap := 18.0 * u
 	if hand_total + btn_gap + btn_w > bw:
 		# the hand gives way; the button keeps the room its label needs
@@ -338,21 +348,23 @@ func _layout_landscape(W_: float, H: float, m: float) -> void:
 	var gx := bx0 + (bw - group_w) / 2.0
 	# bottom safe area: the fan dips (outer cards) and rotates, so keep the whole fan inside the screen
 	var hand_y := H - pad - hand_h - (10.0 * u + hand_h * 0.05) - 4.0 * u
-	var now_y := hand_y - 58.0 * u          # clear of the lifted / focused card ring (up to ~29u above the hand)
-	# Sleeker submission strip leaves generous emerald felt breathing room between venues and hand
-	var strip_h := clampf(H * 0.145, 82.0 * u, 136.0 * u)
+	var now_h := maxf(26.0, 26.0 * u)
+	var now_y := hand_y - 34.0 * u - now_h          # clear of the lifted / focused card ring
+	# Center Table Stage: holds submitted cards, raid outcomes, and adjacent deck pile
+	var strip_h := clampf(H * 0.15, 84.0 * u, 136.0 * u)
 	var strip_card_h := strip_h - 14.0 * u
 	var strip_y := now_y - strip_h - 8.0 * u
 	if compact:
 		strip_h = 0.0
 		strip_y = now_y
 	var y0 := 48.0 * u if has_tray else 16.0 * u
-	# the PLAY button sits right beside the hand (short thumb / stick travel); it is the only big button on the board
-	confirm_btn.custom_minimum_size = Vector2(btn_w, 68.0 * u)
-	_place(confirm_btn, Vector2(gx + hand_total + btn_gap, hand_y + hand_h * 0.5 - 34.0 * u), Vector2(btn_w, 68.0 * u))
-	_place(now_label, Vector2(bx0, now_y), Vector2(bw - 110.0 * u, 28.0 * u))
-	skip_btn.custom_minimum_size = Vector2(100.0 * u, 30.0 * u)
-	_place(skip_btn, Vector2(bx0 + bw - 100.0 * u, now_y - 1.0 * u), Vector2(100.0 * u, 30.0 * u))
+	var confirm_h := maxf(54.0, 62.0 * u)
+	confirm_btn.custom_minimum_size = Vector2(btn_w, confirm_h)
+	_place(confirm_btn, Vector2(gx + hand_total + btn_gap, hand_y + hand_h * 0.5 - confirm_h * 0.5), Vector2(btn_w, confirm_h))
+	var skip_h := maxf(44.0, 44.0 * u)
+	skip_btn.custom_minimum_size = Vector2(maxf(100.0, 100.0 * u), skip_h)
+	_place(skip_btn, Vector2(bx0 + bw - skip_btn.custom_minimum_size.x, now_y + (now_h - skip_h) * 0.5), skip_btn.custom_minimum_size)
+	_place(now_label, Vector2(bx0 + 6.0 * u, now_y), Vector2(bw - skip_btn.custom_minimum_size.x - 18.0 * u, now_h))
 
 	# venues: generous spacing between plaques so the table feels open and uncrowded
 	var avail := strip_y - 20.0 * u - y0
@@ -387,6 +399,7 @@ func _layout_landscape(W_: float, H: float, m: float) -> void:
 	_tray_rect = Rect2(bx0 - 10.0 * u, now_y - 6.0 * u, bw + 20.0 * u, H - (now_y - 6.0 * u))
 	_set_hand_metrics(hand_w, hand_h, hand_y, hand_total, hand_gap, gx)
 	if compact:
+		_table_rect = Rect2()
 		# the deck sits above the PLAY button; the played cards go beside the rail chips (see _layout_strip)
 		var ph2 := clampf(hand_h * 0.5, 60.0 * u, 140.0 * u)
 		pile.size = Vector2(ph2 / 1.3135, ph2)
@@ -394,10 +407,17 @@ func _layout_landscape(W_: float, H: float, m: float) -> void:
 		var ch := 46.0 * u * _chip_k
 		_strip_metrics = {"card": Vector2(ch / 1.38, ch), "rail": true, "x": rx + rail_w + 8.0 * u}
 		return
-	var pile_h := strip_h * 0.9
-	pile.size = Vector2(pile_h / 1.3135, pile_h)   # card face keeps the 1:1.38 ratio after the 5 stack offsets
-	pile.position = Vector2(bx0 + bw - pile.size.x, strip_y + (strip_h - pile.size.y) / 2.0)
-	_set_strip_metrics(Vector2(strip_card_h / 1.38, strip_card_h), strip_y, strip_h, bw - pile.size.x - 14.0 * u, bx0)
+	# Center Table Stage + tightly anchored Deck Pile (keeps eye flow connected between stage and deck)
+	var pile_h := strip_h * 0.88
+	var pile_w := pile_h / 1.3135
+	pile.size = Vector2(pile_w, pile_h)
+	var stage_card_w := strip_card_h / 1.38
+	var stage_slots_w := minf(bw - pile_w - 40.0 * u, 7.0 * (stage_card_w + 10.0 * u) + 20.0 * u)
+	var stage_total_w := stage_slots_w + 14.0 * u + pile_w + 20.0 * u
+	var stage_x := bx0 + (bw - stage_total_w) * 0.5
+	_table_rect = Rect2(stage_x, strip_y, stage_total_w, strip_h)
+	pile.position = Vector2(_table_rect.end.x - pile_w - 10.0 * u, strip_y + (strip_h - pile_h) * 0.5)
+	_set_strip_metrics(Vector2(stage_card_w, strip_card_h), strip_y, strip_h, stage_slots_w, stage_x + 10.0 * u)
 
 
 func _layout_portrait(W_: float, H: float, m: float) -> void:
@@ -730,6 +750,6 @@ func _confirm_text_w() -> float:
 	var f: Font = confirm_btn.get_theme_font("font")
 	var fs: int = confirm_btn.get_theme_font_size("font_size")
 	var w := 0.0
-	for t in ["PICK A CARD", "PLAY CARD", "PICK A BAR", "PLAYED", "PLACED"]:
+	for t in ["PLAY", "RAID", "PLAYED", "PLACED"]:
 		w = maxf(w, f.get_string_size(tr(t), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
 	return w

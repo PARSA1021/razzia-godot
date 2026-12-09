@@ -228,7 +228,8 @@ func _ask_human(pending: Dictionary) -> Dictionary:
 			_now_live(func(): return tr("내가 딜러 — 추가 머니카드 %s를 놓을 술집을 고르세요") % T.money(extra))
 			if not bot.is_valid() and tutorial == null:
 				_toast(tr("내가 딜러 — 추가 머니카드 %s를 놓을 술집을 고르세요") % T.money(extra), 3.6)
-			confirm_btn.text = "PICK A BAR"
+			W.set_kind(confirm_btn, "primary", int(round(22.0 * u)))
+			confirm_btn.text = "PLAY"
 			confirm_btn.disabled = true
 			_show_held_extra(extra)
 			for id in bar_order:
@@ -269,9 +270,11 @@ func _ask_human(pending: Dictionary) -> Dictionary:
 				_now("")
 			for v in hand_views:
 				v.interactive = true
-			confirm_btn.text = "PLAY CARD" if selected_view != null else "PICK A CARD"
+			W.set_kind(confirm_btn, "primary", int(round(22.0 * u)))
+			confirm_btn.text = "PLAY"
 			confirm_btn.disabled = selected_view == null
 			_awaiting_select = true
+			_update_hint()
 			_coach("card", "카드 고르기", tr("카드 한 장을 골라 그 술집에 놓습니다. 돈이 많은 술집일수록 경쟁도 치열해요. 술집을 누르면(또는 %s) 아직 안 나온 카드를 볼 수 있습니다.") % IMM.prompt_for(get_tree(), "venue_info"))
 			Audio.thinking(true)
 			Audio.play("your_turn")

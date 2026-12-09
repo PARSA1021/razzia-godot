@@ -1,9 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <!-- Martini Glass -->
-  <polygon points="12,14 52,14 32,38" fill="#ffffff" />
-  <rect x="30" y="38" width="4" height="18" fill="#ffffff" />
-  <ellipse cx="32" cy="56" rx="14" ry="3" fill="#ffffff" />
-  <!-- Olive & Pick -->
-  <line x1="22" y1="8" x2="38" y2="28" stroke="#ffffff" stroke-width="2" stroke-linecap="round" />
-  <circle cx="30" cy="18" r="4.5" fill="#ffffff" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <!-- Colibri: Art Deco Martini Coupe (24px monochrome silhouette) -->
+  <path fill="#ffffff" fill-rule="evenodd" d="M3 4h18l-8 9v6h4v2H7v-2h4v-6L3 4zm5.2 2h7.6L12 10.3 8.2 6z"/>
+  <circle cx="13.5" cy="7.5" r="1.4" fill="#ffffff"/>
 </svg>

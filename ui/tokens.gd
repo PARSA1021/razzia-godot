@@ -8,21 +8,30 @@ const FELT := Color("0f1a14")
 const BRASS := Color("be9858")
 const GOLD := Color("f0c869")
 const GOLD_DIM := Color("9e8455")
+## Muted neutral card/UI frames so GOLD is reserved strictly for selectable / active / important emphasis.
+const FRAME_MUTED := Color("3e3a35")
+const FRAME_DARK := Color("25221f")
+const FRAME_OUTLINE := Color("070605")
+const DISABLED_BG := Color("26292e")
+const DISABLED_BORDER := Color("494e56")
+const DISABLED_TEXT := Color("808690")
 const TEXT := Color("f7f1e1")
 const TEXT_DIM := Color("d2c3a4")
 const DANGER := Color("f05245")
+const RAID_RED := Color("c41624")
+const RAID_BLACK := Color("111216")
 const POLICE_BLUE := Color("3b82f6")
 const OK := Color("3ee07a")
 const INK := Color("120d09")
 
-## 6 refined 1920s jewel-tone venue hues: classy against noir art yet maximally distinct across the hue wheel
+## 6 CVD-verified (Protan/Deutan/Tritan) venue hues — separated by hue + luminance and distinct from green felt (#15452b) & Police crimson (#c41624)
 const BAR_COLORS := {
-	"COLIBRI": Color("3b9bd9"),      # Sapphire Azure
-	"COTTON_CLUB": Color("d14949"),  # Velvet Crimson
-	"HAVANA_BAR": Color("e5b842"),   # Champagne Amber Gold
-	"THE_JUNGLE": Color("36a868"),   # Speakeasy Emerald
-	"LINCOLNS": Color("9f6be0"),     # Royal Amethyst
-	"JAZZ_HOUSE": Color("de6b9e"),   # Art Deco Rose
+	"COLIBRI": Color("2d7fd9"),      # Cobalt Blue (mid-dark, cool)
+	"COTTON_CLUB": Color("f06a28"),  # Vermilion Orange (warm orange, distinct from Police deep crimson)
+	"HAVANA_BAR": Color("f7d147"),   # Champagne Yellow (very bright)
+	"THE_JUNGLE": Color("4ae8c8"),   # Bright Lagoon Mint-Cyan (7.1x contrast vs green felt!)
+	"LINCOLNS": Color("8a52d6"),     # Deep Royal Violet
+	"JAZZ_HOUSE": Color("e673b8"),   # Orchid Rose-Pink
 }
 const BAR_ORDER := ["COLIBRI", "COTTON_CLUB", "HAVANA_BAR", "THE_JUNGLE", "LINCOLNS", "JAZZ_HOUSE"]
 const BAR_NAMES := {
@@ -37,12 +46,18 @@ const BAR_SHORT := {
 }
 const AI_NAMES := ["Vito", "Lola", "Mack", "Dutch", "Rosie", "Sal", "Nico"]
 
-## Text size policy. Design px are scaled by the window (content scale), so a size that looks fine at 1280x720 is tiny on a
-## 430 px wide phone. `fs()` raises small text so it is never below MIN_SCREEN_PX on the real screen (bounded growth, so
-## compact cards and chips keep their layout). `screen_scale` (real px per design px) is set by the game screen on resize.
-const MIN_SCREEN_PX := 11.0
+## Text size policy (reference 1280x800): >= 12px on standard screens, absolute floor 9px on tiny compact layouts.
+const MIN_SCREEN_PX := 12.0
+const MIN_FLOOR_PX := 9.0
 static var screen_scale := 1.0
 static var _fonts := {}
+static var _theme_cache: Theme = null
+
+
+static func app_theme() -> Theme:
+	if _theme_cache == null and ResourceLoader.exists("res://ui/razzia_theme.tres"):
+		_theme_cache = load("res://ui/razzia_theme.tres")
+	return _theme_cache
 
 
 ## Text-size audit (tests only, off by default): the smallest text actually drawn with draw_string, in real screen px.
@@ -165,17 +180,18 @@ static func _load_font_file(path: String) -> FontFile:
 	return null
 
 
-## kind: "title" (Josefin Sans) | "money" (Playfair Display / Abril Fatface) | "stamp" (Special Elite) | "ui" (Pretendard) | "dialogue" (Lora + Hahmlet)
+## Typography: 1 Sans-serif ("ui"/"title": Pretendard) + 1 Serif ("money"/"big_money": Playfair Display).
+## All numerals enable OpenType lining ("lnum") + tabular ("tnum") figures so "01" never reads like "O1".
 static func font(kind: String, weight: int = 600) -> Font:
 	var key := "%s-%d" % [kind, weight]
 	if _fonts.has(key):
 		return _fonts[key]
 	var pret_path := "res://assets/fonts/Pretendard-SemiBold.ttf" if weight >= 600 else "res://assets/fonts/Pretendard-Regular.ttf"
 	var paths := {
-		"title": "res://assets/fonts/JosefinSans.ttf",
+		"title": pret_path,
 		"money": "res://assets/fonts/PlayfairDisplay.ttf",
-		"big_money": "res://assets/fonts/AbrilFatface.ttf",
-		"stamp": "res://assets/fonts/SpecialElite.ttf",
+		"big_money": "res://assets/fonts/PlayfairDisplay.ttf",
+		"stamp": pret_path,
 		"ui": pret_path,
 		"dialogue": "res://assets/fonts/Lora.ttf",
 		"story": "res://assets/fonts/Lora.ttf",
@@ -187,10 +203,15 @@ static func font(kind: String, weight: int = 600) -> Font:
 	else:
 		var fv := FontVariation.new()
 		fv.base_font = base
-		if kind in ["money", "big_money"]:
-			fv.opentype_features = {"tnum": 1}
-		if kind == "title":
-			fv.variation_opentype = {_tag("wght"): 700}
+		var lnum_tag := _tag("lnum")
+		var tnum_tag := _tag("tnum")
+		if lnum_tag != 0 and tnum_tag != 0:
+			fv.opentype_features = {lnum_tag: 1, tnum_tag: 1}
+		else:
+			fv.opentype_features = {"lnum": 1, "tnum": 1}
+		if kind == "title" or kind == "stamp":
+			fv.spacing_glyph = 1
+		if kind in ["dialogue", "story"]:
 			var hahmlet := _load_font_file("res://assets/fonts/Hahmlet-Subset.ttf")
 			var kr := _load_font_file(pret_path)
 			var fbs: Array[Font] = []
@@ -199,16 +220,7 @@ static func font(kind: String, weight: int = 600) -> Font:
 			if kr != null:
 				fbs.append(kr)
 			fv.fallbacks = fbs
-		elif kind in ["dialogue", "story"]:
-			var hahmlet := _load_font_file("res://assets/fonts/Hahmlet-Subset.ttf")
-			var kr := _load_font_file(pret_path)
-			var fbs: Array[Font] = []
-			if hahmlet != null:
-				fbs.append(hahmlet)
-			if kr != null:
-				fbs.append(kr)
-			fv.fallbacks = fbs
-		elif kind != "ui":
+		elif kind in ["money", "big_money"]:
 			var kr := _load_font_file(pret_path)
 			if kr != null:
 				fv.fallbacks = [kr]
@@ -280,6 +292,7 @@ const SYSTEM_ICONS := {
 	"police_raid": "res://assets/icons/system/police_raid.svg",
 	"lock": "res://assets/icons/system/lock.svg",
 	"die_face": "res://assets/icons/system/die_face.svg",
+	"players": "res://assets/icons/system/players.svg",
 	"fallback_relic": "res://assets/icons/relics/fallback_relic.svg",
 }
 

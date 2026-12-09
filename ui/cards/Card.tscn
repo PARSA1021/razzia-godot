@@ -1,0 +1,98 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://ui/cards/card.gd" id="1_card"]
+[ext_resource type="Theme" path="res://ui/razzia_theme.tres" id="2_theme"]
+
+[node name="Card" type="Control"]
+custom_minimum_size = Vector2(130, 182)
+layout_mode = 3
+anchors_preset = 0
+offset_right = 130.0
+offset_bottom = 182.0
+focus_mode = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_card")
+
+[node name="FramePanel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Content" type="VBoxContainer" parent="FramePanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="StatusRibbon" type="HBoxContainer" parent="FramePanel/Content"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="ArtFrame" type="Control" parent="FramePanel/Content"]
+clip_contents = true
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="ArtTexture" type="TextureRect" parent="FramePanel/Content/ArtFrame"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="NameBand" type="PanelContainer" parent="FramePanel/Content"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Row" type="HBoxContainer" parent="FramePanel/Content/NameBand"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+alignment = 1
+
+[node name="VenueIcon" type="TextureRect" parent="FramePanel/Content/NameBand/Row"]
+custom_minimum_size = Vector2(16, 16)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="VenueName" type="Label" parent="FramePanel/Content/NameBand/Row"]
+layout_mode = 2
+mouse_filter = 2
+text = "VENUE"
+horizontal_alignment = 1
+vertical_alignment = 1
+clip_text = true
+
+[node name="BottomInfoBar" type="PanelContainer" parent="FramePanel/Content"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Row" type="HBoxContainer" parent="FramePanel/Content/BottomInfoBar"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="InfoCorner" type="Control" parent="."]
+layout_mode = 0
+offset_left = 5.0
+offset_top = 5.0
+offset_right = 41.0
+offset_bottom = 41.0
+mouse_filter = 2
+

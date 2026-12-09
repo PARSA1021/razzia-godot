@@ -236,6 +236,7 @@ var _now_fn: Callable = Callable()        # how the current narration line was b
 func _now(text: String) -> void:
 	_now_fn = Callable()
 	now_label.text = text              # a fixed line is a translation key: the label translates it by itself, live
+	queue_redraw()
 
 
 ## A narration line put together from values: kept as a function, so a language switch rebuilds it in the new language
@@ -243,11 +244,13 @@ func _now(text: String) -> void:
 func _now_live(fn: Callable) -> void:
 	_now_fn = fn
 	now_label.text = str(fn.call())
+	queue_redraw()
 
 
 func _refresh_now() -> void:
 	if _now_fn.is_valid():
 		now_label.text = str(_now_fn.call())
+		queue_redraw()
 
 
 var _toast_token := 0
