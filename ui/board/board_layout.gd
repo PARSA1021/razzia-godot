@@ -35,18 +35,10 @@ func _build_ui() -> void:
 	disp["deck"] = 84 if int(state["playerCount"]) >= 4 else 72
 
 	# felt table cloth (behind everything; z -1 so the tray band / table outline drawn by this node stay on top)
-	felt = ColorRect.new()
-	felt.color = Color.WHITE
-	felt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	felt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	felt = FeltTable.new()
 	felt.z_index = -1
-	var fm := ShaderMaterial.new()
-	fm.shader = load(FELT_STATIC if Settings.quality_effective in ["BATTERY", "DECK_40"] else FELT_ANIMATED)
-	fm.set_shader_parameter("animated", 0.0 if (Settings.reduce_motion or Settings.quality_effective in ["BATTERY", "DECK_40"]) else 1.0)
-	felt.material = fm
 	add_child(felt)
 	felt_state = ""
-	felt_amount = 0.0
 
 	# bars
 	for id in bar_order:
@@ -194,12 +186,7 @@ func _make_chip(pid: String, is_me: bool) -> Control:
 func on_quality_changed(preset: String) -> void:
 	if felt == null or not is_instance_valid(felt):
 		return
-	var m := felt.material as ShaderMaterial
-	var want: String = FELT_STATIC if preset in ["BATTERY", "DECK_40"] else FELT_ANIMATED
-	if m != null:
-		if m.shader != null and m.shader.resource_path != want:
-			m.shader = load(want)
-		m.set_shader_parameter("animated", 0.0 if (Settings.reduce_motion or preset in ["BATTERY", "DECK_40"]) else 1.0)
+	felt.apply_preset(preset)
 
 
 func _default_felt_state() -> String:
@@ -222,9 +209,6 @@ func _set_felt(state_name: String) -> void:
 	if felt == null or not is_instance_valid(felt) or target_name == felt_state:
 		return
 	felt_state = target_name
-	var m := felt.material as ShaderMaterial
-	if target_name != "" and FELT_TINTS.has(target_name):
-		m.set_shader_parameter("tint", FELT_TINTS[target_name])
 	var to := 0.0
 	if target_name == "razzia":
 		to = 0.50
@@ -232,13 +216,9 @@ func _set_felt(state_name: String) -> void:
 		to = 0.38
 	elif target_name in ["final", "blackout", "crackdown", "gala"]:
 		to = 0.28
-	if skip or Settings.reduce_motion:
-		felt_amount = to
-		m.set_shader_parameter("tint_amount", to)
-		return
-	var from: float = felt_amount
-	var tw := create_tween()
-	tw.tween_method(func(v: float): felt_amount = v; m.set_shader_parameter("tint_amount", v), from, to, 0.5)
+	var target_color: Color = FELT_TINTS.get(target_name, Color.BLACK)
+	var dur := 0.0 if (skip or Settings.reduce_motion) else 0.5
+	felt.set_state(target_color, to, dur)
 
 
 func _draw() -> void:

@@ -17,8 +17,7 @@ const SoundPanel = preload("res://ui/sound_panel.gd")
 const SettingsPanel = preload("res://ui/settings_panel.gd")
 const Audio = preload("res://ui/audio.gd")
 const IMM = preload("res://platform/input_mode_manager.gd")
-const FELT_ANIMATED := "res://ui/felt.gdshader"
-const FELT_STATIC := "res://ui/felt_static.gdshader"     # battery saver: same cloth, no TIME (idle frames are not redrawn)
+const FeltTable = preload("res://ui/felt_table.gd")
 const CardView = preload("res://ui/card_view.gd")
 const BarView = preload("res://ui/bar_view.gd")
 const MoneyCard = preload("res://ui/money_card_view.gd")
@@ -79,9 +78,8 @@ var opp_btn: Button
 var opp_panel: Control
 var now_label: Label
 var relic_tray: HBoxContainer
-var felt: ColorRect
+var felt: FeltTable
 var felt_state := ""
-var felt_amount := 0.0
 var confirm_btn: Button
 var skip_btn: Button
 var dim: ColorRect
