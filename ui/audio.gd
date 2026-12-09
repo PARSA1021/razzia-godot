@@ -19,8 +19,9 @@ const CUES := {
 	"table": "res://assets/audio/noir_jazz_loop.ogg",      # a normal round
 	"final": "res://assets/audio/final_round_loop.ogg",    # the last round: faster, tighter
 }
-const XFADE_IN_DB_S := 30.0          # the new cue comes up at this rate (dB / s) ...
-const XFADE_OUT_DB_S := 22.0         # ... while the old one goes down a little slower: a short overlap, never a gap
+const XFADE_IN_DB_S := 30.0          # legacy rate reference
+const XFADE_OUT_DB_S := 22.0
+const XFADE_DURATION := 1.25         # smooth equal-power crossfade duration (no mid-fade volume dip)
 const TENSION_PATH := "res://assets/audio/tension_loop.ogg"
 const AMBIENCE_PATH := "res://assets/audio/ambience_loop.ogg"
 const MUSIC_DB := -14.0
@@ -115,11 +116,14 @@ var _focus := false                # negotiation / duel open
 var _thinking := false             # the player has a decision in front of them (card, bar, offer)
 var _reading := false              # a cutscene / round-result / game-over board is on screen
 var _intensity := 0                # 0 normal, 1 final round (its own music cue, see CUES)
+var _act := 1                      # 1..3 Syndicate Run act progression (Act 3 escalates smoothly to tension cue)
 var _tension_on := false
 var _stinger_left := 0.0
 var _duck_db := 0.0                # current (smoothed) duck offset applied on top of the base music level
 var _music_target := MUSIC_DB      # volume changes run in _process (no Tween objects: they would show up as running UI tweens)
-var _siren_fade := 0.0              # dB per second while the siren fades out (0 = not fading)
+var _xfade_t := 1.0                # 0..1 equal-power crossfade progress (1 = settled)
+var _xfade_old_base := MUSIC_DB    # starting dB of _music_old when crossfade began
+var _siren_fade := 0.0             # dB per second while the siren fades out (0 = not fading)
 var _lp: AudioEffectLowPassFilter
 var _rng := RandomNumberGenerator.new()
 
@@ -151,7 +155,7 @@ static func play(sfx_name: String) -> void:
 
 
 ## Play an SFX with an explicit pitch multiplier (e.g. escalating Balatro-style semitone chimes on combo chains).
-static func play_pitched(sfx_name: String, pitch: float = 1.0) -> void:
+static func play_pitched(sfx_name: String, pitch: float = 1.0, extra_db: float = 0.0) -> void:
 	if sfx_name in MUTED:
 		return
 	Settings.load_settings()
@@ -165,7 +169,23 @@ static func play_pitched(sfx_name: String, pitch: float = 1.0) -> void:
 		return
 	var h := _host()
 	if h != null:
-		h._play(sfx_name, pitch)
+		h._play(sfx_name, pitch, extra_db)
+
+
+## Musical semitone staircase for chained relic procs and coin cascades: each step climbs 1 semitone + slight gain lift.
+static func play_combo(sfx_name: String, step: int) -> void:
+	var s := clampi(step, 0, 12)
+	var pitch := pow(1.059463, float(s))
+	var boost := minf(float(s) * 0.35, 2.4)
+	play_pitched(sfx_name, pitch, boost)
+
+
+## Layered stinger for Boss Counter-Play victories: heavy gavel slam + bright high-pitched chime.
+static func play_boss_counter(player_won: bool = true) -> void:
+	play("gavel")
+	play_pitched("relic_chime", 1.189 if player_won else 1.0, 1.5)
+	if player_won:
+		play("cash_big")
 
 
 static var _last_barks := {}
@@ -279,6 +299,17 @@ static func intensity(level: int) -> void:
 		h._apply_music()
 
 
+## Act progression hook (Syndicate Run): Act 1-2 stay in jazz lounge ("table"); Act 3 smoothly crossfades into the
+## higher-tension climax piece ("final") without restarting when FINAL_ROUND_ANNOUNCED arrives later.
+static func set_act(act_num: int) -> void:
+	var h := _host()
+	if h != null:
+		h._act = maxi(1, act_num)
+		if h._act >= 3 and h._cue == "table":
+			h._cue = "final"
+			h._apply_music()
+
+
 ## Back to the neutral mix (leaving a game for the menu).
 static func reset_mood() -> void:
 	var h := _host()
@@ -288,6 +319,7 @@ static func reset_mood() -> void:
 		h._focus = false
 		h._tension_on = false
 		h._intensity = 0
+		h._act = 1
 		h._apply_music()
 
 
@@ -333,11 +365,11 @@ func _loop_player(bus: String, db: float) -> AudioStreamPlayer:
 		if not is_inside_tree() or not _want_music or not Settings.music_on:
 			return
 		if p == _music and _cue_path != "":
-			p.play()
+			p.play(0.0)
 		elif p == _ambience and _cue != "menu":
-			p.play()
+			p.play(0.0)
 		elif p == _tension and _tension_on:
-			p.play())
+			p.play(0.0))
 	add_child(p)
 	return p
 
@@ -371,8 +403,11 @@ func _ready() -> void:
 	# Pre-warm looping BGM streams once so cue switches never hitch the audio buffer on disk load
 	for p in [CUES["menu"], CUES["table"], CUES["final"], AMBIENCE_PATH, TENSION_PATH]:
 		var st := _stream(p)
-		if st != null and "loop" in st:
-			st.loop = true
+		if st != null:
+			if "loop" in st:
+				st.loop = true
+			if "loop_offset" in st:
+				st.loop_offset = 0.0
 	_apply_music()
 
 
@@ -417,7 +452,7 @@ func _pick_variant(base: String) -> String:
 	return pick
 
 
-func _play(sfx_name: String, forced_pitch: float = -1.0) -> void:
+func _play(sfx_name: String, forced_pitch: float = -1.0, extra_db: float = 0.0) -> void:
 	if not is_inside_tree() or not SFX.has(sfx_name):
 		return
 	var spec: Array = SFX[sfx_name]
@@ -440,7 +475,7 @@ func _play(sfx_name: String, forced_pitch: float = -1.0) -> void:
 	else:
 		var jit: float = float(spec[4])
 		p.pitch_scale = 1.0 + _rng.randf_range(-jit, jit) if jit > 0.0 else 1.0
-	p.volume_db = float(spec[1]) + _db(group_vol(spec[3]))
+	p.volume_db = float(spec[1]) + extra_db + _db(group_vol(spec[3]))
 	p.play()
 	if STINGERS.has(sfx_name):
 		_stinger_left = maxf(_stinger_left, 1.4)
@@ -497,12 +532,16 @@ func _play_cue() -> void:
 	if want == _cue_path and _music.playing:
 		return                                   # the same piece keeps playing: never restart it
 	if _music.playing:
-		# swap the players: the old piece fades out from where it is, the new one starts low and comes up
+		# swap the players: the old piece fades out smoothly on an equal-power curve while the new one rises (no volume dip)
 		var tmp := _music_old
 		_music_old = _music
 		_music = tmp
 		if _music.playing:
 			_music.stop()
+		_xfade_old_base = minf(_music_old.volume_db, _music_target)
+		_xfade_t = 0.0
+	else:
+		_xfade_t = 1.0
 	_music.stream = null
 	_cue_path = want
 	_start_loop(_music, want, true)
@@ -515,11 +554,13 @@ func _start_loop(pl: AudioStreamPlayer, path: String, fade_in: bool) -> void:
 			return
 		if "loop" in st:
 			st.loop = true
+		if "loop_offset" in st:
+			st.loop_offset = 0.0
 		pl.stream = st
 	if not pl.playing:
 		if fade_in:
-			pl.volume_db = -45.0               # fades up in _process
-		pl.play()
+			pl.volume_db = -45.0               # fades up smoothly in _process
+		pl.play(0.0)
 
 
 func _process(d: float) -> void:
@@ -538,13 +579,20 @@ func _process(d: float) -> void:
 	_stinger_left = maxf(0.0, _stinger_left - d)
 	_duck_db = move_toward(_duck_db, want_duck, 24.0 * d)
 	_music_target = _music_base() + _duck_db
-	if _music.playing and absf(_music.volume_db - _music_target) > 0.05:
-		_music.volume_db = move_toward(_music.volume_db, _music_target, (XFADE_IN_DB_S if _music_old.playing else 32.0) * d)
 	if _music_old.playing:
-		_music_old.volume_db = move_toward(_music_old.volume_db, -60.0, XFADE_OUT_DB_S * d)
-		if _music_old.volume_db <= -59.0:
+		# Equal-power crossfade (sin / cos gain curve): constant perceived loudness with zero gap and never exceeding _music_target
+		_xfade_t = minf(1.0, _xfade_t + d / XFADE_DURATION)
+		var g_in := sin(_xfade_t * PI * 0.5)
+		var g_out := cos(_xfade_t * PI * 0.5)
+		if _music.playing:
+			_music.volume_db = clampf(_music_target + _db(maxf(0.002, g_in)), -60.0, _music_target)
+		_music_old.volume_db = clampf(_xfade_old_base + _db(maxf(0.001, g_out)), -60.0, _music_target)
+		if _xfade_t >= 1.0 or _music_old.volume_db <= -58.5:
 			_music_old.stop()
 			_music_old.stream = null
+			_xfade_t = 1.0
+	elif _music.playing and absf(_music.volume_db - _music_target) > 0.05:
+		_music.volume_db = move_toward(_music.volume_db, _music_target, 32.0 * d)
 	# ambience follows the music level; tension layer fades in / out
 	if _ambience.playing:
 		var amb := AMBIENCE_DB + _db(Settings.music_vol) + _db(Settings.master_eff())

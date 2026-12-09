@@ -381,4 +381,7 @@ T = {
 "제압 ×%d": "Defeated ×%d",
 "미격파": "Undefeated",
 "%d인 · %d라운드": "%d Players · %d Rounds",
+# Audio & Game Feel polish
+"보스 저지!": "BOSS COUNTERED!",
+"%s 제압  ·  +%s  ·  반칙 차단": "%s Stopped  ·  +%s  ·  Trick Blocked",
 }

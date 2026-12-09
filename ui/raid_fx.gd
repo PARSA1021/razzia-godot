@@ -130,12 +130,13 @@ func _draw() -> void:
 		var cs := Vector2(f.size.x * 0.66, f.size.x * 0.66 * 1.38)
 		cs = cs.min(Vector2(f.size.y * 0.72 / 1.38, f.size.y * 0.72))
 		var c := f.get_center() + Vector2(0, f.size.y * 0.03)
-		# Expanding shockwave ring + crisp noir starburst rays right on impact
+		# Expanding shockwave ring + soft impact halo + crisp noir starburst rays right on impact
 		if card > 0.55:
 			var imp := clampf((card - 0.55) / 0.45, 0.0, 1.0)
 			var ring_r := lerpf(cs.x * 0.35, maxf(f.size.x, f.size.y) * 0.85, imp)
 			var ring_a := (1.0 - imp) * 0.78
 			var ring_col: Color = T.GOLD if mood == "win" else Color("ff5c4d")
+			draw_circle(c, ring_r * 0.78, Color(ring_col, (1.0 - imp) * 0.16))
 			draw_arc(c, ring_r, 0.0, TAU, 36, Color(ring_col, ring_a), maxf(1.5, 4.0 * u * (1.0 - imp * 0.6)), true)
 			for ri in range(12):
 				var ang := float(ri) * (TAU / 12.0) + 0.14
@@ -223,12 +224,31 @@ func _draw() -> void:
 		T.note_text(self, px, word)
 		draw_string(sf, Vector2(-tw / 2.0 + 2.0 * u, outer.end.y - 20.0 * u), word, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(0, 0, 0, 0.65 * al))
 		draw_string(sf, Vector2(-tw / 2.0, outer.end.y - 22.0 * u), word, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ink_col)
-		# worn ink texture specks (deterministic seed: never flickers)
+		# worn ink texture specks + outer corner ink splatter (deterministic seed: never flickers)
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 7151
 		for i in range(65):
 			var p := Vector2(rng.randf_range(outer.position.x, outer.end.x), rng.randf_range(outer.position.y, outer.end.y))
 			draw_circle(p, rng.randf_range(0.8, 2.2) * u, Color(0.06, 0.04, 0.04, 0.42 * al))
+		for i in range(18):
+			var ang := rng.randf_range(0.0, TAU)
+			var dist := rng.randf_range(1.02, 1.16)
+			var sp := Vector2(cos(ang) * outer.size.x * 0.5 * dist, sin(ang) * outer.size.y * 0.5 * dist)
+			draw_circle(sp, rng.randf_range(1.4, 3.6) * u, Color(ink_col, 0.55 * al))
+		if pot_amount > 0:
+			var pot_txt := T.money(pot_amount)
+			var pf := T.font("money", 800)
+			var pp := int(round(19.0 * u))
+			var pw := pf.get_string_size(pot_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, pp).x + 28.0 * u
+			var ph := float(pp) + 12.0 * u
+			var pill := Rect2(-pw * 0.5, outer.end.y - ph * 0.52, pw, ph)
+			var psb := StyleBoxFlat.new()
+			psb.bg_color = Color(0.08, 0.06, 0.04, 0.96 * al)
+			psb.border_color = Color(T.GOLD, 0.95 * al)
+			psb.set_border_width_all(2)
+			psb.set_corner_radius_all(int(ph * 0.45))
+			psb.draw(get_canvas_item(), pill)
+			draw_string(pf, Vector2(pill.position.x, pill.position.y + ph * 0.74), pot_txt, HORIZONTAL_ALIGNMENT_CENTER, pill.size.x, pp, Color(T.GOLD, al))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if ink > 0.001 and caption != "":
 		var cf := T.font("ui", 800)

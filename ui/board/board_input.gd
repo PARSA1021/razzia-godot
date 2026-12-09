@@ -272,8 +272,10 @@ func _hand_view_by_id(id: String) -> Control:
 
 
 func _deselect() -> void:
-	if selected_view != null and is_instance_valid(selected_view):
+	var had_sel := selected_view != null and is_instance_valid(selected_view)
+	if had_sel:
 		selected_view.selected = false
+		Audio.play_pitched("card_snap", 0.88)
 	selected_view = null
 	for v in hand_views:
 		if is_instance_valid(v):
@@ -301,6 +303,7 @@ func _on_hand_pressed(cv: Control) -> void:
 		_deselect()               # tapping / clicking the selected card again puts it back (same as Esc / Cancel)
 		return
 	Audio.play("pick")
+	Audio.play_pitched("card_snap", 1.14)
 	if selected_view != null and is_instance_valid(selected_view):
 		selected_view.selected = false
 	selected_view = cv
@@ -314,10 +317,16 @@ func _on_hand_pressed(cv: Control) -> void:
 	var bid: String = str(cv.card.get("barId", ""))
 	if bar_views.has(bid) and is_instance_valid(bar_views[bid]):
 		bar_views[bid].highlight = true
+	var was_disabled := confirm_btn.disabled
 	var is_rz: bool = cv.card.get("type", "") == "RAZZIA"
 	W.set_kind(confirm_btn, "danger" if is_rz else "primary", int(round(22.0 * u)))
 	confirm_btn.disabled = false
 	confirm_btn.text = "RAID" if is_rz else "PLAY"
+	if was_disabled and not skip and not Settings.reduce_motion and confirm_btn.is_inside_tree():
+		confirm_btn.pivot_offset = confirm_btn.size * 0.5
+		var ptw := create_tween()
+		ptw.tween_property(confirm_btn, "scale", Vector2(1.06, 1.06), 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		ptw.tween_property(confirm_btn, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	var fl := _focus_list()
 	if fl.has(cv):
 		for v in fl:

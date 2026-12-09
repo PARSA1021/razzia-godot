@@ -154,6 +154,7 @@ func _play_event(ev: Dictionary) -> void:
 				disp["round"] = int(ev["round"])
 			_update_hud()
 			var act_n: int = int(ev.get("act", 1))
+			Audio.set_act(act_n)
 			var act_title: String = str(ev.get("title_en" if Settings.language == "en" else "title_ko", ""))
 			var act_desc: String = str(ev.get("desc_en" if Settings.language == "en" else "desc_ko", ""))
 			var b_nm: String = str(ev.get("bossName", ""))
@@ -183,7 +184,8 @@ func _play_event(ev: Dictionary) -> void:
 			var cb_bounty: int = int(ev.get("bounty", 20000))
 			if cb_bar != "" and bar_views.has(cb_bar):
 				bar_views[cb_bar].set_boss_target("", 0)
-			Audio.play("relic_chime")
+			Audio.play_boss_counter(_is_me(cw_id))
+			_fx_boss_counter(cw_id, cb_bar, cb_name, cb_bounty)
 			_toast(tr("[보스 저지!] %s이(가) %s 제압 · +%s (다음 라운드 반칙 차단)") % [_nm(cw_id), cb_name, T.money(cb_bounty)], 3.2)
 		"BOSS_TRICK":
 			Audio.play("gavel")
@@ -258,10 +260,11 @@ func _play_event(ev: Dictionary) -> void:
 				_toast(tr("[암시장] %s이(가) [%s]을(를) 손에 넣었습니다!") % [_nm(b_pid), rtitle], 2.2)
 		"RELIC_TRIGGERED":
 			_relic_combo += 1
-			var combo_pitch := pow(1.059463, float(mini(_relic_combo - 1, 10)))
-			Audio.play_pitched("relic_chime", combo_pitch)
+			Audio.play_combo("relic_chime", _relic_combo - 1)
 			_update_relic_tray()
 			_pop(relic_tray)
+			if _relic_combo >= 2:
+				_fx_relic_combo_badge(_relic_combo)
 			var rid: String = str(ev.get("relicId", ""))
 			var r_pid: String = str(ev.get("playerId", ""))
 			var r_amt: int = int(ev.get("amount", 0))
@@ -274,7 +277,7 @@ func _play_event(ev: Dictionary) -> void:
 				var r_disp := RelicManager.display_name(rid) if RelicManager.get_definition(rid).size() > 0 else (tr("시카고 호외") if rid == "headline" else (tr("원한 현상금") if rid == "vendetta" else (tr("보스 현상금") if rid == "boss_bounty" else _nm(r_pid))))
 				_round_relic_awards[r_pid].append({"relic_id": rid, "name": r_disp, "amount": r_amt})
 			if r_amt >= 5000:
-				Audio.play_pitched("chip_clink", combo_pitch)
+				Audio.play_combo("chip_clink", _relic_combo - 1)
 			if _is_me(r_pid) and r_amt >= 1000 and chips.has(r_pid) and is_instance_valid(chips[r_pid]):
 				var mc: Control = chips[r_pid]
 				var moff := Vector2(mc.size.x + 56.0 * u, mc.size.y * 0.25) if landscape else Vector2(mc.size.x * 0.5, -14.0 * u)
@@ -398,8 +401,9 @@ func _ev_card_selected(ev: Dictionary) -> void:
 			hv.face_up = false
 			var tw3 := create_tween()
 			tw3.tween_property(hv, "scale:x", 1.0, Settings.dur(0.07) + 0.001)
-			tw3.tween_property(hv, "scale", Vector2(1.1, 1.1), Settings.dur(0.07) + 0.001)    # little landing bump
-			tw3.tween_property(hv, "scale", Vector2.ONE, Settings.dur(0.1) + 0.001)
+			tw3.tween_callback(func(): Audio.play_pitched("card_snap", 0.92))
+			tw3.tween_property(hv, "scale", Vector2(1.12, 0.92), Settings.dur(0.06) + 0.001)    # tactile squash-and-stretch landing snap
+			tw3.tween_property(hv, "scale", Vector2.ONE, Settings.dur(0.11) + 0.001).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			await tw3.finished
 	if _is_me(pid):
 		_now("카드를 냈습니다 — 다른 플레이어를 기다리는 중")
@@ -474,12 +478,16 @@ func _ev_cards_revealed(ev: Dictionary) -> void:
 	if last_tw != null:
 		await last_tw.finished
 	Audio.play("take")
+	var snap_i := 0
 	for fl in flights:
 		var pc2: Dictionary = fl[1]
 		var mini: Control = fl[2].add_mini(_card_dict(pc2), _nm(pc2["playerId"]))
 		table_cards[pc2["playerId"]] = {"card": _card_dict(pc2), "bar": pc2["barId"], "mini": mini}
 		fl[0].queue_free()
 		fl[2].pulse(Settings.dur(0.5))    # the venue reacts when a card lands on it (follows the speed setting; none with reduced motion)
+		if not skip:
+			Audio.play_pitched("card_snap", pow(1.045, float(mini(snap_i, 7))))
+		snap_i += 1
 	for pid in strip_views:
 		if is_instance_valid(strip_views[pid]):
 			strip_views[pid].queue_free()
@@ -685,7 +693,7 @@ func _spawn_chip_cascade(from_global: Vector2, to_global: Vector2, count: int) -
 		tw.tween_callback(func():
 			if is_instance_valid(chip):
 				chip.modulate.a = 1.0
-				Audio.play_pitched("chip_clink", pow(1.059463, float(mini(i, 8)))))
+				Audio.play_combo("chip_clink", i))
 		tw.tween_method(func(t: float):
 			if is_instance_valid(chip):
 				var q := 1.0 - t

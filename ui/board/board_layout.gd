@@ -543,19 +543,23 @@ func _hand_target(i: int, n: int) -> Dictionary:
 	var dy_rest := dy
 	var up := 0.0
 	var front := false
+	var sc := Vector2.ONE
 	if cv == selected_view:
-		up = -22.0 * u
+		up = -24.0 * u
 		front = true
+		sc = Vector2(1.07, 1.07)
 	elif cv.get("hovering") and cv.interactive:
-		up = -12.0 * u
+		up = -13.0 * u
 		front = true
+		sc = Vector2(1.04, 1.04)
 	elif cv.get("focused"):
-		up = -8.0 * u
+		up = -9.0 * u
 		front = true
+		sc = Vector2(1.035, 1.035)
 	if front:
-		rot *= 0.25            # lifted cards straighten up so their text is easy to read
-		dy *= 0.3
-	return {"pos": Vector2(x0 + i * (cw + gap), float(_hand_metrics["y"]) + dy + up), "rot": rot, "front": front, "rise": ((dy_rest - dy) - up) if front else 0.0}
+		rot *= 0.22            # lifted cards straighten up so their text is easy to read
+		dy *= 0.25
+	return {"pos": Vector2(x0 + i * (cw + gap), float(_hand_metrics["y"]) + dy + up), "rot": rot, "scale": sc, "front": front, "rise": ((dy_rest - dy) - up) if front else 0.0}
 
 
 func _layout_hand(animate: bool = true) -> void:
@@ -569,24 +573,30 @@ func _layout_hand(animate: bool = true) -> void:
 		if not is_instance_valid(cv) or cv.has_meta("intro"):
 			continue                # still flying in from the deck; re-laid out when it lands
 		cv.size = Vector2(cw, ch)
+		cv.pivot_offset = Vector2(cw * 0.5, ch * 0.85)
 		var tg := _hand_target(i, n)
 		cv.z_index = 10 if tg["front"] else 0
-		cv.hit_extend = (float(tg["rise"]) + 6.0 * u) if tg["front"] else 0.0       # how far the lifted card left its resting footprint (+ a little for the straightening)
+		cv.hit_extend = (float(tg["rise"]) + 8.0 * u) if tg["front"] else 0.0       # how far the lifted card left its resting footprint (+ a little for the straightening)
 		cv.hit_exclude = confirm_btn          # the extended footprint never takes clicks meant for PLAY CARD (it may reach it on a narrow screen)
 		var lift_to := (1.0 if cv == selected_view else 0.6) if tg["front"] else 0.0
-		var old =cv.get_meta("tw") if cv.has_meta("tw") else null
+		var sc_to: Vector2 = tg["scale"]
+		var old = cv.get_meta("tw") if cv.has_meta("tw") else null
 		if old != null and old.is_valid():
 			old.kill()
 		if not animate or skip or Settings.reduce_motion or not cv.is_inside_tree():
 			cv.position = tg["pos"]
 			cv.rotation = tg["rot"]
+			cv.scale = sc_to
 			cv.lift = lift_to
 			continue
+		var dur := Settings.dur(0.20 if tg["front"] else 0.16) + 0.001
+		var trans := Tween.TRANS_BACK if tg["front"] else Tween.TRANS_CUBIC
 		var tw := create_tween()
 		tw.set_parallel(true)
-		tw.tween_property(cv, "position", tg["pos"], Settings.dur(0.16) + 0.001).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw.tween_property(cv, "rotation", tg["rot"], Settings.dur(0.16) + 0.001).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw.tween_property(cv, "lift", lift_to, Settings.dur(0.16) + 0.001)
+		tw.tween_property(cv, "position", tg["pos"], dur).set_trans(trans).set_ease(Tween.EASE_OUT)
+		tw.tween_property(cv, "rotation", tg["rot"], dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_property(cv, "scale", sc_to, dur).set_trans(trans).set_ease(Tween.EASE_OUT)
+		tw.tween_property(cv, "lift", lift_to, dur)
 		cv.set_meta("tw", tw)
 
 

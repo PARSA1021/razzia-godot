@@ -326,3 +326,143 @@ func _raid_caption(ev: Dictionary) -> String:
 	elif human_id in cops:
 		line = tr("[단속 성공!] 도박꾼 일망타진!") + "  ·  " + line
 	return line
+
+
+## Dedicated celebratory stamp + golden starburst when a player successfully counters a Boss Telegraph target.
+func _fx_boss_counter(winner_id: String, bar_id: String, boss_name: String, bounty: int) -> void:
+	if skip or Settings.reduce_motion or fx_layer == null or not is_instance_valid(fx_layer) or not is_inside_tree():
+		return
+	var stamp_node := BossCounterStamp.new()
+	stamp_node.u = u
+	stamp_node.headline = tr("보스 저지!")
+	stamp_node.subline = tr("%s 제압  ·  +%s  ·  반칙 차단") % [boss_name, T.money(bounty)]
+	stamp_node.player_won = _is_me(winner_id)
+	stamp_node.z_index = 24
+	fx_layer.add_child(stamp_node)
+
+	var d := Settings.dur(1.0)
+	if d <= 0.01:
+		stamp_node.queue_free()
+		return
+	var tw := create_tween()
+	tw.tween_property(stamp_node, "progress", 1.0, 0.24 * d).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.95 * d)
+	tw.tween_property(stamp_node, "modulate:a", 0.0, 0.26 * d)
+	tw.tween_callback(func():
+		if is_instance_valid(stamp_node):
+			stamp_node.queue_free())
+
+	if Settings.screen_shake and _is_me(winner_id):
+		var base_pos := position
+		var sh := create_tween()
+		for off in [Vector2(0, 6), Vector2(-4, -3), Vector2(3, 2), Vector2.ZERO]:
+			sh.tween_property(self, "position", base_pos + off * u, 0.045)
+
+	# Explosive golden coin fountain from the Boss Target bar into the counter-player's chip
+	var from_pos := fx_layer.global_position + size * 0.5
+	if bar_id != "" and bar_views.has(bar_id) and is_instance_valid(bar_views[bar_id]):
+		from_pos = bar_views[bar_id].global_center()
+	var to_pos := from_pos + Vector2(0, -80.0 * u)
+	if chips.has(winner_id) and is_instance_valid(chips[winner_id]) and chips[winner_id].is_visible_in_tree():
+		var dst_ch: Control = chips[winner_id]
+		to_pos = dst_ch.get_global_transform_with_canvas() * (dst_ch.size * 0.5)
+	if has_method("_spawn_chip_cascade"):
+		call("_spawn_chip_cascade", from_pos, to_pos, 11)
+
+
+## Snappy Balatro-style floating combo counter beside the relic tray whenever 2+ relics chain in the same round.
+func _fx_relic_combo_badge(combo: int) -> void:
+	if combo < 2 or skip or Settings.reduce_motion or fx_layer == null or not is_instance_valid(fx_layer) or not is_inside_tree():
+		return
+	var pill := PanelContainer.new()
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.z_index = 26
+	var hot: Color = Color("ff8c42") if combo >= 4 else T.GOLD
+	pill.add_theme_stylebox_override("panel", W.sb(Color("1c1208f2"), hot, 2, 10, Vector4(12, 4, 12, 4)))
+	var lbl := W.label("COMBO ×%d" % combo, int(round(maxf(13.0, 15.0 * u))), hot, "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	pill.add_child(lbl)
+	fx_layer.add_child(pill)
+
+	var anchor := Vector2(size.x * 0.5, 84.0 * u)
+	if relic_tray != null and is_instance_valid(relic_tray) and relic_tray.is_visible_in_tree():
+		var rr := relic_tray.get_global_rect()
+		anchor = Vector2(clampf(rr.end.x + 12.0 * u, 24.0, size.x - 160.0 * u), rr.position.y + rr.size.y * 0.5) - fx_layer.global_position
+	var pmin := pill.get_combined_minimum_size()
+	pill.size = pmin
+	pill.position = anchor - Vector2(0.0, pmin.y * 0.5)
+	pill.pivot_offset = pmin * 0.5
+	var peak := 1.0 + minf(float(combo - 1) * 0.055, 0.30)
+	pill.scale = Vector2(0.55, 0.55)
+	pill.modulate.a = 0.0
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(pill, "modulate:a", 1.0, 0.10)
+	tw.tween_property(pill, "scale", Vector2(peak, peak), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_property(pill, "scale", Vector2.ONE, 0.12)
+	tw.tween_interval(0.55)
+	tw.tween_property(pill, "position:y", pill.position.y - 24.0 * u, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(pill, "modulate:a", 0.0, 0.32)
+	tw.tween_callback(func():
+		if is_instance_valid(pill):
+			pill.queue_free())
+
+
+class BossCounterStamp extends Control:
+	const T = preload("res://ui/tokens.gd")
+	var u := 1.0
+	var headline := "보스 저지!"
+	var subline := ""
+	var player_won := true
+	var progress := 0.0:
+		set(v):
+			progress = v
+			queue_redraw()
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	func _draw() -> void:
+		if progress <= 0.001:
+			return
+		var w := size.x
+		var h := size.y
+		var c := Vector2(w * 0.5, h * 0.44)
+		var p := clampf(progress, 0.0, 1.0)
+		var al := minf(1.0, p * 2.2)
+		var accent: Color = T.GOLD if player_won else Color("ff7866")
+
+		# Expanding golden shockwave ring & 14 Art Deco starburst rays
+		var ring_r := lerpf(40.0 * u, 210.0 * u, p)
+		var ring_a := (1.0 - p * 0.72) * 0.75
+		draw_arc(c, ring_r, 0.0, TAU, 40, Color(accent, ring_a), maxf(2.0, 4.0 * u * (1.0 - p * 0.5)), true)
+		for ri in range(14):
+			var ang := float(ri) * (TAU / 14.0) + 0.08
+			var r0 := ring_r * 0.65
+			var r1 := ring_r * (1.08 + 0.16 * float(ri % 2))
+			draw_line(c + Vector2(cos(ang), sin(ang)) * r0, c + Vector2(cos(ang), sin(ang)) * r1, Color(accent, ring_a * 0.7), maxf(1.5, 2.4 * u))
+
+		# Angled crimson-and-gold rubber seal
+		var k := lerpf(1.85, 1.0, p)
+		draw_set_transform(c, deg_to_rad(-5.5), Vector2(k, k))
+		var hf := T.font("display", 800)
+		var hp := int(round(46.0 * u))
+		var sf := T.font("ui", 700)
+		var sp := int(round(16.0 * u))
+		var hw := hf.get_string_size(headline, HORIZONTAL_ALIGNMENT_LEFT, -1, hp).x
+		var sw := sf.get_string_size(subline, HORIZONTAL_ALIGNMENT_LEFT, -1, sp).x
+		var bw := maxf(hw, sw) + 64.0 * u
+		var bh := float(hp + sp) + 46.0 * u
+		var outer := Rect2(-bw * 0.5, -bh * 0.5, bw, bh)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.10, 0.05, 0.04, 0.94 * al)
+		sb.border_color = Color(accent, al)
+		sb.set_border_width_all(maxi(3, int(4.0 * u)))
+		sb.set_corner_radius_all(int(10.0 * u))
+		sb.shadow_color = Color(0, 0, 0, 0.75 * al)
+		sb.shadow_size = int(18.0 * u)
+		sb.draw(get_canvas_item(), outer)
+		draw_rect(outer.grow(-7.0 * u), Color(accent, 0.55 * al), false, maxf(1.2, 1.8 * u))
+		draw_string(hf, Vector2(outer.position.x, outer.position.y + 18.0 * u + float(hp) * 0.84), headline, HORIZONTAL_ALIGNMENT_CENTER, outer.size.x, hp, Color(accent, al))
+		draw_string(sf, Vector2(outer.position.x, outer.end.y - 16.0 * u), subline, HORIZONTAL_ALIGNMENT_CENTER, outer.size.x, sp, Color("fff4d8", al))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
