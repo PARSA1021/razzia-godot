@@ -521,7 +521,14 @@ func _caption_band(w: float, h: float, k: float) -> void:
 func _draw_back(w: float, h: float) -> void:
 	var k := w / 130.0
 	_sb(Color(0, 0, 0, 0.45), Color(0, 0, 0, 0), 0, 9.0 * k).draw(get_canvas_item(), Rect2(2.5 * k, 4.0 * k, w, h))
-	_sb(Color("120d09"), T.BRASS, maxf(1.5, 3.0 * k), 9.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, h))
+	_sb(Color("120d09"), T.BRASS, maxf(1.5, 2.8 * k), 9.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, h))
+	var back_tex: Texture2D = T.art("back")
+	if back_tex != null:
+		var pad := maxf(2.0, 3.0 * k)
+		T.draw_cover(self, back_tex, Rect2(pad, pad, w - pad * 2.0, h - pad * 2.0), 0.5)
+		_sb(Color(0, 0, 0, 0), T.BRASS, maxf(1.5, 2.8 * k), 9.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, h))
+		_caption_band(w, h, w / 52.0 if w < 84.0 else k)
+		return
 	var inner := Rect2(7 * k, 7 * k, w - 14 * k, h - 14 * k)
 	draw_rect(inner, Color(T.GOLD_DIM, 0.55), false, maxf(1.0, 1.2 * k))
 	# diamond lattice

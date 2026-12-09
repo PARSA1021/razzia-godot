@@ -73,6 +73,9 @@ static func _get_candidates(root: String, kind: String, id: String) -> Array[Str
 				list.append("%s/art/cards/razzia_%s.jpg" % [root, id])
 			list.append("%s/cards/razzia.jpg" % root)
 			list.append("%s/art/cards/razzia.jpg" % root)
+		"back":
+			list.append("%s/cards/card_back.jpg" % root)
+			list.append("%s/art/cards/card_back.jpg" % root)
 		"character":
 			if id != "":
 				list.append("%s/characters/%s.png" % [root, id])
