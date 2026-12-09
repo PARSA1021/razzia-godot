@@ -75,6 +75,8 @@ static var beginner_hints := false  # 초보자 힌트: 승률·기대값·추�
 static var screen_shake := true     # 화면 흔들림 효과 (false = 흔들림 0)
 static var ai_duel_mode := "COMPACT" # "COMPACT" (축약) | "FULL" (크게 보기)
 static var nonstop_tempo := false   # 라운드 정산 팝업을 생략하고 바로 다음 라운드/암시장으로 진행
+static var headline_auto_close := true # 이벤트 배너 3초 후 자동 닫기
+static var ui_scale := 1.0          # UI 크기 배율: 1.0 (100%) | 1.15 (115%) | 1.30 (130%)
 static var theme := "noir"          # "noir" (기본 누아르) | "circus" (서커스)
 static var _loaded := false
 
@@ -129,6 +131,8 @@ static func load_settings() -> void:
 		if not ai_duel_mode in ["COMPACT", "FULL"]:
 			ai_duel_mode = "COMPACT"
 		nonstop_tempo = bool(cf.get_value("anim", "nonstop_tempo", false))
+		headline_auto_close = bool(cf.get_value("anim", "headline_auto_close", true))
+		ui_scale = clampf(float(cf.get_value("display", "ui_scale", 1.0)), 1.0, 1.3)
 	I18n.apply(language)
 
 
@@ -157,6 +161,8 @@ static func save_settings() -> void:
 	cf.set_value("anim", "dialogue_mid", dialogue_mid)
 	cf.set_value("anim", "ai_duel_mode", ai_duel_mode)
 	cf.set_value("anim", "nonstop_tempo", nonstop_tempo)
+	cf.set_value("anim", "headline_auto_close", headline_auto_close)
+	cf.set_value("display", "ui_scale", ui_scale)
 	cf.set_value("display", "mode", display_mode)
 	cf.set_value("display", "quality", quality)
 	cf.set_value("display", "screen_shake", screen_shake)

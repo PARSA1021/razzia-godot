@@ -150,6 +150,8 @@ func _play_event(ev: Dictionary) -> void:
 		"GAME_ENDED":
 			await _ev_game_ended(ev)
 		"ACT_STARTED":
+			if ev.has("round"):
+				disp["round"] = int(ev["round"])
 			_update_hud()
 			var act_n: int = int(ev.get("act", 1))
 			var act_title: String = str(ev.get("title_en" if Settings.language == "en" else "title_ko", ""))
@@ -159,10 +161,10 @@ func _play_event(ev: Dictionary) -> void:
 				var HeadlineBanner = preload("res://ui/headline_banner.gd")
 				var hb_act = HeadlineBanner.new()
 				add_child(hb_act)
-				hb_act.play_headline(int(ev.get("round", disp.get("round", 1))), act_title, ("%s · BOSS %s" % [act_desc, b_nm]) if b_nm != "" else act_desc, u)
+				hb_act.play_headline(int(ev.get("round", disp.get("round", 1))), act_title, ("%s · %s" % [act_desc, b_nm]) if b_nm != "" else act_desc, u, "")
 				await hb_act.finished
 			elif act_n >= 2:
-				_toast("[%s] %s" % [act_title, act_desc], 2.4)
+				_toast("%s · %s" % [act_title, act_desc], 2.4)
 		"BOSS_TRICK":
 			Audio.play("gavel")
 			var b_pid: String = str(ev.get("bossId", ""))
@@ -188,10 +190,14 @@ func _play_event(ev: Dictionary) -> void:
 				b_msg += "  +%d" % b_bonus
 			_toast(b_msg, 3.0)
 		"HEADLINE_ANNOUNCED":
+			if ev.has("round"):
+				disp["round"] = int(ev["round"])
+				_update_hud()
+			var hl_id: String = str(ev.get("headlineId", ""))
 			var hl_title: String = str(ev.get("title_en" if Settings.language == "en" else "title_ko", ""))
 			var hl_desc: String = str(ev.get("desc_en" if Settings.language == "en" else "desc_ko", ""))
 			if nego != null and is_instance_valid(nego):
-				nego.state_headline_id = str(ev.get("headlineId", ""))
+				nego.state_headline_id = hl_id
 			_set_felt("")
 			var taxed_pid: String = str(ev.get("taxedPlayerId", ""))
 			if taxed_pid != "" and disp["money"].has(taxed_pid):
@@ -201,10 +207,20 @@ func _play_event(ev: Dictionary) -> void:
 				var HeadlineBanner = preload("res://ui/headline_banner.gd")
 				var hb = HeadlineBanner.new()
 				add_child(hb)
-				hb.play_headline(int(ev.get("round", disp.get("round", 2))), hl_title, hl_desc, u)
+				hb.play_headline(int(disp.get("round", ev.get("round", 2))), hl_title, hl_desc, u, hl_id)
 				await hb.finished
+				# Animate hand dice flip highlight when BLACKOUT_REVERSE closes
+				if hl_id == "BLACKOUT_REVERSE" and not hand_views.is_empty():
+					for hv in hand_views:
+						if is_instance_valid(hv):
+							if Settings.reduce_motion:
+								hv.queue_redraw()
+							else:
+								var ft := create_tween()
+								ft.tween_property(hv, "scale", Vector2(1.08, 1.08), 0.12)
+								ft.tween_property(hv, "scale", Vector2.ONE, 0.14)
 			else:
-				_toast("[%s] %s" % [hl_title, hl_desc], 2.4)
+				_toast("%s · %s" % [hl_title, hl_desc], 2.4)
 		"VENDETTA_SET":
 			_update_hud()
 			var vic_id: String = str(ev.get("victimId", ""))
@@ -230,6 +246,13 @@ func _play_event(ev: Dictionary) -> void:
 			var r_pid: String = str(ev.get("playerId", ""))
 			var r_amt: int = int(ev.get("amount", 0))
 			var r_det: String = str(ev.get("detail", ""))
+			if rid != "":
+				_round_triggered_relics[rid] = true
+			if r_pid != "" and r_amt > 0 and r_det != "ASSET_LIQUIDATION":
+				if not _round_relic_awards.has(r_pid):
+					_round_relic_awards[r_pid] = []
+				var r_disp := RelicManager.display_name(rid) if RelicManager.get_definition(rid).size() > 0 else (tr("시카고 호외") if rid == "headline" else (tr("원한 현상금") if rid == "vendetta" else (tr("보스 현상금") if rid == "boss_bounty" else _nm(r_pid))))
+				_round_relic_awards[r_pid].append({"relic_id": rid, "name": r_disp, "amount": r_amt})
 			if r_amt >= 5000:
 				Audio.play_pitched("chip_clink", combo_pitch)
 			if _is_me(r_pid) and r_amt >= 1000 and chips.has(r_pid) and is_instance_valid(chips[r_pid]):
@@ -237,35 +260,33 @@ func _play_event(ev: Dictionary) -> void:
 				var moff := Vector2(mc.size.x + 56.0 * u, mc.size.y * 0.25) if landscape else Vector2(mc.size.x * 0.5, -14.0 * u)
 				_float_text("+" + T.money(r_amt), mc.get_global_transform_with_canvas() * moff, Color("ffe28a"), 0.96)
 				_pop(mc)
-			if r_det == "ASSET_LIQUIDATION" and r_pid != "" and r_amt >= 1000 and disp["money"].has(r_pid):
-				_set_player_money(r_pid, int(disp["money"][r_pid]) + r_amt, 0.25)
+			# Note: ASSET_LIQUIDATION already emits MONEY_AWARDED — do NOT double-add to disp["money"]!
 			if r_det == "ASSET_LIQUIDATION" and _is_me(r_pid) and r_amt > 0:
-				_toast(tr("[유물 자산 정산] +%s 환급!") % T.money(r_amt), 2.5)
+				_toast(tr("유물 자산 정산 +%s") % T.money(r_amt), 2.5, r_amt)
 			elif r_det == "BOSS_TAKEDOWN" and _is_me(r_pid) and r_amt > 0:
-				_toast(tr("[보스 처단 현상금!] +%s 획득!") % T.money(r_amt), 2.8)
+				_toast(tr("보스 처단 현상금 +%s") % T.money(r_amt), 2.5, r_amt)
 			elif r_det == "VENDETTA_BOUNTY" and _is_me(r_pid) and r_amt > 0:
-				_toast(tr("[원한 현상금] +%s 획득!") % T.money(r_amt), 2.4)
+				_toast(tr("원한 현상금 +%s") % T.money(r_amt), 2.4, r_amt)
 			elif rid == "bribed_judge":
-				_toast(tr("[매수한 판사] 판사가 매수되어 결투 동점에서 승리했습니다!"), 2.2)
+				_toast(tr("매수한 판사 · 결투 동점 승리"), 2.2)
 			elif rid == "dirty_cop":
-				_toast(tr("[부패한 경관] 단속 실패 뇌물 %s 수취!") % T.money(r_amt), 2.2)
+				_toast(tr("부패한 경관 · 뇌물 +%s") % T.money(r_amt), 2.2, r_amt)
 			elif rid == "headline" and _is_me(r_pid) and r_amt > 0:
-				_toast(tr("[시카고 호외 보너스] +%s") % T.money(r_amt), 2.2)
+				_toast(tr("시카고 호외 보너스 +%s") % T.money(r_amt), 2.2, r_amt)
 			elif rid == "char_passive" and r_amt > 0:
-				_toast("[%s] +%s" % [_nm(r_pid), T.money(r_amt)], 1.8)
+				_toast("%s +%s" % [_nm(r_pid), T.money(r_amt)], 1.8)
 			elif _is_me(r_pid):
-				var r_def: Dictionary = RelicManager.get_definition(rid)
-				var r_title: String = str(r_def.get("name" if Settings.language == "en" else "name_ko", rid))
+				var r_title: String = RelicManager.display_name(rid)
 				if r_amt >= 1000:
-					_toast("[%s] +%s" % [r_title, T.money(r_amt)], 2.0)
+					_toast("%s +%s" % [r_title, T.money(r_amt)], 2.2, r_amt)
 				elif rid == "loaded_dice":
-					_toast("[%s] %d → 3" % [r_title, r_amt], 1.8)
+					_toast("%s · %d → 3" % [r_title, r_amt], 1.8)
 				elif rid == "lucky_coin":
-					_toast("[%s] +1" % r_title, 1.8)
+					_toast("%s · +1" % r_title, 1.8)
 				elif rid == "blood_pact" and r_det == "STACK_GAINED":
-					_toast("[%s] +%d" % [r_title, r_amt], 2.0)
+					_toast("%s · +%d" % [r_title, r_amt], 2.0)
 				elif rid == "high_roller":
-					_toast("[%s] +2" % r_title, 2.0)
+					_toast("%s · +2" % r_title, 2.0)
 		_:
 			pass
 
@@ -285,6 +306,8 @@ func _ev_round_started(ev: Dictionary) -> void:
 		_compact_duel = null
 	_compact_duel_ev.clear()
 	_round_awards.clear()
+	_round_relic_awards.clear()
+	_round_triggered_relics.clear()
 	_round_reason.clear()
 	_round_plays.clear()
 	table_cards.clear()
@@ -296,7 +319,7 @@ func _ev_round_started(ev: Dictionary) -> void:
 	_clear_highlights()
 	_set_felt("")
 	_update_hud()
-	_now_live(func(): return tr("ROUND %d — %s 딜러") % [int(ev["round"]), _nm(ev["croupierId"])])
+	_now_live(func(): return tr("라운드 %d — %s 딜러") % [int(ev["round"]), _nm(ev["croupierId"])])
 	if int(ev["round"]) == 1:
 		await _play_scene("intro")
 	await _wait(0.25)           # banner beat (was 0.5 s; Phase 8B-4). The hand fan and the money cards follow at once.

@@ -517,6 +517,50 @@ static func all_relic_ids() -> Array:
 	return RELICS.keys()
 
 
+const BAR_DISPLAY_NAMES := {
+	"COLIBRI": "COLIBRI",
+	"COTTON_CLUB": "COTTON CLUB",
+	"HAVANA_BAR": "HAVANA BAR",
+	"THE_JUNGLE": "THE JUNGLE",
+	"LINCOLNS": "LINCOLN'S",
+	"JAZZ_HOUSE": "JAZZ HOUSE",
+}
+
+
+static func _bar_display_name(bar_id: String) -> String:
+	return str(BAR_DISPLAY_NAMES.get(bar_id, bar_id))
+
+
+## Single source of truth for relic display names across all UI screens.
+static func display_name(relic_id: String, lang: String = "") -> String:
+	var rdef: Dictionary = get_definition(relic_id)
+	if rdef.is_empty():
+		return relic_id
+	var use_en: bool = (lang == "en") if lang != "" else (preload("res://ui/settings.gd").language == "en")
+	return str(rdef.get("name" if use_en else "name_ko", rdef.get("name", relic_id)))
+
+
+## Single source of truth for final asset valuation (cash + 100% relic catalog value = total).
+## Used identically by Final Result modal, HUD, Flow LineChart, and Summary Per-Player table.
+static func compute_final_assets(s: Dictionary, pid: String) -> Dictionary:
+	var p: Dictionary = _pd(s, pid)
+	var cur_money: int = int(p.get("money", 0)) if not p.is_empty() else 0
+	var relic_val := 0
+	if is_relic_mode(s):
+		for r in get_player_relics(s, pid):
+			relic_val += int(r.get("price", 0))
+	var liquidated := str(s.get("phase", "")) == "GAME_OVER"
+	if not liquidated:
+		for ev in s.get("events", []):
+			if str(ev.get("type", "")) == "RELIC_TRIGGERED" and str(ev.get("detail", "")) == "ASSET_LIQUIDATION" and str(ev.get("playerId", "")) == pid:
+				liquidated = true
+				break
+	if liquidated:
+		var cash_part := maxi(0, cur_money - relic_val)
+		return {"cash": cash_part, "relic_value": cur_money - cash_part, "total": cur_money}
+	return {"cash": cur_money, "relic_value": relic_val, "total": cur_money + relic_val}
+
+
 static func get_definition(id: String) -> Dictionary:
 	return RELICS.get(id, {})
 
@@ -1279,28 +1323,43 @@ static func get_contraband_offerings(s: Dictionary, pid: String) -> Array:
 		var used: bool = sid in used_list
 		var valid := false
 		var preview := ""
+		var target_card_id := ""
+		var old_die := 0
+		var new_die := 0
+		var bar_disp := ""
 		if sid == "forge_pip":
 			var cid := _pick_lowest_hand_card(s, hand, "", 5)
 			if cid != "":
 				valid = true
+				target_card_id = cid
 				var c: Dictionary = cards[cid]
-				var old_s := int(c["dieSymbol"])
-				preview = "%s %d → %d" % [str(c["barId"]), old_s, mini(6, old_s + 2)]
+				old_die = int(c["dieSymbol"])
+				new_die = mini(6, old_die + 2)
+				bar_disp = _bar_display_name(str(c["barId"]))
+				preview = "%s %d → %d" % [bar_disp, old_die, new_die]
 		elif sid == "forge_raid":
 			var cid := _pick_lowest_hand_card(s, hand, "ZOCKER", 6)
 			if cid != "":
 				valid = true
+				target_card_id = cid
 				var c: Dictionary = cards[cid]
-				preview = "%s → RAID %d" % [str(c["barId"]), maxi(4, int(c["dieSymbol"]))]
+				old_die = int(c["dieSymbol"])
+				new_die = maxi(4, old_die)
+				bar_disp = _bar_display_name(str(c["barId"]))
+				preview = "%s → 단속 %d" % [bar_disp, new_die]
 		elif sid == "mulligan_2":
 			var avail := (s.get("drawPile", []) as Array).size() + (s.get("discardPile", []) as Array).size()
 			if hand.size() >= 2 and avail >= 2:
 				valid = true
-				preview = "2 Cards"
+				preview = "2장 교체"
 		def["used"] = used
 		def["valid"] = valid
 		def["canUse"] = (not used) and valid and (cur_m >= price)
 		def["preview"] = preview
+		def["targetCardId"] = target_card_id
+		def["barName"] = bar_disp
+		def["oldDie"] = old_die
+		def["newDie"] = new_die
 		out.append(def)
 	return out
 
@@ -1332,7 +1391,7 @@ static func use_contraband(s: Dictionary, pid: String, service_id: String) -> Di
 		var old_s := int(c["dieSymbol"])
 		var new_s := mini(6, old_s + 2)
 		c["dieSymbol"] = new_s
-		note = "%s %d → %d" % [str(c["barId"]), old_s, new_s]
+		note = "%s %d → %d" % [_bar_display_name(str(c["barId"])), old_s, new_s]
 	elif service_id == "forge_raid":
 		var cid := _pick_lowest_hand_card(s, hand, "ZOCKER", 6)
 		if cid == "":
@@ -1340,7 +1399,7 @@ static func use_contraband(s: Dictionary, pid: String, service_id: String) -> Di
 		var c: Dictionary = cards[cid]
 		c["type"] = "RAZZIA"
 		c["dieSymbol"] = maxi(4, int(c["dieSymbol"]))
-		note = "%s → RAID %d" % [str(c["barId"]), int(c["dieSymbol"])]
+		note = "%s → 단속 %d" % [_bar_display_name(str(c["barId"])), int(c["dieSymbol"])]
 	elif service_id == "mulligan_2":
 		var dropped: Array = []
 		for _k in range(2):

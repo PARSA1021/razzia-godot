@@ -10,7 +10,30 @@ extends RefCounted
 ## }
 
 const T = preload("res://ui/tokens.gd")
+const RelicManager = preload("res://engine/relic_manager.gd")
 const TITLE_MIN := {"duel_king": 2, "razzia": 2, "solo": 2, "dealer": 2}
+
+
+## Standard competition ranking with explicit tie detection (e.g. 1, 2, 공동 3위, 공동 3위, 5).
+static func compute_rankings(ranking: Array) -> Array:
+	var out: Array = []
+	var counts := {}
+	for r in ranking:
+		var m := int(r.get("money", 0))
+		counts[m] = int(counts.get(m, 0)) + 1
+	var cur_rank := 1
+	for i in range(ranking.size()):
+		var r: Dictionary = ranking[i]
+		var m := int(r.get("money", 0))
+		if i > 0 and m < int(ranking[i - 1].get("money", 0)):
+			cur_rank = i + 1
+		out.append({
+			"playerId": str(r.get("playerId", "")),
+			"money": m,
+			"rank": cur_rank,
+			"tied": int(counts.get(m, 1)) > 1,
+		})
+	return out
 
 
 static func _blank() -> Dictionary:
@@ -26,6 +49,7 @@ static func compute(events: Array, players: Array) -> Dictionary:
 	var biggest_award := {"pid": "", "amount": 0, "barId": "", "round": 0}
 	var biggest_prize := {"barId": "", "prize": 0, "round": 0, "outcome": ""}
 	var razzia_round := false
+	var round_headline := ""
 	var proposer_of := {}
 	for e in events:
 		match e["type"]:
@@ -76,52 +100,111 @@ static func compute(events: Array, players: Array) -> Dictionary:
 				if st.has(r_pid):
 					st[r_pid]["relic_triggers"] = int(st[r_pid]["relic_triggers"]) + 1
 					st[r_pid]["relic_earned"] = int(st[r_pid]["relic_earned"]) + int(e.get("amount", 0))
+			"HEADLINE_ANNOUNCED":
+				round_headline = str(e.get("title_ko", e.get("headlineId", "")))
 			"ROUND_ENDED":
-				rounds.append({"round": int(e["round"]), "gained": e["gained"].duplicate(), "money": e["money"].duplicate(), "razzia": razzia_round})
+				rounds.append({
+					"round": int(e["round"]),
+					"gained": e["gained"].duplicate(),
+					"money": e["money"].duplicate(),
+					"razzia": razzia_round,
+					"headline": round_headline,
+				})
 				razzia_round = false
+				round_headline = ""
 	return {"rounds": rounds, "players": st, "biggest_award": biggest_award, "biggest_prize": biggest_prize, "awards": _awards(st, players)}
 
 
-## Highest value of `key` (>= minimum); a tie goes to the lower seat, so the result never depends on dictionary order.
-static func _top(st: Dictionary, players: Array, key: String, minimum: int, exclude: Array) -> String:
-	var best := ""
+## Returns all players tied for first on `key` (>= minimum).
+## For `duel_king`, breaks ties strictly by: wins desc -> win_rate desc -> losses asc; remaining ties share a co-award.
+static func _top_winners(st: Dictionary, players: Array, key: String, minimum: int, is_duel_king: bool) -> Array:
+	var best_pids: Array = []
 	var best_v := minimum - 1
+	var best_rate := -1.0
+	var best_losses := 999999
 	for p in players:
-		var pid: String = p["id"]
-		if pid in exclude:
-			continue
+		var pid: String = str(p["id"])
 		var v := int(st[pid][key])
-		if v > best_v:
-			best_v = v
-			best = pid
-	return best
+		if v < minimum:
+			continue
+		if is_duel_king:
+			var duels := maxi(1, int(st[pid]["duels"]))
+			var losses := int(st[pid]["duels"]) - v
+			var rate := float(v) / float(duels)
+			var better := false
+			var equal := false
+			if v > best_v:
+				better = true
+			elif v == best_v:
+				if rate > best_rate + 0.0001:
+					better = true
+				elif absf(rate - best_rate) <= 0.0001:
+					if losses < best_losses:
+						better = true
+					elif losses == best_losses:
+						equal = true
+			if better:
+				best_v = v
+				best_rate = rate
+				best_losses = losses
+				best_pids = [pid]
+			elif equal:
+				best_pids.append(pid)
+		else:
+			if v > best_v:
+				best_v = v
+				best_pids = [pid]
+			elif v == best_v:
+				best_pids.append(pid)
+	return best_pids
 
 
 static func _awards(st: Dictionary, players: Array) -> Array:
 	var out: Array = []
 	var count := {}
 	var specs := [
-		["duel_king", "결투왕", "duel_wins", "duel_king", func(v): return T.t("결투 %d승") % v],
-		["razzia", "단속반장", "razzias", "razzia", func(v): return T.t("RAZZIA 발동 %d회") % v],
-		["solo", "독점왕", "solo_wins", "solo", func(v): return T.t("혼자 차지한 술집 %d곳") % v],
-		["dealer", "협상가", "deals", "dealer", func(v): return T.t("제안이 그대로 통과된 협상 %d번") % v],
+		["duel_king", "결투왕", "duel_wins", "duel_king", true, func(d):
+			var w := int(d["duel_wins"])
+			var l := int(d["duels"]) - w
+			return T.t("결투 %d승 %d패") % [w, l]],
+		["razzia", "단속반장", "razzias", "razzia", false, func(d): return T.t("단속 발동 %d회") % int(d["razzias"])],
+		["solo", "독점왕", "solo_wins", "solo", false, func(d): return T.t("혼자 차지한 술집 %d곳") % int(d["solo_wins"])],
+		["dealer", "협상가", "deals", "dealer", false, func(d): return T.t("제안이 그대로 통과된 협상 %d번") % int(d["deals"])],
 	]
 	for sp in specs:
-		var pid := _top(st, players, sp[2], int(TITLE_MIN[sp[3]]), [])
-		if pid == "" or int(count.get(pid, 0)) >= 2:
+		var winners := _top_winners(st, players, sp[2], int(TITLE_MIN[sp[3]]), bool(sp[4]))
+		var eligible: Array = []
+		for pid in winners:
+			if int(count.get(pid, 0)) < 2:
+				eligible.append(pid)
+		if eligible.is_empty():
 			continue
-		count[pid] = int(count.get(pid, 0)) + 1
-		out.append({"id": sp[0], "title": sp[1], "desc": sp[4].call(int(st[pid][sp[2]])), "pid": pid})
+		for pid in eligible:
+			count[pid] = int(count.get(pid, 0)) + 1
+		var primary_pid: String = str(eligible[0])
+		out.append({
+			"id": sp[0],
+			"title": sp[1],
+			"desc": sp[5].call(st[primary_pid]),
+			"pid": primary_pid,
+			"pids": eligible,
+			"tied": eligible.size() > 1,
+		})
 	return out
 
 
-## Money of every player after each round, for the line chart: {pid: [after round 1, after round 2, ...]}.
-static func money_series(summary: Dictionary, players: Array) -> Dictionary:
+## Money of every player after each round, for the line chart.
+## When `state` is passed, aligns the final point with RelicManager.compute_final_assets() so chart == modal == HUD.
+static func money_series(summary: Dictionary, players: Array, state: Dictionary = {}) -> Dictionary:
 	var s := {}
 	for p in players:
-		s[p["id"]] = []
+		var pid: String = str(p["id"])
+		s[pid] = []
 		for r in summary["rounds"]:
-			s[p["id"]].append(int(r["money"].get(p["id"], 0)))
+			s[pid].append(int(r["money"].get(pid, 0)))
+		if not state.is_empty() and not s[pid].is_empty():
+			var assets := RelicManager.compute_final_assets(state, pid)
+			s[pid][s[pid].size() - 1] = int(assets["total"])
 	return s
 
 

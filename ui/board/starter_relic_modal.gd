@@ -1,6 +1,7 @@
 extends Control
-## StarterRelicModal (Relic Mode Redesign):
-## Starter draft modal offering 3 free archetype relics at match start.
+## StarterRelicModal — Screen (1) 초기 연줄 지원
+## Built on ModalFrame (MEDIUM): full-screen uniform scrim, 1 Primary confirm button in footer,
+## category Badges (zero bracket tags), 1-line examples, glossary tooltips, and 2-step selection confirmation.
 
 const T = preload("res://ui/tokens.gd")
 const W = preload("res://ui/widgets.gd")
@@ -10,16 +11,36 @@ const RelicManager = preload("res://engine/relic_manager.gd")
 
 signal relic_selected(relic_id: String)
 
+const STARTER_EXAMPLES := {
+	"informant": "예시: 매 라운드 라이벌 1명이 노리는 술집을 사전에 확인",
+	"bribed_judge": "예시: 주사위 4 vs 4 동점 → 내가 승리",
+	"swiss_account": "예시: 현금 $50,000 보유 시 라운드 종료마다 +$5,000 이자",
+}
+
+const GLOSSARY_TIPS := {
+	"informant": "라이벌: 함께 테이블에 앉은 AI 경쟁자 · 상대 행선지를 알면 단속/독점 판단이 쉬워집니다.",
+	"bribed_judge": "결투: 협상이 결렬되면 주사위 눈 + 굴림 합계로 승부 · 동점 시 원래 도전자 승리를 뒤집습니다.",
+	"swiss_account": "이자 수익: 라운드 정산 시 현재 보유 현금의 10%가 보너스로 추가 지급됩니다.",
+}
+
 var state: Dictionary = {}
 var human_id: String = "P1"
 var u: float = 1.0
 var landscape: bool = true
 
+var _frame: ModalFrame = null
+var _starters: Array = []
+var _selected_id: String = ""
+var _card_panels: Dictionary = {}
+var _card_btns: Array = []
+var _confirm_lbl: Label = null
+var _confirm_btn: Button = null
+
 
 func setup(p_state: Dictionary, p_human_id: String, p_scale: float = 1.0, p_landscape: bool = true) -> void:
 	state = p_state
 	human_id = p_human_id
-	u = p_scale
+	u = p_scale * Settings.ui_scale
 	landscape = p_landscape
 	_build_ui()
 
@@ -27,128 +48,156 @@ func setup(p_state: Dictionary, p_human_id: String, p_scale: float = 1.0, p_land
 func _build_ui() -> void:
 	for c in get_children():
 		c.queue_free()
+	_card_panels.clear()
+	_card_btns.clear()
 
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_PASS
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	z_index = 62
 
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
+	_frame = ModalFrame.create(ModalFrame.SizePreset.MEDIUM, false)
+	add_child(_frame)
+	_frame.configure(tr("초기 연줄 지원"), tr("시작 연줄 1종을 무료로 맺습니다"), u / maxf(0.5, Settings.ui_scale))
 
-	var avail_w: float = size.x if size.x > 100.0 else (get_viewport_rect().size.x if is_inside_tree() else 1280.0)
-	var panel_w: float = minf(avail_w - 40.0 * u, (860.0 if landscape else 520.0) * u)
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", W.deco(Color("0d0906fc"), T.GOLD, Vector4(24, 22, 24, 22), u))
-	panel.custom_minimum_size = Vector2(panel_w, 0)
-	center.add_child(panel)
+	_starters = RelicManager.get_starter_choices()
+	if not _starters.is_empty():
+		_selected_id = str(_starters[0].get("id", ""))
 
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", int(12 * u))
-	panel.add_child(vb)
+	var grid := GridContainer.new()
+	grid.columns = 3 if landscape else 1
+	grid.add_theme_constant_override("h_separation", int(round(12.0 * u)))
+	grid.add_theme_constant_override("v_separation", int(round(12.0 * u)))
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_frame.body_box.add_child(grid)
 
-	# Title & Subtitle
-	var title_lbl := W.label(tr("초기 연줄 지원"), int(24 * u), T.GOLD, "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
-	vb.add_child(title_lbl)
-
-	var sub_lbl := W.label(
-		tr("시카고 거리에 나설 준비를 하십시오. 시작 연줄 1종을 무료로 맺습니다."),
-		int(13 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 500
-	)
-	sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-	vb.add_child(sub_lbl)
-
-	vb.add_child(W.rule(u, 1))
-
-	# 3 Starter Choices Grid
-	var choices_box: BoxContainer
-	if landscape:
-		choices_box = HBoxContainer.new()
-	else:
-		choices_box = VBoxContainer.new()
-	choices_box.add_theme_constant_override("separation", int(12 * u))
-	vb.add_child(choices_box)
-
-	var starters: Array = RelicManager.get_starter_choices()
-	var first_btn: Button = null
-	var sel_btns: Array = []
-
-	for item in starters:
+	for item in _starters:
 		var card := _build_starter_card(item)
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		choices_box.add_child(card)
+		grid.add_child(card)
 
-		var sel_btn: Button = card.get_node_or_null("SelectButton")
-		if sel_btn != null:
-			sel_btns.append(sel_btn)
-			if first_btn == null:
-				first_btn = sel_btn
+	# Glossary hint bar with adaptive InputPrompt
+	var tip_row := HBoxContainer.new()
+	tip_row.add_theme_constant_override("separation", 8)
+	tip_row.add_child(InputPrompt.make("info", "", 12))
+	var tip_lbl := W.label(tr("카드 위에 마우스를 올리거나 선택하면 용어(결투·라이벌) 설명을 볼 수 있습니다."), int(round(maxf(12.0, 12.0 * u))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+	tip_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tip_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tip_row.add_child(tip_lbl)
+	_frame.body_box.add_child(tip_row)
 
-	for i in range(sel_btns.size()):
-		var cur: Button = sel_btns[i]
-		var prev: Button = sel_btns[(i - 1 + sel_btns.size()) % sel_btns.size()]
-		var nxt: Button = sel_btns[(i + 1) % sel_btns.size()]
-		if landscape:
-			cur.focus_neighbor_left = cur.get_path_to(prev)
-			cur.focus_neighbor_right = cur.get_path_to(nxt)
-		else:
-			cur.focus_neighbor_top = cur.get_path_to(prev)
-			cur.focus_neighbor_bottom = cur.get_path_to(nxt)
+	# Footer: confirmation prompt (left) + single Primary CTA button (right)
+	_confirm_lbl = W.label("", int(round(maxf(13.0, 14.0 * u))), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
+	_confirm_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_confirm_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_frame.footer_left.add_child(_confirm_lbl)
 
-	if first_btn != null:
-		W.arm_focus(first_btn, 0.3)
+	_confirm_btn = W.button(tr("이 연줄로 시작"), "primary", int(round(maxf(15.0, 16.0 * u))), Vector2(180.0 * u, 46.0))
+	_confirm_btn.name = "SelectButton"
+	_confirm_btn.pressed.connect(_on_confirm_selected)
+	_frame.footer_right.add_child(_confirm_btn)
 
-	W.fit_panel_to_viewport(panel, self, u)
+	_wire_focus()
+	_refresh_selection()
+	W.arm_focus(_confirm_btn, 0.25)
 
 
 func _build_starter_card(item: Dictionary) -> Control:
+	var rid := str(item.get("id", ""))
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", W.sb(Color("120e0afc"), T.GOLD, 2, int(8 * u), Vector4(16, 14, 16, 14)))
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.tooltip_text = tr(str(GLOSSARY_TIPS.get(rid, "")))
+	_card_panels[rid] = p
 
 	var cv := VBoxContainer.new()
-	cv.add_theme_constant_override("separation", int(8 * u))
+	cv.add_theme_constant_override("separation", int(round(8.0 * u)))
 	p.add_child(cv)
 
-	# Archetype Tag
-	var type_str: String = str(item.get("type", ""))
-	var tag: String = "[정보 특화]" if type_str == "INFO" else ("[결투 특화]" if type_str == "DUEL" else "[경제 특화]")
-	var tag_lbl := W.label(tag, int(13 * u), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
-	cv.add_child(tag_lbl)
+	# 1. Category Badge (zero bracket tags)
+	var badge_row := HBoxContainer.new()
+	badge_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	badge_row.add_child(UIBadge.make_category(str(item.get("type", "ECONOMY")), u * 0.95))
+	cv.add_child(badge_row)
 
-	# Icon (Monochrome vector from game-icons.net CC BY 3.0)
-	var icon_tex: Texture2D = T.relic_icon(str(item.get("id", "")))
-	var icon_img := W.icon_rect(icon_tex, Vector2(40.0 * u, 40.0 * u), T.GOLD)
+	# 2. Monochrome Icon
+	var icon_img := W.icon_rect(T.relic_icon(rid), Vector2(38.0 * u, 38.0 * u), T.GOLD)
 	icon_img.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	cv.add_child(icon_img)
 
-	# Name
-	var name_txt: String = tr(str(item.get("name" if Settings.language == "en" else "name_ko", item.get("name", ""))))
-	var name_lbl := W.label(name_txt, int(18 * u), Color("fff8e8"), "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	# 3. Display Name (single source)
+	var name_lbl := AutoFitLabel.new()
+	name_lbl.preferred_px = int(round(maxf(16.0, 18.0 * u)))
+	name_lbl.min_px = 13
+	name_lbl.font_kind = "display"
+	name_lbl.font_weight = 800
+	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_lbl.add_theme_color_override("font_color", T.TEXT)
+	name_lbl.set_fit_text(RelicManager.display_name(rid))
 	cv.add_child(name_lbl)
 
-	# Description (high-contrast 14px ivory text)
-	var desc_txt: String = tr(str(item.get("desc_en" if Settings.language == "en" else "desc", "")))
-	var desc_lbl := W.label(desc_txt, int(14 * u), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 500)
-	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-	desc_lbl.custom_minimum_size = Vector2(0, 62.0 * u)
+	# 4. Left-aligned effect description (WORD_SMART, dynamic height — never clips!)
+	var desc_txt := tr(str(item.get("desc_en" if Settings.language == "en" else "desc", "")))
+	var desc_lbl := W.label(desc_txt, int(round(maxf(14.0, 14.0 * u))), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	cv.add_child(desc_lbl)
 
-	cv.add_child(W.rule(u, 1))
+	# 5. Concrete 1-line example
+	var ex_txt := tr(str(STARTER_EXAMPLES.get(rid, "")))
+	if ex_txt != "":
+		var ex_box := PanelContainer.new()
+		ex_box.add_theme_stylebox_override("panel", W.sb(Color("191714"), T.FRAME_DARK, 1, 4, Vector4(8, 5, 8, 5)))
+		var ex_lbl := W.label(ex_txt, int(round(maxf(12.0, 12.0 * u))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
+		ex_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ex_box.add_child(ex_lbl)
+		cv.add_child(ex_box)
 
-	# Free Badge
-	var free_lbl := W.label(tr("무료 지원"), int(13 * u), T.GOLD, "money", HORIZONTAL_ALIGNMENT_CENTER, 700)
-	cv.add_child(free_lbl)
-
-	var btn := W.button(tr("선택"), "primary", int(14 * u), Vector2(0, 38.0 * u))
-	btn.name = "SelectButton"
+	# 6. Secondary choose button (1 Primary stays in footer)
+	var btn := W.button(tr("선택"), "secondary", int(round(maxf(14.0, 14.0 * u))), Vector2(0, 44.0))
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var rid: String = item["id"]
-	btn.pressed.connect(func(): _on_select(rid))
+	btn.pressed.connect(func(): _pick_card(rid))
+	btn.focus_entered.connect(func(): _pick_card(rid))
+	_card_btns.append(btn)
 	cv.add_child(btn)
-
 	return p
 
 
-func _on_select(relic_id: String) -> void:
+func _pick_card(rid: String) -> void:
+	if _selected_id != rid:
+		Audio.play("hover")
+	_selected_id = rid
+	_refresh_selection()
+
+
+func _refresh_selection() -> void:
+	for rid in _card_panels:
+		var p: PanelContainer = _card_panels[rid]
+		var is_sel: bool = (rid == _selected_id)
+		var sb := W.sb(Color("1a1610") if is_sel else Color("141311"), T.GOLD if is_sel else T.FRAME_MUTED, 2 if is_sel else 1, 6, Vector4(14, 12, 14, 12))
+		p.add_theme_stylebox_override("panel", sb)
+	if _confirm_lbl != null and _selected_id != "":
+		var nm := RelicManager.display_name(_selected_id)
+		_confirm_lbl.text = tr("'%s' 연줄로 시작할까요?") % nm
+	if _confirm_btn != null:
+		_confirm_btn.disabled = _selected_id == ""
+
+
+func _wire_focus() -> void:
+	for i in range(_card_btns.size()):
+		var cur: Button = _card_btns[i]
+		var prev: Button = _card_btns[(i - 1 + _card_btns.size()) % _card_btns.size()]
+		var nxt: Button = _card_btns[(i + 1) % _card_btns.size()]
+		if landscape:
+			cur.focus_neighbor_left = cur.get_path_to(prev)
+			cur.focus_neighbor_right = cur.get_path_to(nxt)
+			cur.focus_neighbor_bottom = cur.get_path_to(_confirm_btn)
+		else:
+			cur.focus_neighbor_top = cur.get_path_to(prev)
+			cur.focus_neighbor_bottom = cur.get_path_to(nxt)
+	if _confirm_btn != null and not _card_btns.is_empty():
+		_confirm_btn.focus_neighbor_top = _confirm_btn.get_path_to(_card_btns[0])
+
+
+func _on_confirm_selected() -> void:
+	if _selected_id == "":
+		return
 	Audio.play("relic_chime")
-	relic_selected.emit(relic_id)
+	relic_selected.emit(_selected_id)

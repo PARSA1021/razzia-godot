@@ -136,27 +136,28 @@ static func me_tag(names_map: Dictionary, pid: String, human_id: String) -> Stri
 	return "  " + t("(나)")
 
 
-## The venue name that reads best in `width` px: {"text", "px"}. Starts at want_px, shrinks to min_px; when the full name
-## had to shrink, the short name is tried and wins if it can be drawn larger.
-static func fit_bar_name(bar_id: String, font: Font, want_px: int, min_px: int, width: float) -> Dictionary:
-	var best := {"text": bar_name(bar_id), "px": want_px}
-	var names := [bar_name(bar_id)]
-	if BAR_SHORT.get(bar_id, "") != "" and BAR_SHORT[bar_id] != bar_name(bar_id):
-		names.append(BAR_SHORT[bar_id])
-	var first := true
-	for nm in names:
-		var px := want_px
-		while px > min_px and font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
-			px -= 1
-		if first or px > int(best["px"]):
-			best = {"text": nm, "px": px}
-		if first and px >= want_px:
-			break               # the full name fits as it is
-		first = false
-	return best
+## Fits a venue name in `width` px without silently truncating words ("COTTON CLUB" stays "COTTON CLUB").
+## Only tries BAR_SHORT when `allow_short == true` (narrow mini-cards / compact chips).
+static func fit_bar_name(bar_id: String, font: Font, want_px: int, min_px: int, width: float, allow_short: bool = false) -> Dictionary:
+	var full_nm := bar_name(bar_id)
+	var px := want_px
+	while px > min_px and font.get_string_size(full_nm, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+		px -= 1
+	if not allow_short or font.get_string_size(full_nm, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= width:
+		return {"text": full_nm, "px": px}
+	var short_nm := str(BAR_SHORT.get(bar_id, full_nm))
+	var spx := want_px
+	while spx > min_px and font.get_string_size(short_nm, HORIZONTAL_ALIGNMENT_LEFT, -1, spx).x > width:
+		spx -= 1
+	return {"text": short_nm, "px": spx}
 
 
-## "$35,000"
+## Unified round display format ("라운드 6" / "Round 6") so HUD, banners, and modals never diverge.
+static func round_label(n: int) -> String:
+	return t("라운드 %d") % n
+
+
+## "$35,000" (negative uses true minus "−$5,000")
 static func money(n: int) -> String:
 	var s := str(absi(n))
 	var out := ""
@@ -165,7 +166,29 @@ static func money(n: int) -> String:
 		out = "," + s.substr(i - 3, 3) + out
 		i -= 3
 	out = s.substr(0, i) + out
-	return ("-$" if n < 0 else "$") + out
+	return ("−$" if n < 0 else "$") + out
+
+
+## Compact currency for tight chips / chart axes: "$0" (never "$0k"), "$51K" (uppercase K), "$1.23M".
+static func money_compact(n: int) -> String:
+	if n == 0:
+		return "$0"
+	var sign_s := "−" if n < 0 else ""
+	var a := absi(n)
+	if a >= 1000000:
+		return "%s$%.2fM" % [sign_s, float(a) / 1000000.0]
+	if a >= 1000:
+		if a % 1000 == 0:
+			return "%s$%dK" % [sign_s, a / 1000]
+		return "%s$%.1fK" % [sign_s, float(a) / 1000.0]
+	return "%s$%d" % [sign_s, a]
+
+
+## Signed gain/loss formatter: "+$25,000" / "−$5,000" / "$0"
+static func money_signed(n: int, compact: bool = false) -> String:
+	if n > 0:
+		return "+" + (money_compact(n) if compact else money(n))
+	return money_compact(n) if compact else money(n)
 
 
 static func _load_font_file(path: String) -> FontFile:
@@ -189,6 +212,7 @@ static func font(kind: String, weight: int = 600) -> Font:
 	var pret_path := "res://assets/fonts/Pretendard-SemiBold.ttf" if weight >= 600 else "res://assets/fonts/Pretendard-Regular.ttf"
 	var paths := {
 		"title": pret_path,
+		"display": "res://assets/fonts/Hahmlet-Subset.ttf",
 		"money": "res://assets/fonts/PlayfairDisplay.ttf",
 		"big_money": "res://assets/fonts/PlayfairDisplay.ttf",
 		"stamp": pret_path,
@@ -220,7 +244,7 @@ static func font(kind: String, weight: int = 600) -> Font:
 			if kr != null:
 				fbs.append(kr)
 			fv.fallbacks = fbs
-		elif kind in ["money", "big_money"]:
+		elif kind in ["money", "big_money", "display"]:
 			var kr := _load_font_file(pret_path)
 			if kr != null:
 				fv.fallbacks = [kr]
@@ -293,6 +317,25 @@ const SYSTEM_ICONS := {
 	"lock": "res://assets/icons/system/lock.svg",
 	"die_face": "res://assets/icons/system/die_face.svg",
 	"players": "res://assets/icons/system/players.svg",
+	"close": "res://assets/icons/system/close.svg",
+	"cat_duel": "res://assets/icons/categories/duel.svg",
+	"cat_economy": "res://assets/icons/categories/economy.svg",
+	"cat_info": "res://assets/icons/categories/info.svg",
+	"cat_synergy": "res://assets/icons/categories/synergy.svg",
+	"src_solo": "res://assets/icons/sources/solo.svg",
+	"src_duel": "res://assets/icons/sources/duel.svg",
+	"src_raid": "res://assets/icons/sources/raid.svg",
+	"src_relic": "res://assets/icons/sources/relic.svg",
+	"status_boss": "res://assets/icons/status/boss.svg",
+	"status_event": "res://assets/icons/status/event.svg",
+	"status_relic": "res://assets/icons/status/relic.svg",
+	"hl_big_hit": "res://assets/icons/highlights/big_hit.svg",
+	"hl_big_deal": "res://assets/icons/highlights/big_deal.svg",
+	"hl_raid_count": "res://assets/icons/highlights/raid_count.svg",
+	"hl_best_round": "res://assets/icons/highlights/best_round.svg",
+	"award_duel_king": "res://assets/icons/awards/duel_king.svg",
+	"award_raid_chief": "res://assets/icons/awards/raid_chief.svg",
+	"award_monopolist": "res://assets/icons/awards/monopolist.svg",
 	"fallback_relic": "res://assets/icons/relics/fallback_relic.svg",
 }
 

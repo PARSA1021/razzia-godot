@@ -1,181 +1,486 @@
-extends "res://ui/modal_screen.gd"
-## Game summary overlay (Phase 13): money over the rounds, the titles of the game, highlights and a table per player.
-## Everything comes from GameSummary.compute() over the engine's event log. Opened from the end-of-game board.
+extends Control
+## SummaryScreen — Screen (6) 게임 요약 (ModalFrame LARGE, 3 Tabs: 흐름 / 하이라이트 / 플레이어별)
+## - Strictly bounded inside viewport (header + KPI strip + tabs + footer pinned; body scrolls cleanly).
+## - LB / RB (Q / E) tab switching + full gamepad navigation.
+## - Single final asset calculator (RelicManager.compute_final_assets) synced with Result Modal & HUD.
+## - Flow tab: interactive LineChart + card-style co-award capable Titles.
+## - Highlights tab: HighlightCard grid + RelicCard grid (ZERO raw JSON exposure!).
+## - Per-Player tab: uniform row structure with avatar on EVERY row (including human), sortable columns, expandable round breakdown.
 
+signal closed
+signal rematch_requested
+
+const T = preload("res://ui/tokens.gd")
+const W = preload("res://ui/widgets.gd")
+const Audio = preload("res://ui/audio.gd")
+const Settings = preload("res://ui/settings.gd")
 const Sum = preload("res://ui/game_summary.gd")
 const Portrait = preload("res://ui/portrait.gd")
-const Chars = preload("res://ui/characters.gd")
-const PALETTE := [Color("d6b274"), Color("4f8fd0"), Color("c9503f"), Color("4fb06a"), Color("a56bd0"), Color("e08a3a"), Color("3fb5b0"), Color("d070a0")]
+const RelicManager = preload("res://engine/relic_manager.gd")
 
-var state: Dictionary
-var human_id := ""
-var summary: Dictionary
-var _names_map := {}
+var state: Dictionary = {}
+var human_id: String = ""
+var summary: Dictionary = {}
+var _names_map: Dictionary = {}
+var _ranked: Array = []
+
+var _frame: ModalFrame = null
+var _tab_btns: Array = []
+var _tab_pages: Array = []
+var _active_tab := 0
+var _chart: LineChart = null
+var _player_table_host: VBoxContainer = null
+var _sort_key := "money"
+var _sort_desc := true
+var _expanded_pid := ""
+var _prev_focus: Control = null
+
+
+func _enter_tree() -> void:
+	var vp := get_viewport()
+	if vp != null:
+		_prev_focus = vp.gui_get_focus_owner()
 
 
 func setup(p_state: Dictionary, p_human: String) -> void:
 	state = p_state
 	human_id = p_human
-	summary = Sum.compute(state["events"], state["players"])
+	summary = Sum.compute(state.get("events", []), state.get("players", []))
 	_names_map.clear()
-	for p in state["players"]:
-		_names_map[p["id"]] = p["name"]
+	var raw_rank: Array = []
+	for p in state.get("players", []):
+		var pid := str(p["id"])
+		_names_map[pid] = p["name"]
+		var assets := RelicManager.compute_final_assets(state, pid)
+		raw_rank.append({"playerId": pid, "money": int(assets["total"])})
+	raw_rank.sort_custom(func(a, b): return int(a["money"]) > int(b["money"]))
+	_ranked = Sum.compute_rankings(raw_rank)
 
 
 func _nm(pid: String) -> String:
 	return T.display_name(_names_map, pid)
 
 
-func Eng_player(pid: String) -> Dictionary:
-	for p in state["players"]:
-		if p["id"] == pid:
+func _me_tag(pid: String) -> String:
+	return T.me_tag(_names_map, pid, human_id)
+
+
+func _eng_player(pid: String) -> Dictionary:
+	for p in state.get("players", []):
+		if str(p["id"]) == pid:
 			return p
-	return {"name": pid}
+	return {"id": pid, "name": pid}
 
 
-func _color(pid: String) -> Color:
-	for p in state["players"]:
-		if p["id"] == pid:
-			return PALETTE[int(p["seatIndex"]) % PALETTE.size()]
-	return T.TEXT
+func _make_avatar(pid: String, sz: int) -> Control:
+	var p := _eng_player(pid)
+	var pers := str(p.get("personality", "")) if p.get("personality", null) != null else ""
+	if pid == human_id or pers == "":
+		return W.monogram_badge(_nm(pid), sz)
+	var face := Portrait.new()
+	face.personality = pers
+	face.character = _nm(pid)
+	face.custom_minimum_size = Vector2(sz, sz)
+	return face
 
 
 func _ready() -> void:
-	var v := _build_shell(0.86)
-	_build_header(v, "게임 요약", 30)
-	v.add_child(HSeparator.new())
-	# Phase 29: tabs instead of one long scrolling column
-	for i in range(3):
+	Audio.play("panel_open")
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	z_index = 66
+
+	var sc := Settings.ui_scale
+	_frame = ModalFrame.create(ModalFrame.SizePreset.LARGE, true)
+	_frame.close_requested.connect(close)
+	_frame.tab_step.connect(func(d: int): _select_tab(posmod(_active_tab + d, 3)))
+	add_child(_frame)
+	_frame.configure(tr("게임 요약"), tr("%d라운드 종합 리포트") % int(state.get("round", 1)), 1.0)
+
+	# Pinned personal KPI strip in header_right (final assets + rank)
+	if human_id != "":
+		var my_assets := RelicManager.compute_final_assets(state, human_id)
+		var my_rk_txt := ""
+		for r in _ranked:
+			if str(r["playerId"]) == human_id:
+				my_rk_txt = (tr("공동 %d위") if bool(r["tied"]) else tr("%d위")) % int(r["rank"])
+				break
+		var kpi := HBoxContainer.new()
+		kpi.add_theme_constant_override("separation", 10)
+		kpi.add_child(W.label(my_rk_txt, int(round(14.0 * sc)), T.GOLD, "title", HORIZONTAL_ALIGNMENT_RIGHT, 800))
+		var ml := MoneyLabel.new()
+		ml.preferred_px = int(round(17.0 * sc))
+		ml.min_px = 13
+		ml.set_money_value(int(my_assets["total"]), MoneyLabel.Role.ACCENT, false, false)
+		kpi.add_child(ml)
+		_frame.header_right.add_child(kpi)
+
+	# Tab Bar with LB/RB InputPrompt
+	var tab_bar := HBoxContainer.new()
+	tab_bar.add_theme_constant_override("separation", 8)
+	var titles := [tr("흐름"), tr("하이라이트"), tr("플레이어별")]
+	for i in range(titles.size()):
+		var tb := W.button(titles[i], "secondary", int(round(maxf(14.0, 15.0 * sc))), Vector2(120.0 * sc, 44.0))
+		var idx := i
+		tb.pressed.connect(func(): _select_tab(idx))
+		tab_bar.add_child(tb)
+		_tab_btns.append(tb)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tab_bar.add_child(spacer)
+	tab_bar.add_child(InputPrompt.make("tabs", tr("탭 전환"), 12))
+	_frame.body_box.add_child(tab_bar)
+
+	# 3 Tab Pages
+	for _i in range(3):
 		var pg := VBoxContainer.new()
-		pg.add_theme_constant_override("separation", 14)
-		pg.custom_minimum_size = Vector2(minf(900.0, size.x - 120.0), 0)
-		_pages.append(pg)
-	_build(_pages[0])
-	_tabs = W.tabs(["흐름", "하이라이트", "플레이어별"], _pages, 16)
-	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(_tabs)
-	var close_btn := _build_close_button(v)
-	_fit()
-	close_btn.grab_focus()
+		pg.add_theme_constant_override("separation", 12)
+		pg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_frame.body_box.add_child(pg)
+		_tab_pages.append(pg)
+
+	_build_flow_tab(_tab_pages[0], sc)
+	_build_highlights_tab(_tab_pages[1], sc)
+	_build_players_tab(_tab_pages[2], sc)
+	_select_tab(0)
+
+	# Footer: Close (Secondary left) + Rematch (Primary right) -> enables Result -> Summary -> Rematch in <= 3 inputs!
+	var close_btn := W.button(tr("닫기"), "secondary", int(round(maxf(14.0, 15.0 * sc))), Vector2(120.0 * sc, 46.0))
+	close_btn.pressed.connect(close)
+	_frame.footer_left.add_child(close_btn)
+
+	var again_btn := W.button(tr("한 판 더"), "primary", int(round(maxf(15.0, 16.0 * sc))), Vector2(150.0 * sc, 46.0))
+	again_btn.pressed.connect(func():
+		rematch_requested.emit()
+		close())
+	_frame.footer_right.add_child(again_btn)
+
+	close_btn.focus_neighbor_right = close_btn.get_path_to(again_btn)
+	again_btn.focus_neighbor_left = again_btn.get_path_to(close_btn)
+	W.arm_focus(close_btn, 0.2)
 
 
-func _build(body: VBoxContainer) -> void:
-	var players: Array = state["players"]
-	# 1) chart of the money after every round
-	body.add_child(_section("라운드별 보유 금액"))
-	var chart := MoneyChart.new()
-	chart.custom_minimum_size = Vector2(0, 230)
-	chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	chart.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chart.series = Sum.money_series(summary, players)
-	chart.colors = {}
-	chart.names = {}
-	chart.human_id = human_id
-	for p in players:
-		chart.colors[p["id"]] = _color(p["id"])
-		chart.names[p["id"]] = _nm(str(p["id"]))
-	body.add_child(chart)
-	# 2) titles of the game
-	if not summary["awards"].is_empty():
-		body.add_child(_section("이번 판의 칭호"))
-		var flow := HFlowContainer.new()
-		flow.add_theme_constant_override("h_separation", 10)
-		flow.add_theme_constant_override("v_separation", 8)
-		flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		for a in summary["awards"]:
-			var chip := PanelContainer.new()
-			chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			chip.add_theme_stylebox_override("panel", W.sb(Color("1d1710"), Color(_color(a["pid"]), 0.9), 2, 10, Vector4(12, 6, 12, 6)))
-			var vb := VBoxContainer.new()
-			vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			vb.add_theme_constant_override("separation", 0)
-			chip.add_child(vb)
-			vb.add_child(W.label("%s  ·  %s" % [T.t(str(a["title"])), _nm(a["pid"]) + _me_tag(a["pid"])], 17, T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800))
-			vb.add_child(W.label(a["desc"], 14, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600))
-			flow.add_child(chip)
-		body.add_child(flow)
-	# 3) highlights
-	body = _pages[1]
-	body.add_child(_section("하이라이트"))
-	var hl := VBoxContainer.new()
-	hl.add_theme_constant_override("separation", 4)
-	body.add_child(hl)
-	var ba: Dictionary = summary["biggest_award"]
-	if int(ba["amount"]) > 0:
-		var bar_lbl: String = T.t("유물 모드") if str(ba["barId"]) == "" else T.bar_name(ba["barId"])
-		hl.add_child(_line("가장 큰 한 방", T.t("%s — %s에서 %s (라운드 %d)") % [_nm(ba["pid"]), bar_lbl, T.money(int(ba["amount"])), int(ba["round"])]))
-	var bp: Dictionary = summary["biggest_prize"]
-	if int(bp["prize"]) > 0:
-		hl.add_child(_line("가장 큰 협상", T.t("%s %s (라운드 %d, %s)") % [T.bar_name(bp["barId"]), T.money(int(bp["prize"])), int(bp["round"]), _outcome_text(str(bp["outcome"]))]))
-	var rr: int = summary["rounds"].filter(func(r): return r["razzia"]).size()
-	hl.add_child(_line("RAZZIA 단속", T.t("%d라운드에서 경찰이 들이닥쳤습니다") % rr))
+func _select_tab(idx: int) -> void:
+	_active_tab = clampi(idx, 0, _tab_pages.size() - 1)
+	for i in range(_tab_pages.size()):
+		_tab_pages[i].visible = (i == _active_tab)
+		W.set_kind(_tab_btns[i], "active" if i == _active_tab else "secondary", int(round(maxf(14.0, 15.0 * Settings.ui_scale))))
+
+
+## Tab 1 — 흐름 (LineChart + Interactive Legend + Card-Style Co-Award Titles)
+func _build_flow_tab(body: VBoxContainer, sc: float) -> void:
+	var players: Array = state.get("players", [])
+	body.add_child(W.label(tr("라운드별 보유 자산"), int(round(maxf(14.0, 15.0 * sc))), T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 800))
+
+	_chart = LineChart.new()
+	_chart.custom_minimum_size = Vector2(0, 220.0 * sc)
+	_chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_chart.series = Sum.money_series(summary, players, state)
+	_chart.players = players
+	_chart.human_id = human_id
+	_chart.names = _names_map.duplicate()
+	_chart.round_meta = summary.get("rounds", [])
+	body.add_child(_chart)
+
+	# Interactive legend: hover/focus highlights that player's line
+	var legend := HFlowContainer.new()
+	legend.add_theme_constant_override("h_separation", 8)
+	legend.add_theme_constant_override("v_separation", 6)
+	for r in _ranked:
+		var pid := str(r["playerId"])
+		var col := PlayerColor.for_player(pid, players, human_id)
+		var lb := Button.new()
+		lb.text = _nm(pid) + _me_tag(pid)
+		lb.add_theme_font_override("font", T.font("ui", 700))
+		lb.add_theme_font_size_override("font_size", int(round(maxf(12.0, 13.0 * sc))))
+		lb.add_theme_color_override("font_color", col)
+		lb.add_theme_stylebox_override("normal", W.sb(Color("171513"), Color(col, 0.55), 1, 4, Vector4(8, 3, 8, 3)))
+		lb.add_theme_stylebox_override("hover", W.sb(Color("221e18"), col, 2, 4, Vector4(8, 3, 8, 3)))
+		lb.add_theme_stylebox_override("focus", W.sb(Color("221e18"), T.GOLD, 2, 4, Vector4(8, 3, 8, 3)))
+		lb.custom_minimum_size = Vector2(0, 30.0)
+		lb.mouse_entered.connect(func(): _chart.set_highlight(pid))
+		lb.mouse_exited.connect(func(): _chart.set_highlight(""))
+		lb.focus_entered.connect(func(): _chart.set_highlight(pid))
+		lb.focus_exited.connect(func(): _chart.set_highlight(""))
+		legend.add_child(lb)
+	body.add_child(legend)
+
+	# Card-style Titles (supports co-awards + highlights my awards in gold)
+	var awards: Array = summary.get("awards", [])
+	if not awards.is_empty():
+		body.add_child(W.label(tr("이번 판의 칭호"), int(round(maxf(14.0, 15.0 * sc))), T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 800))
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 10)
+		grid.add_theme_constant_override("v_separation", 8)
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for a in awards:
+			var pids: Array = a.get("pids", [str(a["pid"])])
+			var is_mine := human_id in pids
+			var icon_k := "award_duel_king"
+			if str(a["id"]) == "razzia":
+				icon_k = "award_raid_chief"
+			elif str(a["id"]) == "solo":
+				icon_k = "award_monopolist"
+			var card := PanelContainer.new()
+			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			card.add_theme_stylebox_override("panel", W.sb(Color("211b10") if is_mine else Color("161412"), T.GOLD if is_mine else T.FRAME_MUTED, 2 if is_mine else 1, 6, Vector4(12, 8, 12, 8)))
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 10)
+			card.add_child(row)
+			row.add_child(W.icon_rect(T.system_icon(icon_k), Vector2(22.0 * sc, 22.0 * sc), T.GOLD if is_mine else T.TEXT_DIM))
+			row.add_child(_make_avatar(str(pids[0]), int(round(32.0 * sc))))
+			var info := VBoxContainer.new()
+			info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			info.add_theme_constant_override("separation", 2)
+			var winner_names: Array = []
+			for wp in pids:
+				winner_names.append(_nm(str(wp)) + _me_tag(str(wp)))
+			var title_line := T.t(str(a["title"])) + ((" · " + tr("공동 수상")) if bool(a.get("tied", false)) else "")
+			info.add_child(W.label(title_line, int(round(maxf(13.0, 14.0 * sc))), T.GOLD if is_mine else T.TEXT, "title", HORIZONTAL_ALIGNMENT_LEFT, 800))
+			info.add_child(W.label("%s  (%s)" % [", ".join(winner_names), str(a["desc"])], int(round(maxf(12.0, 13.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600))
+			row.add_child(info)
+			grid.add_child(card)
+		body.add_child(grid)
+
+
+## Tab 2 — 하이라이트 (HighlightCard Grid + Duel Headline + RelicCard Grid — ZERO raw JSON!)
+func _build_highlights_tab(body: VBoxContainer, sc: float) -> void:
+	var players: Array = state.get("players", [])
+	var hl_grid := GridContainer.new()
+	hl_grid.columns = 2
+	hl_grid.add_theme_constant_override("h_separation", 10)
+	hl_grid.add_theme_constant_override("v_separation", 10)
+	hl_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(hl_grid)
+
+	var ba: Dictionary = summary.get("biggest_award", {})
+	if int(ba.get("amount", 0)) > 0:
+		var b_pid := str(ba["pid"])
+		var b_bar := tr("유물 보너스") if str(ba["barId"]) == "" else T.bar_name(str(ba["barId"]))
+		var ep := _eng_player(b_pid)
+		hl_grid.add_child(HighlightCard.make(
+			"hl_big_hit", tr("가장 큰 한 방"), T.money(int(ba["amount"])),
+			"%s · %s · %s" % [_nm(b_pid), b_bar, T.round_label(int(ba["round"]))],
+			PlayerColor.for_player(b_pid, players, human_id),
+			{"is_me": b_pid == human_id, "personality": str(ep.get("personality", "")), "name": _nm(b_pid)}, sc
+		))
+
+	var bp: Dictionary = summary.get("biggest_prize", {})
+	if int(bp.get("prize", 0)) > 0:
+		hl_grid.add_child(HighlightCard.make(
+			"hl_big_deal", tr("가장 큰 협상"), T.money(int(bp["prize"])),
+			"%s · %s · %s" % [T.bar_name(str(bp["barId"])), T.round_label(int(bp["round"])), _outcome_text(str(bp["outcome"]))],
+			T.GOLD, {}, sc
+		))
+
+	var rr: int = summary.get("rounds", []).filter(func(r): return bool(r.get("razzia", false))).size()
+	hl_grid.add_child(HighlightCard.make(
+		"hl_raid_count", tr("경찰 단속"), tr("%d회") % rr,
+		tr("%d개 라운드에서 단속 발동") % rr,
+		T.RAID_RED.lightened(0.2), {}, sc
+	))
+
 	if human_id != "":
 		var br := Sum.best_round(summary, human_id)
-		if int(br["gained"]) > 0:
-			hl.add_child(_line("나의 최고의 라운드", T.t("라운드 %d, +%s") % [int(br["round"]), T.money(int(br["gained"]))]))
-		var me: Dictionary = summary["players"][human_id]
-		hl.add_child(_line("나의 결투 전적", T.t("%d전 %d승 %d패 · 제안 %d번 · 수락 %d번 · 결투 선언 %d번") % [int(me["duels"]), int(me["duel_wins"]), int(me["duels"]) - int(me["duel_wins"]), int(me["proposals"]), int(me["accepts"]), int(me["duel_calls"])]))
-		var RelicManager = preload("res://engine/relic_manager.gd")
+		hl_grid.add_child(HighlightCard.make(
+			"hl_best_round", tr("나의 최고 라운드"),
+			T.money_signed(int(br["gained"])) if int(br["gained"]) > 0 else "$0",
+			T.round_label(int(br["round"])) if int(br["round"]) > 0 else tr("기록 없음"),
+			T.GOLD, {"is_me": true, "name": _nm(human_id)}, sc
+		))
+
+		# Duel Record: Headline big, breakdown subtle subline
+		var me: Dictionary = summary["players"].get(human_id, {})
+		var dw := int(me.get("duel_wins", 0))
+		var dl := int(me.get("duels", 0)) - dw
+		var duel_box := PanelContainer.new()
+		duel_box.add_theme_stylebox_override("panel", W.sb(Color("161412"), T.FRAME_MUTED, 1, 6, Vector4(14, 10, 14, 10)))
+		var dv := VBoxContainer.new()
+		dv.add_theme_constant_override("separation", 3)
+		duel_box.add_child(dv)
+		dv.add_child(W.label(tr("나의 결투 전적 · %d승 %d패") % [dw, dl], int(round(maxf(15.0, 17.0 * sc))), T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 800))
+		dv.add_child(W.label(tr("제안 %d · 수락 %d · 결투 선언 %d") % [int(me.get("proposals", 0)), int(me.get("accepts", 0)), int(me.get("duel_calls", 0))], int(round(maxf(12.0, 13.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600))
+		body.add_child(duel_box)
+
+		# Owned Relics: RelicCard Grid (fixes Phase 0 raw JSON dump!)
 		if RelicManager.is_relic_mode(state):
+			body.add_child(W.label(tr("나의 보유 유물"), int(round(maxf(14.0, 15.0 * sc))), T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 800))
 			var my_relics: Array = RelicManager.get_player_relics(state, human_id)
-			var r_names: Array = []
-			for rid in my_relics:
-				var rdef: Dictionary = RelicManager.get_definition(str(rid))
-				r_names.append(T.t(str(rdef.get("name_ko", rid))))
-			var r_line: String = ", ".join(r_names) if not r_names.is_empty() else T.t("없음")
-			hl.add_child(_line("나의 보유 유물", "%s  (%s)" % [r_line, T.t("%d회 발동 · 누적 +%s") % [int(me.get("relic_triggers", 0)), T.money(int(me.get("relic_earned", 0)))]]))
-	# 4) table per player
-	body = _pages[2]
-	body.add_child(_section("플레이어별 기록"))
-	var grid := GridContainer.new()
-	grid.columns = 5
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 6)
-	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for h in ["", "최종", "결투", "RAZZIA", "독점"]:
-		grid.add_child(W.label(h, 14, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER if h != "" else HORIZONTAL_ALIGNMENT_LEFT, 700))
-	var ranking: Array = []
-	for e in state["events"]:
-		if e["type"] == "GAME_ENDED":
-			ranking = e["ranking"]
-	for r in ranking:
-		var pid: String = r["playerId"]
-		var d: Dictionary = summary["players"][pid]
-		var nm := W.label(_nm(pid) + _me_tag(pid), 17, _color(pid), "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
+			if my_relics.is_empty():
+				body.add_child(W.label(tr("보유한 유물이 없습니다."), int(round(maxf(13.0, 14.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500))
+			else:
+				var rgrid := GridContainer.new()
+				rgrid.columns = 2
+				rgrid.add_theme_constant_override("h_separation", 10)
+				rgrid.add_theme_constant_override("v_separation", 8)
+				rgrid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				var total_trig := 0
+				var total_earn := 0
+				for item in my_relics:
+					var rid := str(item.get("id", "")) if (item is Dictionary) else str(item)
+					var rdef: Dictionary = RelicManager.get_definition(rid)
+					if rdef.is_empty() and item is Dictionary:
+						rdef = item
+					var st := RelicManager.get_relic_stats(state, human_id, rid)
+					var tc := int(st.get("triggers", 0))
+					var ea := int(st.get("amount", 0))
+					total_trig += tc
+					total_earn += ea
+					rgrid.add_child(RelicCard.make_summary_card(rdef, tc, ea, sc))
+				body.add_child(rgrid)
+				var tot_lbl := W.label(tr("합계: %d회 발동 · 누적 %s") % [total_trig, T.money_signed(total_earn)], int(round(maxf(13.0, 14.0 * sc))), T.OK if total_earn > 0 else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_RIGHT, 700)
+				body.add_child(tot_lbl)
+
+
+## Tab 3 — 플레이어별 (Uniform row structure with avatar on EVERY row + sortable columns + expandable breakdown)
+func _build_players_tab(body: VBoxContainer, sc: float) -> void:
+	_player_table_host = VBoxContainer.new()
+	_player_table_host.add_theme_constant_override("separation", 4)
+	_player_table_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(_player_table_host)
+	_rebuild_players_table(sc)
+
+
+func _rebuild_players_table(sc: float) -> void:
+	for c in _player_table_host.get_children():
+		c.queue_free()
+
+	# Sortable Column Headers: [순위 | 아바타+이름 | 최종 | 결투 승 | 결투 패 | 단속 | 독점]
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 8)
+	var col_specs := [
+		["rank", tr("순위"), 64.0 * sc, HORIZONTAL_ALIGNMENT_CENTER],
+		["name", tr("플레이어"), 0.0, HORIZONTAL_ALIGNMENT_LEFT],
+		["money", tr("최종"), 114.0 * sc, HORIZONTAL_ALIGNMENT_RIGHT],
+		["duel_wins", tr("결투 승"), 68.0 * sc, HORIZONTAL_ALIGNMENT_CENTER],
+		["duel_losses", tr("결투 패"), 68.0 * sc, HORIZONTAL_ALIGNMENT_CENTER],
+		["razzias", tr("단속"), 60.0 * sc, HORIZONTAL_ALIGNMENT_CENTER],
+		["solo_wins", tr("독점"), 60.0 * sc, HORIZONTAL_ALIGNMENT_CENTER],
+	]
+	for cs in col_specs:
+		var k: String = str(cs[0])
+		var lbl_txt: String = str(cs[1]) + ((" ▾" if _sort_desc else " ▴") if _sort_key == k else "")
+		var b := W.button(lbl_txt, "ghost", int(round(maxf(12.0, 13.0 * sc))), Vector2(float(cs[2]), 34.0))
+		if float(cs[2]) <= 0.0:
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func():
+			if _sort_key == k:
+				_sort_desc = not _sort_desc
+			else:
+				_sort_key = k
+				_sort_desc = (k != "rank" and k != "name")
+			_rebuild_players_table(sc))
+		hdr.add_child(b)
+	_player_table_host.add_child(hdr)
+	_player_table_host.add_child(W.rule(sc, 1))
+
+	var rows := _ranked.duplicate()
+	rows.sort_custom(func(a, b):
+		var pa := str(a["playerId"])
+		var pb := str(b["playerId"])
+		var da: Dictionary = summary["players"].get(pa, {})
+		var db: Dictionary = summary["players"].get(pb, {})
+		var va := 0
+		var vb := 0
+		match _sort_key:
+			"rank":
+				va = int(a["rank"]); vb = int(b["rank"])
+			"money":
+				va = int(a["money"]); vb = int(b["money"])
+			"duel_wins":
+				va = int(da.get("duel_wins", 0)); vb = int(db.get("duel_wins", 0))
+			"duel_losses":
+				va = int(da.get("duels", 0)) - int(da.get("duel_wins", 0))
+				vb = int(db.get("duels", 0)) - int(db.get("duel_wins", 0))
+			"razzias":
+				va = int(da.get("razzias", 0)); vb = int(db.get("razzias", 0))
+			"solo_wins":
+				va = int(da.get("solo_wins", 0)); vb = int(db.get("solo_wins", 0))
+			"name":
+				var na := _nm(pa); var nb := _nm(pb)
+				return (na > nb) if _sort_desc else (na < nb)
+		return (va > vb) if _sort_desc else (va < vb))
+
+	var players: Array = state.get("players", [])
+	for idx in range(rows.size()):
+		var r: Dictionary = rows[idx]
+		var pid := str(r["playerId"])
+		var d: Dictionary = summary["players"].get(pid, {})
+		var is_me := (pid == human_id)
+		var is_exp := (_expanded_pid == pid)
+
+		var row_btn := Button.new()
+		row_btn.custom_minimum_size = Vector2(0, 46.0)
+		var bg := Color("241e12") if is_me else (Color("181614") if idx % 2 == 0 else Color("131210"))
+		row_btn.add_theme_stylebox_override("normal", W.sb(bg, Color(T.GOLD, 0.5) if is_me else Color(0, 0, 0, 0), 1 if is_me else 0, 4, Vector4(8, 4, 8, 4)))
+		row_btn.add_theme_stylebox_override("hover", W.sb(bg.lightened(0.08), T.FRAME_MUTED, 1, 4, Vector4(8, 4, 8, 4)))
+		row_btn.add_theme_stylebox_override("focus", W.sb(bg.lightened(0.08), T.GOLD, 2, 4, Vector4(8, 4, 8, 4)))
+		row_btn.pressed.connect(func():
+			_expanded_pid = "" if _expanded_pid == pid else pid
+			_rebuild_players_table(sc))
+
+		var hb := HBoxContainer.new()
+		hb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_theme_constant_override("separation", 8)
+		row_btn.add_child(hb)
+
+		var rk_txt := (tr("공동 %d위") if bool(r["tied"]) else tr("%d위")) % int(r["rank"])
+		var rl := W.label(rk_txt, int(round(maxf(12.0, 13.0 * sc))), T.GOLD if int(r["rank"]) == 1 else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
+		rl.custom_minimum_size = Vector2(64.0 * sc, 0)
+		rl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_child(rl)
+
+		# Uniform Avatar + Name on EVERY row (fixes missing avatar & height mismatch on human row!)
+		var name_cell := HBoxContainer.new()
+		name_cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		name_cell.add_theme_constant_override("separation", 8)
+		var av := _make_avatar(pid, int(round(32.0 * sc)))
+		av.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		name_cell.add_child(av)
+		var nm := AutoFitLabel.new()
 		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var pers = Eng_player(pid).get("personality", null)
-		if pers != null and pid != human_id:
-			var cell := HBoxContainer.new()
-			cell.add_theme_constant_override("separation", 8)
-			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			var face := Portrait.new()
-			face.personality = str(pers)
-			face.character = _nm(pid)
-			face.custom_minimum_size = Vector2(40, 40)
-			cell.add_child(face)
-			cell.add_child(nm)
-			grid.add_child(cell)
-		else:
-			grid.add_child(nm)
-		grid.add_child(W.label(T.money(int(r["money"])), 16, T.GOLD, "money", HORIZONTAL_ALIGNMENT_RIGHT, 800))
-		grid.add_child(W.label(T.t("%d승 %d패") % [int(d["duel_wins"]), int(d["duels"]) - int(d["duel_wins"])], 15, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600))
-		grid.add_child(W.label("%d" % int(d["razzias"]), 15, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600))
-		grid.add_child(W.label("%d" % int(d["solo_wins"]), 15, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600))
-	body.add_child(grid)
+		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		nm.preferred_px = int(round(maxf(14.0, 15.0 * sc)))
+		nm.min_px = 12
+		nm.add_theme_color_override("font_color", PlayerColor.for_player(pid, players, human_id))
+		nm.set_fit_text(_nm(pid) + _me_tag(pid))
+		name_cell.add_child(nm)
+		hb.add_child(name_cell)
 
+		var ml := MoneyLabel.new()
+		ml.custom_minimum_size = Vector2(114.0 * sc, 0)
+		ml.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ml.preferred_px = int(round(maxf(14.0, 15.0 * sc)))
+		ml.min_px = 12
+		ml.set_money_value(int(r["money"]), MoneyLabel.Role.ACCENT if is_me else MoneyLabel.Role.BALANCE, false, false)
+		hb.add_child(ml)
 
-func _line(head: String, text: String) -> Control:
-	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 10)
-	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var l := W.label(head, 15, T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
-	l.custom_minimum_size = Vector2(140, 0)
-	hb.add_child(l)
-	var r := W.label(text, 15, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
-	r.autowrap_mode = TextServer.AUTOWRAP_WORD
-	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hb.add_child(r)
-	return hb
+		var dw := int(d.get("duel_wins", 0))
+		var dl := int(d.get("duels", 0)) - dw
+		for pair in [[str(dw), 68.0 * sc], [str(dl), 68.0 * sc], [str(int(d.get("razzias", 0))), 60.0 * sc], [str(int(d.get("solo_wins", 0))), 60.0 * sc]]:
+			var cl := W.label(str(pair[0]), int(round(maxf(13.0, 14.0 * sc))), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
+			cl.custom_minimum_size = Vector2(float(pair[1]), 0)
+			cl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			hb.add_child(cl)
+
+		_player_table_host.add_child(row_btn)
+
+		# Expandable per-round income drawer when row is clicked/selected
+		if is_exp:
+			var drawer := PanelContainer.new()
+			drawer.add_theme_stylebox_override("panel", W.sb(Color("11100e"), T.FRAME_MUTED, 1, 4, Vector4(12, 8, 12, 8)))
+			var flow := HFlowContainer.new()
+			flow.add_theme_constant_override("h_separation", 10)
+			flow.add_theme_constant_override("v_separation", 4)
+			for rnd in summary.get("rounds", []):
+				var g_v := int(rnd.get("gained", {}).get(pid, 0))
+				var r_lbl := "%s %s" % [T.round_label(int(rnd["round"])), T.money_signed(g_v, true) if g_v != 0 else "$0"]
+				flow.add_child(W.label(r_lbl, int(round(maxf(12.0, 12.0 * sc))), T.OK if g_v > 0 else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600))
+			drawer.add_child(flow)
+			_player_table_host.add_child(drawer)
 
 
 func _outcome_text(o: String) -> String:
@@ -188,71 +493,9 @@ func _outcome_text(o: String) -> String:
 	return T.t("협상")
 
 
-## "  (나)" after the human's own chosen name; nothing when the name already is the default "나" / "You"
-func _me_tag(pid: String) -> String:
-	return T.me_tag(_names_map, pid, human_id)
-
-
-## Line chart: one polyline per player over the rounds; the human's line is thicker, names sit at the right end.
-class MoneyChart extends Control:
-	const T = preload("res://ui/tokens.gd")
-	var series := {}
-	var colors := {}
-	var names := {}
-	var human_id := ""
-
-	func _draw() -> void:
-		var font := T.font("ui", 700)
-		var left := 70.0
-		var right := 110.0
-		var top := 10.0
-		var bottom := 26.0
-		var w := size.x - left - right
-		var h := size.y - top - bottom
-		var n_pts := 0
-		var vmax := 1
-		for pid in series:
-			n_pts = maxi(n_pts, series[pid].size())
-			for v in series[pid]:
-				vmax = maxi(vmax, int(v))
-		if n_pts == 0 or w <= 10.0:
-			return
-		# grid + y labels
-		var step := 50000
-		while vmax / step > 5:
-			step *= 2
-		var ymax := int(ceil(float(vmax) / float(step))) * step
-		var yv := 0
-		while yv <= ymax:
-			var y := top + h - h * float(yv) / float(ymax)
-			draw_line(Vector2(left, y), Vector2(left + w, y), Color(1, 1, 1, 0.08), 1.0)
-			draw_string(font, Vector2(4, y + 5), "$%dk" % (yv / 1000), HORIZONTAL_ALIGNMENT_LEFT, left - 8, 13, T.TEXT_DIM)
-			yv += step
-		for i in range(n_pts):
-			var x := left + (w * float(i) / float(maxi(1, n_pts - 1)))
-			draw_string(font, Vector2(x - 6, size.y - 6), "%d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, 20, 13, T.TEXT_DIM)
-		# lines (human last, so it is on top)
-		var order: Array = series.keys()
-		order.sort_custom(func(a, b): return (a == human_id) < (b == human_id))
-		var ends := []
-		for pid in order:
-			var pts := PackedVector2Array()
-			for i in range(series[pid].size()):
-				var x := left + (w * float(i) / float(maxi(1, n_pts - 1)))
-				var y := top + h - h * float(series[pid][i]) / float(ymax)
-				pts.append(Vector2(x, y))
-			var col: Color = colors.get(pid, Color.WHITE)
-			var width := 4.0 if pid == human_id else 2.0
-			if pts.size() >= 2:
-				draw_polyline(pts, col, width, true)
-			for pnt in pts:
-				draw_circle(pnt, width * 0.9, col)
-			if not pts.is_empty():
-				ends.append([pts[pts.size() - 1].y, pid])
-		# end labels, nudged apart so they never overlap
-		ends.sort_custom(func(a, b): return a[0] < b[0])
-		var last_y := -100.0
-		for e in ends:
-			var ly: float = maxf(float(e[0]), last_y + 15.0)
-			last_y = ly
-			draw_string(font, Vector2(left + w + 10.0, ly + 5.0), str(names.get(e[1], e[1])), HORIZONTAL_ALIGNMENT_LEFT, right - 12.0, 14, colors.get(e[1], Color.WHITE))
+func close() -> void:
+	closed.emit()
+	var back := _prev_focus
+	if back != null and is_instance_valid(back) and back.is_visible_in_tree() and back.focus_mode != Control.FOCUS_NONE:
+		back.grab_focus.call_deferred()
+	queue_free()

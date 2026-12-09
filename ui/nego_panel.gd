@@ -651,7 +651,7 @@ func _render_rows() -> void:
 					mk = "✓ " + tr("수락")
 					mc = T.OK
 				"DUEL":
-					mk = "⚔ " + tr("결투")
+					mk = tr("결투")
 					mc = T.DANGER
 				_:
 					mk = "대기…"
@@ -829,7 +829,7 @@ func begin_duel(ev: Dictionary) -> void:
 			role_box.add_child(W.icon_rect(role_icon_tex, Vector2(_fs(13), _fs(13)), role_col))
 		role_box.add_child(W.label(tr("도전자") if is_ch else tr("방어자"), _fs(12), role_col, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800))
 		if is_ch:
-			role_box.add_child(W.label("· ⚖=", _fs(11), Color("ffe28a"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800))
+			role_box.add_child(W.label("· " + tr("동점 승"), _fs(11), Color("ffe28a"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800))
 		role_pill.add_child(role_box)
 		vb.add_child(role_pill)
 		# 0.5-second glanceable active duel modifier badges (Boss cheat / Duel relics)
@@ -838,7 +838,7 @@ func begin_duel(ev: Dictionary) -> void:
 			mod_tags.append(["★ BOSS +%d" % int(state_boss["duelBonus"]), Color("ff6b5a")])
 		var p_rels: Array = state_relics.get(pid, []) if (state_relics.get(pid, null) is Array) else []
 		if p_rels.has("bribed_judge"):
-			mod_tags.append(["⚖ " + tr("동점 승"), T.GOLD])
+			mod_tags.append([tr("동점 승"), T.GOLD])
 		if p_rels.has("loaded_dice"):
 			mod_tags.append(["1·2→3", Color("7cc4ff")])
 		if p_rels.has("lucky_coin"):

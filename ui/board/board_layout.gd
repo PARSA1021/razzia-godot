@@ -64,7 +64,7 @@ func _build_ui() -> void:
 	confirm_btn.disabled = true
 	confirm_btn.pressed.connect(_on_confirm)
 	add_child(confirm_btn)
-	skip_btn = W.button("SKIP ▶▶", "secondary", 14, Vector2(100, 34))
+	skip_btn = W.button(tr("건너뛰기") + " ▶▶", "secondary", 13, Vector2(108, 44))
 	skip_btn.set_meta("no_auto_focus", true)
 	skip_btn.pressed.connect(func(): skip = true)
 	skip_btn.visible = false
@@ -142,7 +142,7 @@ func _build_ui() -> void:
 	modal_layer = Control.new()
 	modal_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	modal_layer.z_index = 46
+	modal_layer.z_index = 60
 	add_child(modal_layer)
 	# 마지막 모달이 어떤 경로로 사라지든(닫기 버튼·B·직접 해제) 빈 레이어가 탁자 입력을 막지 않게
 	modal_layer.child_exiting_tree.connect(func(_n):
@@ -153,6 +153,13 @@ func _build_ui() -> void:
 	fx_layer.name = "FxLayer"          # cards and money in flight: moving, never something to read at rest (text audit skips it)
 	fx_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fx_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast_mgr = ToastManager.new()
+	toast_mgr.name = "ToastManager"
+	add_child(toast_mgr)
+	if OS.is_debug_build():
+		_overflow_checker = OverflowChecker.new()
+		_overflow_checker.name = "OverflowChecker"
+		add_child(_overflow_checker)
 	fx_layer.z_index = 30
 	add_child(fx_layer)
 	toast_label = W.label("", 18, Color("fff8e8"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
@@ -326,24 +333,36 @@ func _layout_landscape(W_: float, H: float, m: float) -> void:
 	var has_tray := relic_tray != null and is_instance_valid(relic_tray) and relic_tray.visible
 	if relic_tray != null and is_instance_valid(relic_tray):
 		_place(relic_tray, Vector2(bx0, 10.0 * u), Vector2(bw, 32.0 * u))
+		_update_relic_tray()
+	if toast_mgr != null and is_instance_valid(toast_mgr):
+		var tm_w := minf(bw - 24.0 * u, 520.0 * u)
+		var tm_y := (44.0 * u) if has_tray else (10.0 * u)
+		_place(toast_mgr, Vector2(bx0 + (bw - tm_w) * 0.5, tm_y), Vector2(tm_w, 0.0))
 	var pad := 12.0 * u
 	var hand_h := clampf(H * 0.29, 136.0 * u, 280.0)
 	if compact:
 		hand_h = clampf(H * 0.41, 136.0 * u, 340.0)
 	hand_h = maxf(hand_h, 136.0 * u)
 	var hand_w := hand_h / 1.385
+	var hand_n := maxi(5, hand_views.size())
 	var hand_gap := 12.0 * u
-	var hand_total := 5.0 * hand_w + 4.0 * hand_gap
+	var hand_total := float(hand_n) * hand_w + float(hand_n - 1) * hand_gap
 	# Explicit PLAY button: compact, high-contrast, >= 44px touch target right beside the hand
 	var btn_w := maxf(168.0 * u, _confirm_text_w() + 44.0 * u)
 	var btn_gap := 18.0 * u
-	if hand_total + btn_gap + btn_w > bw:
-		# the hand gives way; the button keeps the room its label needs
-		var f := maxf(0.4, (bw - btn_gap - btn_w) / hand_total)
-		hand_h *= f
-		hand_w *= f
-		hand_gap *= f
-		hand_total *= f
+	var avail_hand_w := maxf(180.0, bw - btn_gap - btn_w)
+	if hand_total > avail_hand_w:
+		# First tighten card spacing (overlap) before shrinking cards so large hands never hit PLAY or exit viewport
+		var overlap_gap := (avail_hand_w - float(hand_n) * hand_w) / float(maxi(1, hand_n - 1))
+		if overlap_gap >= -hand_w * 0.35:
+			hand_gap = overlap_gap
+			hand_total = avail_hand_w
+		else:
+			var f := maxf(0.45, avail_hand_w / hand_total)
+			hand_h *= f
+			hand_w *= f
+			hand_gap *= f
+			hand_total = avail_hand_w
 	var group_w := hand_total + btn_gap + btn_w
 	var gx := bx0 + (bw - group_w) / 2.0
 	# bottom safe area: the fan dips (outer cards) and rotates, so keep the whole fan inside the screen
@@ -750,6 +769,6 @@ func _confirm_text_w() -> float:
 	var f: Font = confirm_btn.get_theme_font("font")
 	var fs: int = confirm_btn.get_theme_font_size("font_size")
 	var w := 0.0
-	for t in ["PLAY", "RAID", "PLAYED", "PLACED"]:
+	for t in ["PLAY", "RAID", tr("제출 완료"), "PLACED"]:
 		w = maxf(w, f.get_string_size(tr(t), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
 	return w

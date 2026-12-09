@@ -25,7 +25,4 @@ T = {
 "게임은 활성 슬롯에 자동으로 저장됩니다. 기존 저장 파일은 안전하게 보관됩니다.": "Games are autosaved to the active slot. Existing saves are safely preserved.",
 "저장 관리": "Save Management",
 # Rematch & Result gap (Task 3)
-"1위 %s와 %s 차이": "Behind 1st place %s by %s",
-"2위 %s와 %s 차이로 승리!": "Won against 2nd place %s by %s!",
-"공동 1위 달성!": "Tied for 1st place!",
 }

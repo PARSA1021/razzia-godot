@@ -139,8 +139,11 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 	adv_box.add_child(_row(u, "상대 결투", W.segmented(["축약", "크게 보기"], 0 if Settings.ai_duel_mode == "COMPACT" else 1, func(i):
 		Settings.ai_duel_mode = "COMPACT" if i == 0 else "FULL"
 		Settings.save_settings(), int(14 * u))))
-	adv_box.add_child(_row(u, "라운드 정산", W.segmented(["상세 보기", "논스톱 (빠름)"], 1 if Settings.nonstop_tempo else 0, func(i):
+	adv_box.add_child(_row(u, "라운드 정산", W.segmented(["상세 보기", "자동 진행"], 1 if Settings.nonstop_tempo else 0, func(i):
 		Settings.nonstop_tempo = i == 1
+		Settings.save_settings(), int(14 * u))))
+	adv_box.add_child(_row(u, "호외 배너", W.segmented(["3초 자동 닫기", "수동 닫기"], 0 if Settings.headline_auto_close else 1, func(i):
+		Settings.headline_auto_close = i == 0
 		Settings.save_settings(), int(14 * u))))
 
 	var adv_toggle := W.button(T.t("세부 조정 펼치기 ▾"), "ghost", int(13 * u), Vector2(0, 32 * u))
@@ -177,6 +180,13 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 				d_idx = 1
 		d.add_child(_row(u, "화면", W.segmented(["전체 화면", "테두리 없는 창", "창"], d_idx, func(i):
 			sdm.set_display_mode(dkeys[i]), int(15 * u))))
+		var scale_vals := [1.0, 1.15, 1.3]
+		var s_idx := 0 if Settings.ui_scale < 1.08 else (1 if Settings.ui_scale < 1.22 else 2)
+		d.add_child(_row(u, "UI 크기", W.segmented(["100%", "115%", "130%"], s_idx, func(i):
+			Settings.ui_scale = scale_vals[i]
+			Settings.save_settings()
+			if tree != null:
+				tree.call_group("quality_listeners", "on_quality_changed", Settings.quality_effective), int(15 * u))))
 		var dh := W.label("균형(60fps)·핸드헬드(40fps)·배터리(30fps+유휴 슬립)로 발열과 배터리를 조절합니다.", int(13 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
 		dh.autowrap_mode = TextServer.AUTOWRAP_WORD
 		dh.custom_minimum_size = Vector2(380.0 * u, 0)

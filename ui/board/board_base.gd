@@ -87,6 +87,9 @@ var nego
 var fx_layer: Control
 var modal_layer: Control
 var toast_label: Label
+var toast_mgr: ToastManager = null
+var _overflow_checker: OverflowChecker = null
+var _relic_popup: Control = null
 var final_badge: Label
 
 # ---- flow flags
@@ -97,6 +100,8 @@ var _land_x0 := 0.0
 var _land_x1 := 0.0
 var _round_reason := {}         # barId -> short Korean reason, derived from BAR_RESOLVED (display only)
 var _round_awards := {}        # playerId -> [{bar, amount}] for this round (display only; the engine owns the money)
+var _round_relic_awards := {}  # playerId -> [{relic_id, name, amount}] for accurate settlement display
+var _round_triggered_relics := {} # relic_id -> true for status chip priority sorting
 var _round_plays: Array = []   # this round's revealed cards (public): [{playerId, barId, type, dieSymbol}]
 var _money_flying := 0          # money cards still flying deck -> venue (the next prompt waits for them, see _settle_money_flights)
 var _awaiting_select := false
@@ -260,11 +265,16 @@ var _toast_queue: Array = []
 func _hide_toast() -> void:
 	_toast_token += 1
 	_toast_queue.clear()
+	if toast_mgr != null and is_instance_valid(toast_mgr):
+		toast_mgr.clear_all()
 	if toast_label != null and is_instance_valid(toast_label):
 		toast_label.visible = false
 
 
-func _toast(text: String, sec: float = 3.0) -> void:
+func _toast(text: String, sec: float = 2.5, income_amount: int = 0) -> void:
+	if toast_mgr != null and is_instance_valid(toast_mgr):
+		toast_mgr.push(text, clampf(sec, 1.8, 3.5), income_amount)
+		return
 	var hold := clampf(sec, 2.0, 4.5)
 	if toast_label == null or not is_instance_valid(toast_label):
 		return
@@ -346,18 +356,16 @@ func _is_me(pid) -> bool:
 
 
 func _update_hud() -> void:
-	stat_round.value = "%02d" % int(disp["round"])
+	stat_round.value = "%d" % int(disp["round"])
 	stat_deck.value = tr("%d 장") % int(disp["deck"])
 	pile.count = int(disp["deck"])
 	var total := 0
 	for id in bar_order:
 		total += int(disp["bar_money"][id])
 	stat_table.value = T.money(total)
-	# Last round: the rail's own ROUND box carries it (title + gold accent). The floating pill used to sit on top of the
-	# "ON THE TABLE" box and hid the pot, in both landscape and portrait, so it is no longer shown.
 	var is_final := bool(disp["final"])
-	stat_round.title = "FINAL ROUND" if is_final else "ROUND"
-	stat_round.short_title = "FINAL" if is_final else ""
+	stat_round.title = tr("최종 라운드") if is_final else tr("라운드")
+	stat_round.short_title = tr("최종") if is_final else ""
 	stat_round.accent = is_final
 	final_badge.visible = false
 	var my_v_target: String = RelicManager.get_vendetta_target(state, human_id) if RelicManager.is_relic_mode(state) else ""
@@ -375,9 +383,16 @@ func _update_hud() -> void:
 	_update_relic_tray()
 
 
+func _close_relic_popup() -> void:
+	if _relic_popup != null and is_instance_valid(_relic_popup):
+		_relic_popup.queue_free()
+		_relic_popup = null
+
+
 func _update_relic_tray() -> void:
 	if relic_tray == null or not is_instance_valid(relic_tray):
 		return
+	_close_relic_popup()
 	for c in relic_tray.get_children():
 		c.queue_free()
 	if not RelicManager.is_relic_mode(state):
@@ -396,6 +411,9 @@ func _update_relic_tray() -> void:
 	relic_tray.visible = true
 	if not was_vis and _built and has_method("_relayout"):
 		call_deferred("_relayout")
+
+	# Build priority-sorted status chips: 0=Boss, 1=This Round Event, 2=Triggered Relics, 3=Other Relics
+	var specs: Array = []
 	if has_boss:
 		var act_n: int = clampi(int(state.get("act", RelicManager.act_for(state))), 1, 3)
 		var asc_n: int = int(state.get("ascension", 0))
@@ -405,58 +423,120 @@ func _update_relic_tray() -> void:
 		var t_def: Dictionary = RelicManager.BOSS_TRICKS.get(trick_k, {})
 		var t_title: String = str(t_def.get("title_en" if Settings.language == "en" else "title_ko", trick_k))
 		var t_desc: String = str(t_def.get("desc_en" if Settings.language == "en" else "desc_ko", ""))
-		var act_lbl: String = (tr("제%d막") % act_n) + ((" · " + (tr("열기 %d") % asc_n)) if asc_n > 0 else "") + (" · BOSS " + b_name)
-		var act_btn := Button.new()
-		act_btn.text = ("★ " if act_n >= 3 else "") + act_lbl
-		act_btn.tooltip_text = "%s: %s" % [t_title, t_desc]
-		act_btn.focus_mode = Control.FOCUS_NONE
-		act_btn.mouse_filter = Control.MOUSE_FILTER_PASS
-		W.set_kind(act_btn, "danger" if act_n >= 3 else "secondary", int(12 * u))
-		act_btn.custom_minimum_size = Vector2(0, 26.0 * u)
-		act_btn.pressed.connect(func(): _toast("[%s · %s] %s" % [b_name, t_title, t_desc], 4.0))
-		relic_tray.add_child(act_btn)
+		var act_lbl: String = (tr("제%d막") % act_n) + ((" · " + (tr("열기 %d") % asc_n)) if asc_n > 0 else "") + (" · " + b_name)
+		specs.append({
+			"priority": 0, "group": "boss", "icon": T.system_icon("status_boss"),
+			"text": act_lbl, "tip": "%s: %s" % [t_title, t_desc],
+			"bg": Color("2a1114"), "border": T.RAID_RED if act_n >= 3 else Color("a84b42"), "fg": Color("ffd7d7"),
+			"on_click": func(): _toast("%s · %s — %s" % [b_name, t_title, t_desc], 3.2),
+		})
 	if has_hl:
 		var hl_title: String = str(hl.get("title_en" if Settings.language == "en" else "title_ko", ""))
 		var hl_desc: String = str(hl.get("desc_en" if Settings.language == "en" else "desc_ko", ""))
-		var hl_btn := Button.new()
-		hl_btn.text = "★ " + hl_title
-		hl_btn.tooltip_text = hl_desc
-		hl_btn.focus_mode = Control.FOCUS_NONE
-		hl_btn.mouse_filter = Control.MOUSE_FILTER_PASS
-		W.set_kind(hl_btn, "danger", int(12 * u))
-		hl_btn.custom_minimum_size = Vector2(0, 26.0 * u)
-		hl_btn.pressed.connect(func(): _toast("[%s] %s" % [hl_title, hl_desc], 4.2))
-		relic_tray.add_child(hl_btn)
+		specs.append({
+			"priority": 1, "group": "event", "icon": T.system_icon("status_event"),
+			"text": hl_title, "tip": hl_desc,
+			"bg": Color("29200e"), "border": T.GOLD, "fg": Color("ffe7a3"),
+			"on_click": func(): _toast("%s — %s" % [hl_title, hl_desc], 3.2),
+		})
 	for r in relics:
 		var rid: String = str(r.get("id", ""))
-		var r_name: String = str(r.get("name" if Settings.language == "en" else "name_ko", r.get("name", "")))
-		var r_desc: String = str(r.get("desc_en" if Settings.language == "en" else "desc", ""))
+		var r_name: String = RelicManager.display_name(rid)
+		var r_desc: String = tr(str(r.get("desc_en" if Settings.language == "en" else "desc", "")))
 		var stats: Dictionary = RelicManager.get_relic_stats(state, human_id, rid)
 		var trig_cnt: int = int(stats.get("triggers", 0))
 		var earned_amt: int = int(stats.get("amount", 0))
 		var stat_suffix := ""
 		if earned_amt >= 1000:
-			stat_suffix = " +$%dk" % int(round(float(earned_amt) / 1000.0))
+			stat_suffix = " +%s" % T.money_compact(earned_amt)
 		elif trig_cnt > 0:
 			stat_suffix = " ×%d" % trig_cnt
-		var badge := Button.new()
-		badge.text = tr(r_name) + stat_suffix
-		badge.icon = T.relic_icon(rid)
-		badge.expand_icon = true
-		badge.tooltip_text = tr(r_desc)
-		badge.focus_mode = Control.FOCUS_NONE
-		badge.mouse_filter = Control.MOUSE_FILTER_PASS
-		W.set_kind(badge, "active", int(12 * u))
-		badge.custom_minimum_size = Vector2(0, 26.0 * u)
-		badge.pressed.connect(func():
-			var s_now: Dictionary = RelicManager.get_relic_stats(state, human_id, rid)
-			var extra_txt := ""
-			if int(s_now.get("amount", 0)) >= 1000:
-				extra_txt = "  ·  +" + T.money(int(s_now["amount"]))
-			elif int(s_now.get("triggers", 0)) > 0:
-				extra_txt = "  ·  ×%d" % int(s_now["triggers"])
-			_toast((tr("[%s] %s") % [r_name, r_desc]) + extra_txt, 4.2))
-		relic_tray.add_child(badge)
+		var triggered_now := bool(_round_triggered_relics.get(rid, false))
+		specs.append({
+			"priority": 2 if triggered_now else 3, "group": "relic", "icon": T.relic_icon(rid),
+			"text": r_name + stat_suffix, "tip": r_desc,
+			"bg": Color("1f1c12") if triggered_now else Color("161513"),
+			"border": T.GOLD if triggered_now else T.FRAME_MUTED,
+			"fg": T.GOLD if triggered_now else T.TEXT,
+			"on_click": func():
+				var s_now: Dictionary = RelicManager.get_relic_stats(state, human_id, rid)
+				var extra_txt := ""
+				if int(s_now.get("amount", 0)) >= 1000:
+					extra_txt = " · +" + T.money(int(s_now["amount"]))
+				elif int(s_now.get("triggers", 0)) > 0:
+					extra_txt = " · ×%d" % int(s_now["triggers"])
+				_toast("%s — %s%s" % [r_name, r_desc, extra_txt], 3.2),
+		})
+	specs.sort_custom(func(a, b): return int(a["priority"]) < int(b["priority"]))
+
+	# Measure strictly against relic_tray width and collapse overflow into a single "+N" chip (never clips right edge!)
+	var avail_w := relic_tray.size.x if relic_tray.size.x > 60.0 else (maxf(320.0, size.x - 240.0 * u))
+	var chip_px := int(round(maxf(T.MIN_SCREEN_PX, 12.0 * u)))
+	var chip_f := T.font("ui", 700)
+	var sep := 6.0 * u
+	var reserve_more := 58.0 * u
+	var used_w := 0.0
+	var hidden_specs: Array = []
+
+	var make_chip := func(sp: Dictionary) -> Button:
+		var b := Button.new()
+		b.text = str(sp["text"])
+		b.icon = sp["icon"]
+		b.expand_icon = true
+		b.tooltip_text = str(sp["tip"])
+		b.focus_mode = Control.FOCUS_NONE
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		b.add_theme_font_override("font", chip_f)
+		b.add_theme_font_size_override("font_size", chip_px)
+		b.add_theme_color_override("font_color", sp["fg"])
+		b.add_theme_color_override("font_hover_color", Color.WHITE)
+		b.add_theme_stylebox_override("normal", W.sb(sp["bg"], sp["border"], 1, 5, Vector4(8, 3, 8, 3)))
+		b.add_theme_stylebox_override("hover", W.sb((sp["bg"] as Color).lightened(0.12), T.GOLD, 1, 5, Vector4(8, 3, 8, 3)))
+		b.add_theme_stylebox_override("pressed", W.sb((sp["bg"] as Color).darkened(0.1), T.GOLD, 1, 5, Vector4(8, 3, 8, 3)))
+		b.custom_minimum_size = Vector2(0, maxf(26.0, 28.0 * u))
+		b.pressed.connect(sp["on_click"])
+		return b
+
+	for i in range(specs.size()):
+		var sp: Dictionary = specs[i]
+		var est_w := chip_f.get_string_size(str(sp["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, chip_px).x + 38.0 * u
+		var has_more_after := i < specs.size() - 1
+		var budget := avail_w - (reserve_more if has_more_after else 0.0)
+		if used_w + est_w <= budget or i == 0:
+			relic_tray.add_child(make_chip.call(sp))
+			used_w += est_w + sep
+		else:
+			hidden_specs.append(sp)
+
+	if not hidden_specs.is_empty():
+		var more_btn := Button.new()
+		more_btn.text = "+%d" % hidden_specs.size()
+		more_btn.tooltip_text = tr("숨겨진 상태 칩 %d개 모두 보기") % hidden_specs.size()
+		more_btn.add_theme_font_override("font", chip_f)
+		more_btn.add_theme_font_size_override("font_size", chip_px)
+		more_btn.add_theme_color_override("font_color", T.GOLD)
+		more_btn.add_theme_stylebox_override("normal", W.sb(Color("1c1914"), T.GOLD, 1, 5, Vector4(10, 3, 10, 3)))
+		more_btn.add_theme_stylebox_override("hover", W.sb(Color("2b2518"), T.GOLD, 2, 5, Vector4(10, 3, 10, 3)))
+		more_btn.custom_minimum_size = Vector2(44.0, maxf(26.0, 28.0 * u))
+		more_btn.pressed.connect(func():
+			if _relic_popup != null and is_instance_valid(_relic_popup):
+				_close_relic_popup()
+				return
+			var pop := PanelContainer.new()
+			pop.z_index = 58
+			pop.add_theme_stylebox_override("panel", W.sb(Color("12100ef5"), T.GOLD, 1, 6, Vector4(12, 10, 12, 10)))
+			var flow := HFlowContainer.new()
+			flow.add_theme_constant_override("h_separation", 6)
+			flow.add_theme_constant_override("v_separation", 6)
+			for sp2 in specs:
+				flow.add_child(make_chip.call(sp2))
+			pop.add_child(flow)
+			var pw := minf(avail_w, 680.0 * u)
+			pop.custom_minimum_size = Vector2(pw, 0)
+			pop.position = Vector2(clampf(relic_tray.position.x + avail_w - pw, 12.0, maxf(12.0, size.x - pw - 12.0)), relic_tray.position.y + relic_tray.size.y + 6.0)
+			add_child(pop)
+			_relic_popup = pop)
+		relic_tray.add_child(more_btn)
 
 
 func _update_hot_bars() -> void:

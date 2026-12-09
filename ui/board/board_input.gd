@@ -343,7 +343,7 @@ func _on_confirm() -> void:
 		return
 	confirm_btn.disabled = true            # processing: no second submit from a double tap / second Enter
 	W.set_kind(confirm_btn, "primary", int(round(22.0 * u)))
-	confirm_btn.text = "PLAYED"
+	confirm_btn.text = tr("제출 완료")
 	for v in hand_views:
 		if is_instance_valid(v):
 			v.sibling_dim = false
