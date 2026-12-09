@@ -378,8 +378,30 @@ func _update_hud() -> void:
 		if RelicManager.is_relic_mode(state):
 			var their_target: String = RelicManager.get_vendetta_target(state, pid)
 			c.vendetta = (pid != human_id) and (their_target == human_id or my_v_target == pid)
+			var raw_rels: Array = state.get("relics", {}).get(pid, []) if (state.get("relics", null) is Dictionary and state["relics"].get(pid, null) is Array) else []
+			c.relic_ids = raw_rels
+			if pid != human_id:
+				var tip_lines: Array = []
+				var plbl := str(Characters.info(c.personality).get("label", ""))
+				var tell := Characters.tell_for(c.player_name, c.personality)
+				tip_lines.append(("%s · %s" % [c.player_name, plbl]) if plbl != "" else c.player_name)
+				if tell != "":
+					tip_lines.append("%s: %s" % [tr("성향"), tell])
+				if not raw_rels.is_empty():
+					var rnames: Array = []
+					for rid_v in raw_rels:
+						rnames.append(RelicManager.display_name(str(rid_v)))
+					tip_lines.append("%s: %s" % [tr("보유 유물"), ", ".join(rnames)])
+				var sets: Array = RelicManager.get_active_sets(state, pid)
+				if not sets.is_empty():
+					var snames: Array = []
+					for st_s in sets:
+						snames.append(str(st_s.get("name_en" if Settings.language == "en" else "name_ko", "")))
+					tip_lines.append("%s: %s" % [tr("세트 공명"), ", ".join(snames)])
+				c.tooltip_text = "\n".join(tip_lines)
 		else:
 			c.vendetta = false
+			c.relic_ids = []
 	_update_relic_tray()
 
 

@@ -27,7 +27,9 @@ var landscape: bool = true
 var _frame: ModalFrame = null
 var _money_label: MoneyLabel = null
 var _reroll_btn: Button = null
+var _set_strip: HFlowContainer = null
 var _offerings_grid: GridContainer = null
+var _card_containers: Array = []
 var _contraband_grid: GridContainer = null
 var _service_note: Label = null
 var _owned_toggle_btn: Button = null
@@ -68,6 +70,10 @@ func _build_ui() -> void:
 	_frame.stack_owner = self
 	_frame.close_requested.connect(_on_close_pressed)
 	add_child(_frame)
+	var hdr_right: HBoxContainer = _frame.header_right if _frame.header_right != null else (_frame.get_node("ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Header/RightSlot") as HBoxContainer)
+	var body_box: VBoxContainer = _frame.body_box if _frame.body_box != null else (_frame.get_node("ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Body/Content") as VBoxContainer)
+	var ftr_left: HBoxContainer = _frame.footer_left if _frame.footer_left != null else (_frame.get_node("ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Footer/LeftActions") as HBoxContainer)
+	var ftr_right: HBoxContainer = _frame.footer_right if _frame.footer_right != null else (_frame.get_node("ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Footer/RightActions") as HBoxContainer)
 	_frame.configure(
 		tr("부두 암시장"),
 		tr("암거래상: '오늘 밤 부두에서 갓 들여온 물건들이오. 현금만 받소.'"),
@@ -86,7 +92,7 @@ func _build_ui() -> void:
 	_money_label.custom_minimum_size = Vector2(105.0 * u, 0)
 	_money_label.set_money_value(RelicManager.get_player_money(state, human_id), MoneyLabel.Role.ACCENT, false, false)
 	bank_row.add_child(_money_label)
-	_frame.header_right.add_child(bank_row)
+	hdr_right.add_child(bank_row)
 
 	# --- Section 1: Relics header + Secondary Reroll button ---
 	var rel_hdr := HBoxContainer.new()
@@ -98,13 +104,19 @@ func _build_ui() -> void:
 	_reroll_btn = W.button(tr("새로고침 %s") % T.money(RelicManager.REROLL_PRICE), "secondary", int(round(maxf(13.0, 13.0 * u))), Vector2(150.0 * u, 44.0))
 	_reroll_btn.pressed.connect(_on_reroll_pressed)
 	rel_hdr.add_child(_reroll_btn)
-	_frame.body_box.add_child(rel_hdr)
+	body_box.add_child(rel_hdr)
+
+	_set_strip = HFlowContainer.new()
+	_set_strip.add_theme_constant_override("h_separation", 8)
+	_set_strip.add_theme_constant_override("v_separation", 6)
+	_set_strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body_box.add_child(_set_strip)
 
 	_offerings_grid = GridContainer.new()
 	_offerings_grid.add_theme_constant_override("h_separation", int(round(10.0 * u)))
 	_offerings_grid.add_theme_constant_override("v_separation", int(round(10.0 * u)))
 	_offerings_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_frame.body_box.add_child(_offerings_grid)
+	body_box.add_child(_offerings_grid)
 
 	# --- Section 2: Hand Forgery / Contraband ---
 	var cb_hdr := HBoxContainer.new()
@@ -113,13 +125,13 @@ func _build_ui() -> void:
 	_service_note = W.label("", int(round(maxf(12.0, 12.0 * u))), T.OK, "ui", HORIZONTAL_ALIGNMENT_RIGHT, 700)
 	_service_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cb_hdr.add_child(_service_note)
-	_frame.body_box.add_child(cb_hdr)
+	body_box.add_child(cb_hdr)
 
 	_contraband_grid = GridContainer.new()
 	_contraband_grid.add_theme_constant_override("h_separation", int(round(10.0 * u)))
 	_contraband_grid.add_theme_constant_override("v_separation", int(round(8.0 * u)))
 	_contraband_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_frame.body_box.add_child(_contraband_grid)
+	body_box.add_child(_contraband_grid)
 
 	# --- Section 3: Collapsible Owned Relics (with Danger Sell + 2-step confirmation) ---
 	var owned_hdr := HBoxContainer.new()
@@ -133,13 +145,13 @@ func _build_ui() -> void:
 	_owned_confirm_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_owned_confirm_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	owned_hdr.add_child(_owned_confirm_lbl)
-	_frame.body_box.add_child(owned_hdr)
+	body_box.add_child(owned_hdr)
 
 	_owned_flow = HFlowContainer.new()
 	_owned_flow.add_theme_constant_override("h_separation", 8)
 	_owned_flow.add_theme_constant_override("v_separation", 8)
 	_owned_flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_frame.body_box.add_child(_owned_flow)
+	body_box.add_child(_owned_flow)
 
 	# --- Footer: Info note (left) + Secondary Skip button & single Primary CTA button (right) ---
 	var hint_lbl := W.label(
@@ -148,16 +160,16 @@ func _build_ui() -> void:
 	)
 	hint_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_frame.footer_left.add_child(hint_lbl)
+	ftr_left.add_child(hint_lbl)
 
 	var skip_shop_btn := W.button(tr("건너뛰기"), "secondary", int(round(maxf(13.0, 14.0 * u))), Vector2(130.0 * u, 46.0))
 	InputPrompt.bind_button(skip_shop_btn, tr("건너뛰기"), "skip")
 	skip_shop_btn.pressed.connect(_on_close_pressed)
-	_frame.footer_right.add_child(skip_shop_btn)
+	ftr_right.add_child(skip_shop_btn)
 
 	_close_btn = W.button(tr("다음 라운드로 →"), "primary", int(round(maxf(15.0, 16.0 * u))), Vector2(190.0 * u, 46.0))
 	_close_btn.pressed.connect(_on_close_pressed)
-	_frame.footer_right.add_child(_close_btn)
+	ftr_right.add_child(_close_btn)
 
 	resized.connect(_on_resized)
 	_rebuild_all_sections()
@@ -184,6 +196,7 @@ func _on_resized() -> void:
 
 func _rebuild_all_sections() -> void:
 	_on_resized()
+	_rebuild_set_strip()
 	_rebuild_cards()
 	_rebuild_contraband()
 	_rebuild_owned_strip()
@@ -193,15 +206,45 @@ func _rebuild_all_sections() -> void:
 		_frame.refresh_layout()
 
 
+func _rebuild_set_strip() -> void:
+	if _set_strip == null or not is_instance_valid(_set_strip):
+		return
+	for c in _set_strip.get_children():
+		c.queue_free()
+	var counts := RelicManager.get_category_counts(state, human_id)
+	var use_en := (Settings.language == "en")
+	var cat_icons := {"DUEL": "cat_duel", "ECONOMY": "cat_economy", "SYNERGY": "cat_synergy"}
+	for cat in ["DUEL", "ECONOMY", "SYNERGY"]:
+		var def: Dictionary = RelicManager.SET_RESONANCE[cat]
+		var cur: int = int(counts.get(cat, 0))
+		var need: int = int(def["need"])
+		var active: bool = cur >= need
+		var nm: String = str(def["name_en" if use_en else "name_ko"])
+		var desc: String = str(def["desc_en" if use_en else "desc_ko"])
+		var txt := ("%s (%d/%d) · %s" % [nm, cur, need, desc]) if active else ("%s %d/%d" % [nm, cur, need])
+		var bg := Color("1f190f") if active else Color("141210")
+		var bd := T.GOLD if active else T.FRAME_MUTED
+		var fg := T.GOLD if active else T.TEXT_DIM
+		var b := UIBadge.make_status(txt, str(cat_icons.get(cat, "")), bg, bd, fg, u * 0.92)
+		b.tooltip_text = desc
+		_set_strip.add_child(b)
+	if RelicManager.is_underdog_shop(state, human_id):
+		var ud := UIBadge.make_status(tr("뒷골목 역전 특가 -35%"), "status_event", Color("261412"), Color("ff9e66"), Color("ffd4a8"), u * 0.92)
+		ud.tooltip_text = tr("하위권 역전 기회: 암시장 상품 1종 35% 할인")
+		_set_strip.add_child(ud)
+
+
 func _rebuild_cards() -> void:
 	for c in _offerings_grid.get_children():
 		c.queue_free()
 	_buy_btns.clear()
+	_card_containers.clear()
 
 	var offerings: Array = RelicManager.get_shop_offerings(state, human_id)
 	for item in offerings:
 		var card_view := _build_relic_card(item)
 		_offerings_grid.add_child(card_view)
+		_card_containers.append(card_view)
 
 
 func _build_relic_card(item: Dictionary) -> Control:
@@ -211,22 +254,35 @@ func _build_relic_card(item: Dictionary) -> Control:
 	var can_afford: bool = bool(item.get("canAfford", false))
 	var rarity: String = str(item.get("rarity", "COMMON"))
 	var price: int = int(item.get("price", 0))
+	var base_price: int = int(item.get("basePrice", price))
+	var disc_pct: int = int(item.get("discountPct", 0))
+	var disc_reason: String = str(item.get("discountReason", ""))
+	var syn_with: Array = item.get("synergyWith", []) if (item.get("synergyWith", null) is Array) else []
+	var completes_set: bool = bool(item.get("completesSet", false))
+	var is_syn: bool = (not is_owned) and (not syn_with.is_empty() or completes_set)
 	var cur_m: int = RelicManager.get_player_money(state, human_id)
 
-	var border_col: Color = T.GOLD if (rarity == "RARE" and can_afford) else T.FRAME_MUTED
-	var csb := W.sb(Color("161412"), border_col, 2 if rarity == "RARE" else 1, 6, Vector4(12, 10, 12, 10))
+	var border_col: Color = T.GOLD if ((rarity == "RARE" or is_syn or disc_reason == "UNDERDOG") and can_afford) else T.FRAME_MUTED
+	var csb := W.sb(Color("161412"), border_col, 2 if (rarity == "RARE" or is_syn or disc_reason == "UNDERDOG") else 1, 6, Vector4(12, 10, 12, 10))
 	p.add_theme_stylebox_override("panel", csb)
 
 	var cv := VBoxContainer.new()
 	cv.add_theme_constant_override("separation", int(round(7.0 * u)))
 	p.add_child(cv)
 
-	# Badges row (Grade Badge + Category Badge — ZERO bracketed text tags)
+	# Badges row (Grade Badge + Category Badge + optional Synergy/Discount Badge)
 	var badge_row := HFlowContainer.new()
 	badge_row.add_theme_constant_override("h_separation", 6)
 	badge_row.add_theme_constant_override("v_separation", 4)
 	badge_row.add_child(UIBadge.make_rarity(rarity, u * 0.9))
 	badge_row.add_child(UIBadge.make_category(str(item.get("type", "ECONOMY")), u * 0.9))
+	if not is_owned and disc_pct > 0:
+		var dtxt := (tr("특가 -%d%%") % disc_pct) if disc_reason == "UNDERDOG" else (tr("할인 -%d%%") % disc_pct)
+		badge_row.add_child(UIBadge.make_status(dtxt, "", Color("2b1510"), Color("ff9e66"), Color("ffd4a8"), u * 0.86))
+	elif completes_set:
+		badge_row.add_child(UIBadge.make_status(tr("2세트 완성!"), "cat_synergy", Color("261d0e"), T.GOLD, T.GOLD, u * 0.86))
+	elif is_syn:
+		badge_row.add_child(UIBadge.make_status(tr("시너지 추천"), "cat_synergy", Color("1e1428"), Color("b88cff"), Color("e6d4ff"), u * 0.86))
 	cv.add_child(badge_row)
 
 	# Icon + Name
@@ -245,6 +301,23 @@ func _build_relic_card(item: Dictionary) -> Control:
 	head.add_child(name_lbl)
 	cv.add_child(head)
 
+	# Synergy partner hint line (shows WHICH owned relic this combos with)
+	if is_syn:
+		var partner_names: Array = []
+		for prid in syn_with.slice(0, 2):
+			partner_names.append(RelicManager.display_name(str(prid)))
+		var syn_line := ""
+		if not partner_names.is_empty():
+			syn_line = tr("연계: %s") % ", ".join(partner_names)
+		elif completes_set:
+			var cat_k := str(item.get("type", "ECONOMY")).to_upper()
+			var sdef: Dictionary = RelicManager.SET_RESONANCE.get(cat_k, {})
+			syn_line = str(sdef.get("desc_en" if Settings.language == "en" else "desc_ko", ""))
+		if syn_line != "":
+			var sl := W.label(KoreanWrap.wrap_text(syn_line), int(round(maxf(12.0, 12.0 * u))), Color("e6d4ff") if not completes_set else T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
+			sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			cv.add_child(sl)
+
 	# Description (KoreanWrap + WORD_SMART, dynamic height — NEVER clipped or broken mid-word!)
 	var desc_txt: String = tr(str(item.get("desc_en" if Settings.language == "en" else "desc", "")))
 	var desc_lbl := W.label(KoreanWrap.wrap_text(desc_txt), int(round(maxf(14.0, 14.0 * u))), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
@@ -254,15 +327,22 @@ func _build_relic_card(item: Dictionary) -> Control:
 
 	cv.add_child(W.rule(u, 1))
 
-	# Price (large MoneyLabel) + "구매 후 $X" (>= 12px)
+	# Price (large MoneyLabel) + discount comparison + "구매 후 $X" (>= 12px)
 	var price_col := VBoxContainer.new()
 	price_col.add_theme_constant_override("separation", 2)
+	var price_row := HBoxContainer.new()
+	price_row.add_theme_constant_override("separation", 6)
 	var price_ml := MoneyLabel.new()
 	price_ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	price_ml.preferred_px = int(round(maxf(18.0, 19.0 * u)))
 	price_ml.min_px = 14
 	price_ml.set_money_value(price, MoneyLabel.Role.ACCENT if can_afford else MoneyLabel.Role.MUTED, false, false)
-	price_col.add_child(price_ml)
+	price_row.add_child(price_ml)
+	if not is_owned and disc_pct > 0 and base_price > price:
+		var orig_lbl := W.label(tr("정가 %s") % T.money(base_price), int(round(maxf(12.0, 12.0 * u))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+		orig_lbl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		price_row.add_child(orig_lbl)
+	price_col.add_child(price_row)
 	if not is_owned and can_afford:
 		var remain := cur_m - price
 		var rem_lbl := W.label(tr("구매 후 %s") % T.money(remain), int(round(maxf(12.0, 12.0 * u))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)

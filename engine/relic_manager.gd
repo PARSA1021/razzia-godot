@@ -627,10 +627,190 @@ static func get_player_money(s: Dictionary, pid: String) -> int:
 	return 0
 
 
+## Pairwise build synergies (drives Black Market "Synergy!" recommendations & AI synergy buying)
+const RELIC_SYNERGIES := {
+	"lucky_coin": ["blood_pact", "loaded_dice", "high_roller", "double_down"],
+	"blood_pact": ["lucky_coin", "loaded_dice", "high_roller", "double_down", "bribed_judge"],
+	"loaded_dice": ["lucky_coin", "blood_pact", "bribed_judge", "high_roller"],
+	"bribed_judge": ["loaded_dice", "lucky_coin", "blood_pact", "high_roller"],
+	"high_roller": ["double_down", "lucky_coin", "blood_pact", "loaded_dice"],
+	"double_down": ["high_roller", "lucky_coin", "blood_pact", "loaded_dice", "golden_scale"],
+	"corrupt_chief": ["phantom_badge", "dirty_cop", "vendetta_contract", "golden_scale"],
+	"phantom_badge": ["corrupt_chief", "dirty_cop", "vendetta_contract"],
+	"dirty_cop": ["corrupt_chief", "phantom_badge", "bootleg_truck"],
+	"black_ledger": ["protection_racket", "swiss_account", "informant", "golden_scale"],
+	"protection_racket": ["informant", "swiss_account", "black_ledger", "golden_scale"],
+	"swiss_account": ["syndicate_crest", "golden_scale", "protection_racket", "black_ledger"],
+	"syndicate_crest": ["golden_scale", "swiss_account", "bootleg_truck", "black_ledger"],
+	"golden_scale": ["syndicate_crest", "corrupt_chief", "double_down", "vendetta_contract", "black_ledger", "protection_racket"],
+	"vendetta_contract": ["corrupt_chief", "blood_pact", "double_down", "golden_scale"],
+	"bootleg_truck": ["swiss_account", "syndicate_crest", "dirty_cop"],
+	"informant": ["protection_racket", "corrupt_chief", "black_ledger", "phantom_badge"],
+}
+
+## Category 2-set resonance bonuses (owning >= 2 relics of a category activates a syndicate set bonus)
+const SET_RESONANCE := {
+	"DUEL": {
+		"need": 2,
+		"name_ko": "결투 2세트",
+		"name_en": "Duel 2-Set",
+		"desc_ko": "결투 승리 시 추가 상금 +$5,000",
+		"desc_en": "+$5,000 bonus prize on every duel win",
+	},
+	"ECONOMY": {
+		"need": 2,
+		"name_ko": "경제 2세트",
+		"name_en": "Economy 2-Set",
+		"desc_ko": "암시장 유물 가격 15% 할인",
+		"desc_en": "15% discount on all Black Market relics",
+	},
+	"SYNERGY": {
+		"need": 2,
+		"name_ko": "시너지 2세트",
+		"name_en": "Synergy 2-Set",
+		"desc_ko": "라운드 시작 조직 배당 +$4,000",
+		"desc_en": "+$4,000 syndicate dividend each round start",
+	},
+}
+
+## Signature relic build priorities per rival character so AI rivals build readable, counterable archetypes
+const AI_RELIC_ARCHETYPES := {
+	"Vito": ["corrupt_chief", "phantom_badge", "dirty_cop", "vendetta_contract", "bribed_judge", "lucky_coin"],
+	"Lola": ["bribed_judge", "high_roller", "syndicate_crest", "swiss_account", "black_ledger", "lucky_coin"],
+	"Mack": ["blood_pact", "lucky_coin", "loaded_dice", "high_roller", "vendetta_contract", "double_down"],
+	"Dutch": ["protection_racket", "swiss_account", "bootleg_truck", "black_ledger", "syndicate_crest", "lucky_coin"],
+	"Rosie": ["black_ledger", "protection_racket", "swiss_account", "bootleg_truck", "syndicate_crest", "bribed_judge"],
+	"Sal": ["vendetta_contract", "syndicate_crest", "bribed_judge", "black_ledger", "corrupt_chief", "loaded_dice"],
+	"Nico": ["high_roller", "blood_pact", "loaded_dice", "double_down", "lucky_coin", "phantom_badge"],
+}
+
+
+## Returns owned relic IDs that directly synergize with `candidate_id`.
+static func synergy_partners_owned(s: Dictionary, pid: String, candidate_id: String) -> Array:
+	var partners: Array = RELIC_SYNERGIES.get(candidate_id, [])
+	var out: Array = []
+	for p_rid in partners:
+		if has_relic(s, pid, str(p_rid)):
+			out.append(str(p_rid))
+	return out
+
+
+## Category counts and active 2-set resonances for `pid`.
+static func get_category_counts(s: Dictionary, pid: String) -> Dictionary:
+	var counts := {"DUEL": 0, "ECONOMY": 0, "SYNERGY": 0, "INFO": 0}
+	for r in get_player_relics(s, pid):
+		var tp := str(r.get("type", "ECONOMY")).to_upper()
+		counts[tp] = int(counts.get(tp, 0)) + 1
+	return counts
+
+
+static func has_set_bonus(s: Dictionary, pid: String, cat: String) -> bool:
+	if not is_relic_mode(s) or not SET_RESONANCE.has(cat):
+		return false
+	var counts := get_category_counts(s, pid)
+	return int(counts.get(cat, 0)) >= int(SET_RESONANCE[cat]["need"])
+
+
+static func get_active_sets(s: Dictionary, pid: String) -> Array:
+	var out: Array = []
+	if not is_relic_mode(s):
+		return out
+	var counts := get_category_counts(s, pid)
+	for cat in ["DUEL", "ECONOMY", "SYNERGY"]:
+		var need: int = int(SET_RESONANCE[cat]["need"])
+		var cur: int = int(counts.get(cat, 0))
+		if cur >= need:
+			var info: Dictionary = SET_RESONANCE[cat].duplicate(true)
+			info["category"] = cat
+			info["count"] = cur
+			out.append(info)
+	return out
+
+
+## True when a human player is trailing in the bottom half (round >= 2, >= $15k behind leader)
+## so the Black Market opens a 35% Back-Alley Underdog Deal on 1 offering slot for comeback momentum.
+static func is_underdog_shop(s: Dictionary, pid: String) -> bool:
+	if not is_relic_mode(s):
+		return false
+	if int(s.get("round", 1)) < 2:
+		return false
+	var players: Array = s.get("players", [])
+	if players.size() < 3:
+		return false
+	var my_m := get_player_money(s, pid)
+	var leader_m := my_m
+	var ahead_cnt := 0
+	for p in players:
+		var pm := int(p.get("money", 0))
+		if pm > leader_m:
+			leader_m = pm
+		if pm > my_m:
+			ahead_cnt += 1
+	return ahead_cnt >= (players.size() / 2) and (leader_m - my_m) >= 15000
+
+
+## Computes final Black Market price including Economy 2-Set (15% off) and optional Underdog Back-Alley Deal (35% off).
+static func effective_relic_price(s: Dictionary, pid: String, relic_id: String, is_underdog_slot: bool = false) -> Dictionary:
+	var base_p: int = int(RELICS.get(relic_id, {}).get("price", 0))
+	if base_p <= 0:
+		return {"base": 0, "final": 0, "discountPct": 0, "reason": ""}
+	var disc_pct := 0
+	var reason := ""
+	if is_underdog_slot:
+		disc_pct = 35
+		reason = "UNDERDOG"
+	elif has_set_bonus(s, pid, "ECONOMY"):
+		disc_pct = 15
+		reason = "SET_ECONOMY"
+	var final_p := base_p
+	if disc_pct > 0:
+		final_p = maxi(4000, int(round(float(base_p) * (1.0 - float(disc_pct) / 100.0) / 1000.0)) * 1000)
+	return {"base": base_p, "final": final_p, "discountPct": disc_pct, "reason": reason}
+
+
+static func _underdog_slot_relic_id(s: Dictionary, pid: String) -> String:
+	if not is_underdog_shop(s, pid):
+		return ""
+	var ids := _select_shop_ids(s, pid)
+	if ids.is_empty():
+		return ""
+	var best_id := str(ids[0])
+	var best_price := int(RELICS.get(best_id, {}).get("price", 999999))
+	for rid_v in ids:
+		var rid := str(rid_v)
+		if has_relic(s, pid, rid):
+			continue
+		var pr := int(RELICS.get(rid, {}).get("price", 999999))
+		if pr < best_price:
+			best_price = pr
+			best_id = rid
+	return best_id
+
+
+static func _select_shop_ids(s: Dictionary, pid: String) -> Array:
+	var reroll_cnt: int = int(s.get("shopRerolls", 0))
+	var rnd: int = int(s.get("round", 1))
+	var seed_v: int = int(s.get("config", {}).get("seed", 0))
+	var unowned: Array = []
+	for id in all_relic_ids():
+		if not has_relic(s, pid, id):
+			unowned.append(id)
+	var count_to_pick: int = mini(4, unowned.size())
+	var selected_ids: Array = []
+	if unowned.size() > 0:
+		var offset: int = absi(rnd * 3 + reroll_cnt * 5 + seed_v) % unowned.size()
+		for i in range(count_to_pick):
+			selected_ids.append(unowned[(offset + i) % unowned.size()])
+	if selected_ids.is_empty():
+		selected_ids = all_relic_ids().slice(0, 4)
+	return selected_ids
+
+
 static func can_afford(s: Dictionary, pid: String, relic_id: String) -> bool:
 	if not RELICS.has(relic_id) or has_relic(s, pid, relic_id):
 		return false
-	var price: int = int(RELICS[relic_id].get("price", 0))
+	var is_ud: bool = (relic_id == _underdog_slot_relic_id(s, pid))
+	var price: int = int(effective_relic_price(s, pid, relic_id, is_ud)["final"])
 	return get_player_money(s, pid) >= price
 
 
@@ -664,10 +844,12 @@ static func buy_relic(s: Dictionary, pid: String, relic_id: String) -> Dictionar
 	if has_relic(s, pid, relic_id):
 		return {"ok": false, "reason": "ALREADY_OWNED"}
 	var def: Dictionary = RELICS[relic_id]
-	var price: int = int(def.get("price", 0))
 	var target_p: Dictionary = _pd(s, pid)
 	if target_p.is_empty():
 		return {"ok": false, "reason": "PLAYER_NOT_FOUND"}
+	var is_ud: bool = bool(target_p.get("isHuman", false)) and (relic_id == _underdog_slot_relic_id(s, pid))
+	var pinfo := effective_relic_price(s, pid, relic_id, is_ud)
+	var price: int = int(pinfo["final"])
 	if int(target_p.get("money", 0)) < price:
 		return {"ok": false, "reason": "INSUFFICIENT_FUNDS"}
 
@@ -875,6 +1057,8 @@ static func handle_duel_outcome(s: Dictionary, winner_id: String, loser_id: Stri
 		var dd_bonus: int = mini(45000, int(round(float(pot_val) * 0.5 / 1000.0)) * 1000)
 		if dd_bonus >= 1000:
 			_grant_bonus_cash(s, winner_id, dd_bonus, bar_id, "double_down", "DOUBLE_DOWN_JACKPOT")
+	if has_set_bonus(s, winner_id, "DUEL"):
+		_grant_bonus_cash(s, winner_id, 5000, bar_id, "lucky_coin", "SET_DUEL_2")
 	if active_headline_id(s) == "HIGH_STAKES_NIGHT":
 		_grant_bonus_cash(s, winner_id, 15000, bar_id, "headline", "HEADLINE_HIGH_STAKES")
 	# Character signature passives for AI rivals
@@ -892,30 +1076,98 @@ static func handle_duel_outcome(s: Dictionary, winner_id: String, loser_id: Stri
 
 static func _ai_buy_relics(s: Dictionary) -> void:
 	var rnd: int = int(s.get("round", 1))
-	if rnd not in [3, 6, 9]:
+	if rnd < 2:
 		return
+	var asc: int = int(s.get("ascension", 0))
+	var cfg_diff: String = str(s.get("config", {}).get("aiDifficulty", "NORMAL")).to_upper()
 	var seed_v: int = int(s.get("config", {}).get("seed", 0))
-	var pool := ["lucky_coin", "protection_racket", "loaded_dice", "bribed_judge", "corrupt_chief", "black_ledger", "high_roller", "bootleg_truck"]
-	var bought := 0
-	for p in s.get("players", []):
+	var players: Array = s.get("players", [])
+	if players.is_empty():
+		return
+	var human_id: String = str(s.get("config", {}).get("humanPlayerId", "P1"))
+	var human_relics_n: int = get_player_relics(s, human_id).size()
+	var run_boss_id: String = boss_id(s)
+
+	# Build shopping order: Run Boss first (if active), then rotated seats so every rival gets fair turns
+	var order: Array = []
+	var n := players.size()
+	var rot := absi(seed_v + rnd * 5) % n
+	for i in range(n):
+		var p: Dictionary = players[(rot + i) % n]
 		if bool(p.get("isHuman", false)):
 			continue
+		if str(p["id"]) == run_boss_id:
+			order.push_front(p)
+		else:
+			order.append(p)
+
+	var max_buyers_this_round := 1 if (cfg_diff == "EASY" and asc == 0) else 2
+	var bought_total := 0
+	for p in order:
+		if bought_total >= max_buyers_this_round:
+			break
 		var pid: String = str(p["id"])
-		if get_player_relics(s, pid).size() >= 3:
+		var seat_diff: String = str(p.get("aiDifficulty", cfg_diff)).to_upper()
+		var is_boss_p: bool = (pid == run_boss_id and run_boss_id != "")
+
+		# Per-difficulty cadence & fair relic cap so Easy stays welcoming while Hard/High Heat scales smoothly
+		var cap := 2
+		var reserve := 12000
+		var allow_round := (rnd % 2 == 0)
+		var allow_finishers := false
+		if seat_diff == "EASY" and not is_boss_p and asc < 3:
+			cap = 1
+			reserve = 15000
+			allow_round = (rnd in [4, 8])
+		elif seat_diff == "HARD" or asc >= 4 or is_boss_p:
+			cap = 4 if (asc >= 6 or is_boss_p) else 3
+			reserve = 10000
+			allow_round = true
+			allow_finishers = true
+		else:
+			# NORMAL: pace gently with the human's own relic momentum (capped at 3)
+			cap = 3 if human_relics_n >= 3 else 2
+			reserve = 12000
+			allow_round = (rnd % 2 == 0) or (human_relics_n >= 4 and rnd >= 5)
+
+		if not allow_round:
+			continue
+		var owned_list: Array = get_player_relics(s, pid)
+		if owned_list.size() >= cap:
 			continue
 		var cur_m: int = int(p.get("money", 0))
-		if cur_m < 25000:
+		if cur_m < reserve + 7000:
 			continue
-		var start_idx: int = absi(seed_v + rnd * 7 + int(p.get("seatIndex", 0)) * 3) % pool.size()
-		for k in range(pool.size()):
-			var rid: String = pool[(start_idx + k) % pool.size()]
-			if can_afford(s, pid, rid):
-				var res := buy_relic(s, pid, rid)
-				if res.get("ok", false):
-					bought += 1
-					break
-		if bought >= 1:
-			break
+
+		# Build character-archetype candidate list and score by archetype fit + synergy + 2-set completion
+		var pname: String = str(p.get("name", ""))
+		var prefs: Array = AI_RELIC_ARCHETYPES.get(pname, ["lucky_coin", "protection_racket", "loaded_dice", "bribed_judge", "black_ledger", "bootleg_truck"])
+		var counts := get_category_counts(s, pid)
+		var best_rid := ""
+		var best_score := -1.0
+		for i in range(prefs.size()):
+			var rid: String = str(prefs[i])
+			if rid == "informant" or has_relic(s, pid, rid):
+				continue
+			if not allow_finishers and rid in ["double_down", "golden_scale"]:
+				continue
+			var price: int = int(effective_relic_price(s, pid, rid, false)["final"])
+			if cur_m - price < reserve:
+				continue
+			var sc := float(prefs.size() - i) * 2.0
+			var partners := synergy_partners_owned(s, pid, rid)
+			sc += float(partners.size()) * 5.5
+			var cat := str(RELICS[rid].get("type", "ECONOMY")).to_upper()
+			if SET_RESONANCE.has(cat) and int(counts.get(cat, 0)) == 1:
+				sc += 4.5   # actively completes a 2-set resonance!
+			if sc > best_score:
+				best_score = sc
+				best_rid = rid
+
+		if best_rid != "":
+			var res := buy_relic(s, pid, best_rid)
+			if res.get("ok", false):
+				bought_total += 1
 
 
 static func _trigger_round_headline(s: Dictionary) -> void:
@@ -996,37 +1248,28 @@ static func reroll_shop(s: Dictionary, pid: String) -> Dictionary:
 static func get_shop_offerings(s: Dictionary, pid: String) -> Array:
 	var offerings: Array = []
 	var cur_m: int = get_player_money(s, pid)
-	var reroll_cnt: int = int(s.get("shopRerolls", 0))
-	var rnd: int = int(s.get("round", 1))
-	var seed_v: int = int(s.get("config", {}).get("seed", 0))
-
-	# Deterministic presentation: select up to 4 unowned relics
-	var unowned: Array = []
-	var owned_items: Array = []
-	for id in all_relic_ids():
-		if has_relic(s, pid, id):
-			owned_items.append(id)
-		else:
-			unowned.append(id)
-
-	# Rotate unowned relics based on round, reroll count and seed
-	var count_to_pick: int = mini(4, unowned.size())
-	var selected_ids: Array = []
-	if unowned.size() > 0:
-		var offset: int = (rnd * 3 + reroll_cnt * 5 + seed_v) % unowned.size()
-		for i in range(count_to_pick):
-			selected_ids.append(unowned[(offset + i) % unowned.size()])
-
-	# If all owned, display full catalog marked owned
-	if selected_ids.is_empty():
-		selected_ids = all_relic_ids().slice(0, 4)
+	var selected_ids := _select_shop_ids(s, pid)
+	var ud_id := _underdog_slot_relic_id(s, pid)
+	var counts := get_category_counts(s, pid)
 
 	for id in selected_ids:
-		var def: Dictionary = RELICS[id].duplicate(true)
-		var owned: bool = has_relic(s, pid, id)
-		var price: int = int(def.get("price", 0))
+		var rid := str(id)
+		var def: Dictionary = RELICS[rid].duplicate(true)
+		var owned: bool = has_relic(s, pid, rid)
+		var is_ud: bool = (not owned) and (rid == ud_id)
+		var pinfo := effective_relic_price(s, pid, rid, is_ud)
+		var final_price: int = int(pinfo["final"])
+		var partners := synergy_partners_owned(s, pid, rid)
+		var cat := str(def.get("type", "ECONOMY")).to_upper()
+		var completes_set: bool = (not owned) and SET_RESONANCE.has(cat) and int(counts.get(cat, 0)) == 1
+		def["basePrice"] = int(pinfo["base"])
+		def["price"] = final_price
+		def["discountPct"] = int(pinfo["discountPct"])
+		def["discountReason"] = str(pinfo["reason"])
+		def["synergyWith"] = partners
+		def["completesSet"] = completes_set
 		def["owned"] = owned
-		def["canAfford"] = (not owned) and (cur_m >= price)
+		def["canAfford"] = (not owned) and (cur_m >= final_price)
 		offerings.append(def)
 	return offerings
 
@@ -1311,6 +1554,10 @@ static func handle_round_start(s: Dictionary) -> Array:
 				var ev_d := _grant_bonus_cash(s, pid, div, "", "syndicate_crest", "DIVIDEND_AWARDED")
 				if not ev_d.is_empty():
 					events.append(ev_d)
+		if has_set_bonus(s, pid, "SYNERGY"):
+			var ev_set := _grant_bonus_cash(s, pid, 4000, "", "syndicate_crest", "SET_SYNERGY_2")
+			if not ev_set.is_empty():
+				events.append(ev_set)
 	return events
 
 

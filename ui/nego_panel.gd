@@ -647,6 +647,25 @@ func _render_rows() -> void:
 			bb_hb.add_child(W.label(T.t("보스 표적"), _fs(12), Color("ffe6b8"), "ui", HORIZONTAL_ALIGNMENT_LEFT, 800))
 			bbadge.add_child(bb_hb)
 			name_row.add_child(bbadge)
+		var row_rels: Array = state_relics.get(pid, []) if (state_relics.get(pid, null) is Array) else []
+		if not row_rels.is_empty():
+			var r_wrap := HBoxContainer.new()
+			r_wrap.add_theme_constant_override("separation", 3)
+			r_wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			var r_names: Array = []
+			for r_i in range(row_rels.size()):
+				var rid_s := str(row_rels[r_i])
+				r_names.append(RelicManager.display_name(rid_s))
+				if r_i < 3:
+					var rt := T.relic_icon(rid_s)
+					if rt != null:
+						var ir := W.icon_rect(rt, Vector2(_fs(14), _fs(14)), T.GOLD)
+						ir.tooltip_text = RelicManager.display_name(rid_s)
+						r_wrap.add_child(ir)
+			if row_rels.size() > 3:
+				r_wrap.add_child(W.label("+%d" % (row_rels.size() - 3), _fs(12), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700))
+			r_wrap.tooltip_text = "%s: %s" % [T.t("보유 유물"), ", ".join(r_names)]
+			name_row.add_child(r_wrap)
 		nv.add_child(name_row)
 		if not is_me and personalities.has(pid):
 			var tell_txt := Characters.tell_for(_nm(pid), personalities[pid])
@@ -929,6 +948,15 @@ func begin_duel(ev: Dictionary) -> void:
 			mod_tags.append(["+2", Color("ffcf5c"), ""])
 		if p_rels.has("double_down"):
 			mod_tags.append(["×1.5$", T.OK, ""])
+		var bp_stacks: int = int(state_blood_pact.get(pid, 0)) if (p_rels.has("blood_pact") and state_blood_pact is Dictionary) else 0
+		if bp_stacks > 0:
+			mod_tags.append(["+%d" % bp_stacks, Color("ff7866"), "cat_duel"])
+		var duel_cat_cnt := 0
+		for rid_d in p_rels:
+			if str(RelicManager.get_definition(str(rid_d)).get("type", "")).to_upper() == "DUEL":
+				duel_cat_cnt += 1
+		if duel_cat_cnt >= 2:
+			mod_tags.append(["+$5K", T.GOLD, "cat_duel"])
 		if not mod_tags.is_empty():
 			var m_row := HFlowContainer.new()
 			m_row.alignment = FlowContainer.ALIGNMENT_CENTER

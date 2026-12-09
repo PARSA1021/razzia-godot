@@ -352,6 +352,7 @@ class PlayerChip extends Control:
 	var is_ready := false: set = _set_ready
 	var vendetta := false: set = _set_vendetta
 	var is_boss := false: set = _set_boss
+	var relic_ids: Array = []: set = _set_relic_ids
 	var hand_size := 5
 	var personality := ""        # AI characters get their portrait instead of the initial
 	var money := 0
@@ -375,6 +376,10 @@ class PlayerChip extends Control:
 
 	func _set_boss(v: bool) -> void:
 		is_boss = v
+		queue_redraw()
+
+	func _set_relic_ids(v: Array) -> void:
+		relic_ids = v
 		queue_redraw()
 
 	func set_money(n: int, dur: float = 0.0) -> void:
@@ -469,15 +474,31 @@ class PlayerChip extends Control:
 			draw_string(bf, Vector2(br.position.x, br.position.y + br.size.y * 0.5 + badge_fs * 0.34), str(binfo["text"]), HORIZONTAL_ALIGNMENT_CENTER, br.size.x, badge_fs, binfo["fg"])
 			bx -= 4.0
 
-		# Bottom row: Money strictly inside [x0 .. content_end]
+		# Bottom row: Money + compact AI rival relic icons strictly inside [x0 .. content_end]
+		var rel_n := mini(relic_ids.size(), 3) if not is_me else 0
+		var ico_sz := clampf(h * 0.27, 11.0, 15.0)
+		var extra_n := maxi(0, relic_ids.size() - 3) if not is_me else 0
+		var rel_w := (float(rel_n) * (ico_sz + 3.0) + (16.0 if extra_n > 0 else 0.0)) if rel_n > 0 else 0.0
+		var money_w := maxf(46.0, content_w - (rel_w + 4.0 if rel_w > 0.0 else 0.0))
 		var disp_m := int(round(shown / 1000.0)) * 1000 if (money % 1000 == 0 and absf(shown - float(money)) > 1.0) else int(round(shown))
 		var mstr := T.money(disp_m)
 		var mf := T.font("money", 800)
 		var mfs := int(T.fs(h * 0.35, 1.35))
-		while mfs > 9 and mf.get_string_size(mstr, HORIZONTAL_ALIGNMENT_LEFT, -1, mfs).x > content_w:
+		while mfs > 9 and mf.get_string_size(mstr, HORIZONTAL_ALIGNMENT_LEFT, -1, mfs).x > money_w:
 			mfs -= 1
 		T.note_text(self, mfs, mstr)
-		draw_string(mf, Vector2(x0, h * 0.84), mstr, HORIZONTAL_ALIGNMENT_LEFT, content_w, mfs, T.GOLD)
+		draw_string(mf, Vector2(x0, h * 0.84), mstr, HORIZONTAL_ALIGNMENT_LEFT, money_w, mfs, T.GOLD)
+		if rel_n > 0:
+			var rx := content_end - rel_w
+			var ry := h * 0.84 - ico_sz * 0.84
+			for ri in range(rel_n):
+				var rtex := T.relic_icon(str(relic_ids[ri]))
+				if rtex != null:
+					draw_texture_rect(rtex, Rect2(rx, ry, ico_sz, ico_sz), false, Color(T.GOLD, 0.92))
+				rx += ico_sz + 3.0
+			if extra_n > 0:
+				var ef := T.font("ui", 800)
+				draw_string(ef, Vector2(rx, h * 0.83), "+%d" % extra_n, HORIZONTAL_ALIGNMENT_LEFT, 16.0, maxi(9, int(ico_sz * 0.78)), Color("ffe28a"))
 
 		if dealer_on_avatar:
 			var bc := Vector2(h * 0.24, h * 0.24)

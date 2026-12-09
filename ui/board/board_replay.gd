@@ -255,6 +255,7 @@ func _play_event(ev: Dictionary) -> void:
 			if b_pid != "" and not _is_me(b_pid):
 				if disp["money"].has(b_pid):
 					_set_player_money(b_pid, maxi(0, int(disp["money"][b_pid]) - b_price), 0.25)
+				_update_hud()
 				var rdef: Dictionary = RelicManager.get_definition(str(ev.get("relicId", "")))
 				var rtitle: String = str(rdef.get("name" if Settings.language == "en" else "name_ko", str(ev.get("relicId", ""))))
 				_toast(tr("[암시장] %s이(가) [%s]을(를) 손에 넣었습니다!") % [_nm(b_pid), rtitle], 2.2)
@@ -288,6 +289,10 @@ func _play_event(ev: Dictionary) -> void:
 				_toast(tr("유물 자산 정산 +%s") % T.money(r_amt), 2.5, r_amt)
 			elif r_det == "BOSS_TAKEDOWN" and _is_me(r_pid) and r_amt > 0:
 				_toast(tr("보스 처단 현상금 +%s") % T.money(r_amt), 2.5, r_amt)
+			elif r_det == "SET_DUEL_2" and _is_me(r_pid) and r_amt > 0:
+				_toast(tr("결투 2세트 공명 +%s") % T.money(r_amt), 2.2, r_amt)
+			elif r_det == "SET_SYNERGY_2" and _is_me(r_pid) and r_amt > 0:
+				_toast(tr("시너지 2세트 배당 +%s") % T.money(r_amt), 2.2, r_amt)
 			elif r_det == "VENDETTA_BOUNTY" and _is_me(r_pid) and r_amt > 0:
 				_toast(tr("원한 현상금 +%s") % T.money(r_amt), 2.4, r_amt)
 			elif rid == "bribed_judge":
@@ -561,6 +566,9 @@ func _ev_negotiation_started(ev: Dictionary) -> void:
 	nego.side_x1 = _land_x1
 	if not skip and Settings.dur(0.25) > 0.0:
 		await _wait(0.25)              # the venue is lit first; the panel follows (never both at once)
+	nego.state_relics = state.get("relics", {}) if (state.get("relics", null) is Dictionary) else {}
+	nego.state_blood_pact = state.get("bloodPactStacks", {}) if (state.get("bloodPactStacks", null) is Dictionary) else {}
+	nego.state_boss = state.get("boss", {}) if (state.get("boss", null) is Dictionary) else {}
 	nego.open(ev)
 	nego._queue_fit()
 	# bottom dock (portrait, or landscape with room): the table stays lit; side dock: dim the rest of the table

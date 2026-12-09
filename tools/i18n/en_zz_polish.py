@@ -384,4 +384,22 @@ T = {
 # Audio & Game Feel polish
 "보스 저지!": "BOSS COUNTERED!",
 "%s 제압  ·  +%s  ·  반칙 차단": "%s Stopped  ·  +%s  ·  Trick Blocked",
+# Relic synergies, 2-set resonance, underdog deals, AI relic visibility
+"결투 2세트": "Duel 2-Set",
+"결투 승리 시 추가 상금 +$5,000": "+$5,000 bonus prize on every duel win",
+"경제 2세트": "Economy 2-Set",
+"암시장 유물 가격 15% 할인": "15% discount on all Black Market relics",
+"시너지 2세트": "Synergy 2-Set",
+"라운드 시작 조직 배당 +$4,000": "+$4,000 syndicate dividend each round start",
+"뒷골목 역전 특가 -35%": "Back-Alley Comeback Deal -35%",
+"하위권 역전 기회: 암시장 상품 1종 35% 할인": "Underdog comeback: 35% off 1 Black Market relic",
+"특가 -%d%%": "DEAL -%d%%",
+"할인 -%d%%": "-%d%% OFF",
+"2세트 완성!": "2-SET READY!",
+"시너지 추천": "SYNERGY",
+"연계: %s": "Combos with: %s",
+"정가 %s": "Was %s",
+"세트 공명": "Active Sets",
+"결투 2세트 공명 +%s": "Duel 2-Set Bonus +%s",
+"시너지 2세트 배당 +%s": "Synergy 2-Set Dividend +%s",
 }
