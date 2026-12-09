@@ -16,6 +16,7 @@ const Rec = preload("res://ui/records.gd")
 const RelicManager = preload("res://engine/relic_manager.gd")
 const HelpScreen = preload("res://ui/help_screen.gd")
 const I18n = preload("res://ui/i18n.gd")
+const FeltTable = preload("res://ui/felt_table.gd")
 
 signal start_requested(config)        # config["slot"] = the save slot the new game lives in
 signal continue_requested(slot)
@@ -71,11 +72,9 @@ var _backdrop_row: HBoxContainer
 
 
 func _build_backdrop() -> void:
-	var bg := ColorRect.new()
-	bg.color = T.BG_DEEP
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
+	var felt := FeltTable.new()
+	felt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(felt)
 	var row := HBoxContainer.new()
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	row.add_theme_constant_override("separation", 0)
@@ -85,7 +84,7 @@ func _build_backdrop() -> void:
 	_populate_backdrop_row()
 	# vignette: dark edges, calmer centre; plus a vertical fade so the lower buttons stay readable
 	var vg := Gradient.new()
-	vg.colors = PackedColorArray([Color(0.04, 0.03, 0.02, 0.22), Color(0.04, 0.03, 0.02, 0.62), Color(0.02, 0.015, 0.01, 0.94)])
+	vg.colors = PackedColorArray([Color(0.03, 0.04, 0.03, 0.28), Color(0.03, 0.03, 0.02, 0.66), Color(0.02, 0.015, 0.01, 0.92)])
 	vg.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
 	var gt := GradientTexture2D.new()
 	gt.gradient = vg
@@ -120,7 +119,7 @@ func _populate_backdrop_row() -> void:
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		tr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tr.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		tr.modulate = Color(0.62, 0.54, 0.46, 1.0)
+		tr.modulate = Color(0.68, 0.60, 0.50, 0.44)
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_backdrop_row.add_child(tr)
 
@@ -235,7 +234,7 @@ func _build_left() -> Control:
 	logo_box.add_theme_constant_override("separation", 2)
 
 	var crest := HeroCrest.new()
-	crest.custom_minimum_size = Vector2(180, 44)
+	crest.custom_minimum_size = Vector2(240, 92)
 	crest.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	logo_box.add_child(crest)
 
@@ -280,24 +279,33 @@ func _build_left() -> Control:
 		c.pressed.connect(_show_slots)
 		v.add_child(c)
 
-	# ③ 신디케이트 런 · 오늘의 시드 · 맞춤 게임 (3열 컴팩트 행)
+	# ③ 신디케이트 런 · 오늘의 시드 · 맞춤 게임 (3열 아트데코 모드 카드 행)
 	var mode_row := HBoxContainer.new()
 	mode_row.add_theme_constant_override("separation", 8)
 
-	var synd_btn := W.button(T.t("★ 신디케이트 런"), "active", 15, Vector2(0, 48))
+	var synd_btn := W.button(T.t("신디케이트 런"), "active", 15, Vector2(0, 50))
 	synd_btn.name = "SyndicateButton"
+	synd_btn.icon = T.system_icon("status_boss")
+	synd_btn.add_theme_constant_override("icon_max_width", 18)
+	synd_btn.add_theme_color_override("icon_normal_color", T.GOLD)
 	synd_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	synd_btn.pressed.connect(_on_syndicate_start)
 	mode_row.add_child(synd_btn)
 
-	var daily_btn := W.button(T.t("오늘의 시드"), "secondary", 15, Vector2(0, 48))
+	var daily_btn := W.button(T.t("오늘의 시드"), "secondary", 15, Vector2(0, 50))
 	daily_btn.name = "DailyChallengeButton"
+	daily_btn.icon = T.system_icon("status_event")
+	daily_btn.add_theme_constant_override("icon_max_width", 18)
+	daily_btn.add_theme_color_override("icon_normal_color", T.TEXT)
 	daily_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	daily_btn.pressed.connect(_on_daily_start)
 	mode_row.add_child(daily_btn)
 
-	var custom_btn := W.button(T.t("맞춤 게임"), "secondary", 15, Vector2(0, 48))
+	var custom_btn := W.button(T.t("맞춤 게임"), "secondary", 15, Vector2(0, 50))
 	custom_btn.name = "CustomGameButton"
+	custom_btn.icon = T.system_icon("players")
+	custom_btn.add_theme_constant_override("icon_max_width", 18)
+	custom_btn.add_theme_color_override("icon_normal_color", T.TEXT)
 	custom_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	custom_btn.pressed.connect(_show_custom_game)
 	mode_row.add_child(custom_btn)
@@ -305,17 +313,17 @@ func _build_left() -> Control:
 	v.add_child(mode_row)
 
 	var sub_hint_txt := T.t("처음이라면 튜토리얼(3분)으로 바로 익혀보세요") if not Settings.tutorial_done else T.t("신디케이트 런: 17종 유물 · 3막 보스전 · 열기 승천 10단계")
-	var sub_hint := W.label(sub_hint_txt, 12, Color(T.GOLD, 0.88) if not Settings.tutorial_done else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 500)
-	sub_hint.autowrap_mode = TextServer.AUTOWRAP_WORD
+	var sub_hint := W.label(KoreanWrap.wrap_text(sub_hint_txt), 12, Color(T.GOLD, 0.88) if not Settings.tutorial_done else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 500)
+	sub_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(sub_hint)
 
-	# Meta-progression status strip (Notoriety Rank, Max Heat unlocked, Daily PB)
+	# Meta-progression status strip (Notoriety Rank, Max Heat unlocked, Daily PB, Adaptive Tier)
 	var rec_meta := Rec.load_records()
 	var rk := Rec.rank_info(int(rec_meta.get("xp", 0)))
 	var max_asc := int(rec_meta.get("max_ascension", 0))
 	ascension = clampi(ascension, 0, max_asc)
 	var rk_name: String = str(rk["title_en" if Settings.language == "en" else "title_ko"])
-	var meta_parts: Array = ["★ %s (%d XP)" % [rk_name, int(rk["xp"])]]
+	var meta_parts: Array = ["%s (%d XP)" % [rk_name, int(rk["xp"])]]
 	if max_asc > 0:
 		meta_parts.append(T.t("열기 Lv.%d 해금") % max_asc)
 	var d_today := Rec.today_key()
@@ -323,19 +331,24 @@ func _build_left() -> Control:
 	if d_map.has(d_today) and d_map[d_today] is Dictionary:
 		meta_parts.append(T.t("오늘 최고 %s") % T.money(int(d_map[d_today].get("money", 0))))
 	var meta_bar := PanelContainer.new()
-	meta_bar.add_theme_stylebox_override("panel", W.sb(Color("14100bc8"), Color(T.BRASS, 0.45), 1, 10, Vector4(12, 5, 12, 5)))
-	meta_bar.add_child(W.label("  ·  ".join(meta_parts), 12, Color("f0d89e"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
+	meta_bar.add_theme_stylebox_override("panel", W.sb(Color("14110dd8"), Color(T.BRASS, 0.5), 1, 10, Vector4(12, 6, 12, 6)))
+	var meta_hb := HBoxContainer.new()
+	meta_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	meta_hb.add_theme_constant_override("separation", 8)
+	meta_hb.add_child(W.icon_rect(T.system_icon("award_duel_king"), Vector2(16, 16), T.GOLD))
+	meta_hb.add_child(W.label("  ·  ".join(meta_parts), 12, Color("f0d89e"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
+	meta_bar.add_child(meta_hb)
 	v.add_child(meta_bar)
 
 	var gap2 := Control.new()
 	gap2.custom_minimum_size = Vector2(0, 4)
 	v.add_child(gap2)
 
-	# ④ 하단 유틸리티 바 (4열 컴팩트)
+	# ④ 하단 유틸리티 바 (4열 컴팩트, 최소 44px 터치 타깃)
 	var util_row := HBoxContainer.new()
 	util_row.add_theme_constant_override("separation", 8)
 
-	var tut_btn := W.button(T.t("튜토리얼"), "secondary", 14, Vector2(0, 42))
+	var tut_btn := W.button(T.t("튜토리얼"), "secondary", 14, Vector2(0, 44))
 	tut_btn.name = "TutorialButton"
 	tut_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tut_btn.pressed.connect(func():
@@ -344,19 +357,19 @@ func _build_left() -> Control:
 	)
 	util_row.add_child(tut_btn)
 
-	var how := W.button(T.t("게임 방법"), "secondary", 14, Vector2(0, 42))
+	var how := W.button(T.t("게임 방법"), "secondary", 14, Vector2(0, 44))
 	how.name = "HowToPlayButton"
 	how.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	how.pressed.connect(_toggle_help)
 	util_row.add_child(how)
 
-	var rec := W.button(T.t("기록"), "secondary", 14, Vector2(0, 42))
+	var rec := W.button(T.t("기록"), "secondary", 14, Vector2(0, 44))
 	rec.name = "RecordsButton"
 	rec.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rec.pressed.connect(func(): add_child(RecordsScreen.new()))
 	util_row.add_child(rec)
 
-	var settings_btn := W.button(T.t("설정"), "secondary", 14, Vector2(0, 42))
+	var settings_btn := W.button(T.t("설정"), "secondary", 14, Vector2(0, 44))
 	settings_btn.name = "SettingsButton"
 	settings_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	settings_btn.pressed.connect(_show_settings)
@@ -653,28 +666,46 @@ func _build_card() -> Control:
 	return p
 
 
-## The preferences panel (Phase 29): 게임 / 소리 / 화면 tabs that each fit the screen. Closes with 닫기 or B / Esc.
+## The preferences panel (Phase 29), unified onto ModalFrame + ModalStack. Closes with 닫기 or B / Esc.
 func _show_settings() -> void:
 	if has_node("SettingsModal"):
 		return
-	var vb := _modal("SettingsModal")
-	vb.add_child(W.label("환경 설정", 24, T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 800))
-	var hint := W.label(_sound_hint(), 14, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD
-	var tabs := SettingsPanel.build(1.0, {"menu": true, "tree": get_tree(), "on_theme": _populate_backdrop_row, "max_size": Vector2(size.x - 120.0, size.y - 260.0)})
-	vb.add_child(tabs)
-	vb.add_child(hint)
-	var close := W.button("닫기", "primary", 18, Vector2(150, 46))
-	close.name = "SettingsClose"
-	close.size_flags_horizontal = Control.SIZE_SHRINK_END
-	close.pressed.connect(func():
+	var mf := _open_modal_frame("SettingsModal", T.t("환경 설정"), T.t("게임 진행, 오디오, 화면 및 저장 슬롯을 관리합니다"), ModalFrame.SizePreset.LARGE)
+	var tabs := SettingsPanel.build(1.0, {"menu": true, "tree": get_tree(), "on_theme": _populate_backdrop_row, "max_size": Vector2(size.x - 160.0, size.y - 260.0)})
+	mf.body_box.add_child(tabs)
+	var hint := W.label(KoreanWrap.wrap_text(_sound_hint()), 13, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mf.body_box.add_child(hint)
+
+	mf.tab_step.connect(func(delta: int):
+		var tbtns: Array = tabs.get_meta("tab_buttons", [])
+		if tbtns.is_empty():
+			return
+		var cur := 0
+		for i in range(tbtns.size()):
+			var b: Button = tbtns[i]
+			if b.has_theme_color_override("font_color") and b.get_theme_color("font_color") == T.GOLD:
+				cur = i
+				break
+		var next := posmod(cur + delta, tbtns.size())
+		(tbtns[next] as Button).emit_signal("pressed")
+		(tbtns[next] as Button).grab_focus.call_deferred())
+
+	var do_close := func() -> void:
 		var m := get_node_or_null("SettingsModal")
 		if m != null:
 			m.queue_free()
 		var sb := find_child("SettingsButton", true, false) as Button
 		if sb != null:
-			sb.grab_focus.call_deferred())
-	vb.add_child(close)
+			sb.grab_focus.call_deferred()
+
+	mf.close_requested.connect(do_close)
+	mf.footer_left.add_child(InputPrompt.make("close", T.t("닫기"), 12))
+	var close := W.button(T.t("닫기"), "primary", 16, Vector2(140, 44))
+	close.name = "SettingsClose"
+	close.pressed.connect(do_close)
+	mf.footer_right.add_child(close)
+	mf.refresh_layout()
 	var first: Button = tabs.get_meta("tab_buttons")[0]
 	first.grab_focus.call_deferred()
 
@@ -776,17 +807,15 @@ func _on_daily_start() -> void:
 func _show_custom_game() -> void:
 	if has_node("CustomGameModal"):
 		return
-	var vb := _modal("CustomGameModal")
-	vb.add_child(W.label(T.t("맞춤 게임"), 22, T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 800))
+	var mf := _open_modal_frame("CustomGameModal", T.t("맞춤 게임"), T.t("플레이어 수, AI 수준, 모드와 승천 단계를 직접 구성합니다"), ModalFrame.SizePreset.MEDIUM)
 	if _custom_card == null or not is_instance_valid(_custom_card):
 		_custom_card = _build_card()
 	if _custom_card.get_parent() != null:
 		_custom_card.get_parent().remove_child(_custom_card)
-	vb.add_child(_custom_card)
+	mf.body_box.add_child(_custom_card)
 	_refresh()
-	var close := W.button(T.t("닫기"), "secondary", 16, Vector2(140, 42))
-	close.size_flags_horizontal = Control.SIZE_SHRINK_END
-	close.pressed.connect(func():
+
+	var do_close := func() -> void:
 		var m := get_node_or_null("CustomGameModal")
 		if m != null:
 			if is_instance_valid(_custom_card) and _custom_card.get_parent() != null and _custom_card.get_parent() != _custom_holder:
@@ -797,8 +826,13 @@ func _show_custom_game() -> void:
 			var btn := find_child("CustomGameButton", true, false) as Button
 			if btn != null:
 				btn.grab_focus.call_deferred()
-	)
-	vb.add_child(close)
+
+	mf.close_requested.connect(do_close)
+	mf.footer_left.add_child(InputPrompt.make("close", T.t("닫기"), 12))
+	var close := W.button(T.t("닫기"), "secondary", 16, Vector2(140, 44))
+	close.pressed.connect(do_close)
+	mf.footer_right.add_child(close)
+	mf.refresh_layout()
 	var first := _custom_card.find_child("CustomStartButton", true, false) as Button
 	if first != null:
 		first.grab_focus.call_deferred()
@@ -880,37 +914,22 @@ func _refresh_slot_hint() -> void:
 		_slot_hint.add_theme_color_override("font_color", T.TEXT_DIM)
 
 
-func _modal(name: String) -> VBoxContainer:
-	var shade := ColorRect.new()
-	shade.name = name
-	shade.color = Color(0, 0, 0, 0.66)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.mouse_filter = Control.MOUSE_FILTER_STOP
-	shade.z_index = 80
-	add_child(shade)
-	var cc := CenterContainer.new()
-	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shade.add_child(cc)
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", W.deco(Color("140f0af6"), T.GOLD, Vector4(28, 22, 28, 22), 1.0))
-	panel.custom_minimum_size = Vector2(minf(560.0, size.x - 32.0), 0)
-	cc.add_child(panel)
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 14)
-	panel.add_child(vb)
-	return vb
+func _open_modal_frame(modal_name: String, title_txt: String, subtitle_txt: String = "", preset: ModalFrame.SizePreset = ModalFrame.SizePreset.MEDIUM, allow_cancel: bool = true, show_close: bool = true) -> ModalFrame:
+	var mf := ModalFrame.create(preset, allow_cancel, show_close)
+	mf.name = modal_name
+	add_child(mf)
+	mf.configure(title_txt, subtitle_txt)
+	return mf
 
 
 ## CONTINUE: both slots side by side (stacked on a narrow screen), each with what is in it; load is its own button.
 func _show_slots() -> void:
 	if has_node("SlotPanel"):
 		return
-	var vb := _modal("SlotPanel")
-	vb.add_child(W.label("불러오기", 24, T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 800))
+	var mf := _open_modal_frame("SlotPanel", T.t("불러오기"), T.t("진행 중인 저장 슬롯을 선택하세요"), ModalFrame.SizePreset.MEDIUM)
 	var box: BoxContainer = VBoxContainer.new() if size.x < 760 else HBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
-	vb.add_child(box)
+	mf.body_box.add_child(box)
 	var first: Button = null
 	for n in SaveStore.SLOTS:
 		var info := SaveStore.slot_info(n)
@@ -922,18 +941,16 @@ func _show_slots() -> void:
 		var cv := VBoxContainer.new()
 		cv.add_theme_constant_override("separation", 6)
 		card.add_child(cv)
-		cv.add_child(W.label(T.t("슬롯 %d") % n, 20, T.GOLD if filled else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800))
-		var line := W.label(slot_line(info), 15, T.TEXT if filled else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
-		line.autowrap_mode = TextServer.AUTOWRAP_WORD
-		line.custom_minimum_size = Vector2(200, 0)
+		cv.add_child(W.label(T.t("슬롯 %d") % n, 18, T.GOLD if filled else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800))
+		var line := W.label(KoreanWrap.wrap_text(slot_line(info)), 14, T.TEXT if filled else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		cv.add_child(line)
 		if filled:
 			var who: Array = info["names"]
 			var nm := W.label(", ".join(who.map(func(x): return T.t(x) if x == "나" else x)), 13, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
-			nm.autowrap_mode = TextServer.AUTOWRAP_WORD
-			nm.custom_minimum_size = Vector2(200, 0)
+			nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			cv.add_child(nm)
-		var b := W.button("불러오기" if filled else ("비어 있음" if not info["exists"] else "불러오기"), "primary" if filled else "secondary", 18, Vector2(0, 46))
+		var b := W.button(T.t("불러오기") if filled else (T.t("비어 있음") if not info["exists"] else T.t("불러오기")), "primary" if filled else "secondary", 16, Vector2(0, 46))
 		b.name = "Load%d" % n
 		b.disabled = not info["exists"]
 		var slot_n: int = n
@@ -946,9 +963,7 @@ func _show_slots() -> void:
 		box.add_child(card)
 		if first == null and filled:
 			first = b
-	var close := W.button("닫기", "secondary", 17, Vector2(140, 44))
-	close.size_flags_horizontal = Control.SIZE_SHRINK_END
-	close.pressed.connect(func():
+	var do_close := func() -> void:
 		var shade := get_node_or_null("SlotPanel")
 		if shade != null:
 			shade.queue_free()
@@ -956,40 +971,49 @@ func _show_slots() -> void:
 		if cb == null:
 			cb = find_child("NewGameButton", true, false) as Button
 		if cb != null:
-			cb.grab_focus.call_deferred())
-	vb.add_child(close)
+			cb.grab_focus.call_deferred()
+	mf.close_requested.connect(do_close)
+	mf.footer_left.add_child(InputPrompt.make("close", T.t("닫기"), 12))
+	var close := W.button(T.t("닫기"), "secondary", 16, Vector2(140, 44))
+	close.pressed.connect(do_close)
+	mf.footer_right.add_child(close)
+	mf.refresh_layout()
 	(first if first != null else close).grab_focus.call_deferred()
 
 
 func _confirm_overwrite(info: Dictionary) -> void:
 	if has_node("OverwriteAsk"):
 		return
-	var vb := _modal("OverwriteAsk")
-	vb.add_child(W.label(T.t("슬롯 %d을 덮어쓸까요?") % int(info["slot"]), 22, T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 800))
-	var l := W.label(slot_line(info), 16, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD
-	vb.add_child(l)
-	var l2 := W.label("이 슬롯의 게임은 지워지고 되돌릴 수 없습니다. 다른 슬롯은 그대로 남아요.", 15, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
-	l2.autowrap_mode = TextServer.AUTOWRAP_WORD
-	vb.add_child(l2)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_END
-	row.add_theme_constant_override("separation", 12)
-	vb.add_child(row)
-	var cancel := W.button("취소", "secondary", 18, Vector2(130, 48))
-	var ok := W.button("덮어쓰고 시작", "danger", 18, Vector2(180, 48))
-	ok.name = "OverwriteOk"
-	row.add_child(cancel)
-	row.add_child(ok)
-	var shade := get_node("OverwriteAsk")
-	cancel.pressed.connect(func():
-		shade.queue_free()
+	var mf := _open_modal_frame("OverwriteAsk", T.t("슬롯 %d을 덮어쓸까요?") % int(info["slot"]), T.t("되돌릴 수 없는 작업입니다"), ModalFrame.SizePreset.MEDIUM)
+	var l := W.label(KoreanWrap.wrap_text(slot_line(info)), 16, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mf.body_box.add_child(l)
+	var l2 := W.label(KoreanWrap.wrap_text(T.t("이 슬롯의 게임은 지워지고 되돌릴 수 없습니다. 다른 슬롯은 그대로 남아요.")), 14, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+	l2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mf.body_box.add_child(l2)
+
+	var do_cancel := func() -> void:
+		var shade := get_node_or_null("OverwriteAsk")
+		if shade != null:
+			shade.queue_free()
 		var nb := find_child("NewGameButton", true, false) as Button
 		if nb != null:
-			nb.grab_focus.call_deferred())
+			nb.grab_focus.call_deferred()
+
+	mf.close_requested.connect(do_cancel)
+	mf.footer_left.add_child(InputPrompt.make("close", T.t("취소"), 12))
+	var cancel := W.button(T.t("취소"), "secondary", 16, Vector2(130, 46))
+	var ok := W.button(T.t("덮어쓰고 시작"), "danger", 16, Vector2(180, 46))
+	ok.name = "OverwriteOk"
+	mf.footer_right.add_child(cancel)
+	mf.footer_right.add_child(ok)
+	cancel.pressed.connect(do_cancel)
 	ok.pressed.connect(func():
-		shade.queue_free()
+		var shade := get_node_or_null("OverwriteAsk")
+		if shade != null:
+			shade.queue_free()
 		_go_start())
+	mf.refresh_layout()
 	cancel.grab_focus.call_deferred()          # the safe answer is the default
 
 
@@ -997,56 +1021,50 @@ func _confirm_overwrite(info: Dictionary) -> void:
 func _ask_tutorial() -> void:
 	if has_node("TutorialAsk"):
 		return
-	var shade := ColorRect.new()
-	shade.name = "TutorialAsk"
-	shade.color = Color(0, 0, 0, 0.62)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.mouse_filter = Control.MOUSE_FILTER_STOP
-	shade.z_index = 80
-	add_child(shade)
-	var cc := CenterContainer.new()
-	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shade.add_child(cc)
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", W.deco(Color("140f0af6"), T.GOLD, Vector4(30, 24, 30, 24), 1.0))
-	cc.add_child(panel)
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 14)
-	panel.add_child(vb)
+	var mf := _open_modal_frame("TutorialAsk", T.t("처음이야, 신입?"), T.t("Sal과 함께하는 3라운드 입문 가이드"), ModalFrame.SizePreset.MEDIUM)
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 16)
-	vb.add_child(hb)
+	mf.body_box.add_child(hb)
 	var face := Portrait.new()
 	face.character = "Sal"
 	face.personality = "OPPORTUNIST"
 	face.custom_minimum_size = Vector2(84, 84)
 	hb.add_child(face)
-	var tv := VBoxContainer.new()
-	tv.add_theme_constant_override("separation", 6)
-	hb.add_child(tv)
-	tv.add_child(W.label("처음이야, 신입?", 24, T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 800))
-	var body := W.label("Sal이 세 라운드 동안 옆에서 알려 줍니다. 약 5분, 언제든 건너뛸 수 있어요.", 17, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
+	var body := W.label(KoreanWrap.wrap_text(T.t("Sal이 세 라운드 동안 옆에서 알려 줍니다. 약 5분, 언제든 건너뛸 수 있어요.")), 16, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.custom_minimum_size = Vector2(380, 0)
-	tv.add_child(body)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_END
-	row.add_theme_constant_override("separation", 12)
-	vb.add_child(row)
-	var skip := W.button("바로 시작", "secondary", 18, Vector2(140, 50))
-	var go := W.button("튜토리얼 하기", "primary", 20, Vector2(200, 50))
-	row.add_child(skip)
-	row.add_child(go)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hb.add_child(body)
+
 	var cfg := _config()
-	go.pressed.connect(func():
-		shade.queue_free()
-		tutorial_requested.emit(cfg))
-	skip.pressed.connect(func():
+	var do_skip := func() -> void:
 		Settings.tutorial_done = true
 		Settings.save_settings()
-		shade.queue_free()
-		start_requested.emit(cfg))
+		var shade := get_node_or_null("TutorialAsk")
+		if shade != null:
+			shade.queue_free()
+		start_requested.emit(cfg)
+	var do_cancel := func() -> void:
+		var shade := get_node_or_null("TutorialAsk")
+		if shade != null:
+			shade.queue_free()
+		var nb := find_child("NewGameButton", true, false) as Button
+		if nb != null:
+			nb.grab_focus.call_deferred()
+
+	mf.close_requested.connect(do_cancel)
+	mf.footer_left.add_child(InputPrompt.make("close", T.t("닫기"), 12))
+	var skip := W.button(T.t("바로 시작"), "secondary", 16, Vector2(140, 48))
+	var go := W.button(T.t("튜토리얼 하기"), "primary", 18, Vector2(190, 48))
+	mf.footer_right.add_child(skip)
+	mf.footer_right.add_child(go)
+	go.pressed.connect(func():
+		var shade := get_node_or_null("TutorialAsk")
+		if shade != null:
+			shade.queue_free()
+		tutorial_requested.emit(cfg))
+	skip.pressed.connect(do_skip)
+	mf.refresh_layout()
 	go.grab_focus.call_deferred()
 
 
@@ -1224,28 +1242,38 @@ class SpeakeasyAtmosphere extends Control:
 			draw_circle(Vector2(mx, my), float(m["r"]), col)
 
 
-## Miniature Art Deco Card & Die Crest above the ZOCARI logo: communicates "card + dice noir game" in 1 second.
+## Art Deco Fanned Card Showcase above the ZOCARI logo: highlights the ZOCARI card back flanked by lithograph
+## Police Raid & Gambler cards so the player sees the card art identity immediately on launch.
 class HeroCrest extends Control:
 	const T = preload("res://ui/tokens.gd")
+	var _tex_back: Texture2D = null
+	var _tex_raid: Texture2D = null
+	var _tex_gambler: Texture2D = null
+
+	func _ready() -> void:
+		_tex_back = T._load_tex_file("res://assets/art/cards/card_back.jpg")
+		_tex_raid = T.art("razzia", "")
+		_tex_gambler = T.art("zocker", "COTTON_CLUB")
+
+	func _draw_card(pos: Vector2, rot_deg: float, cw: float, ch: float, tex: Texture2D, border: Color, fill: Color) -> void:
+		draw_set_transform(pos, deg_to_rad(rot_deg), Vector2.ONE)
+		var r := Rect2(-cw * 0.5, -ch * 0.5, cw, ch)
+		# Soft drop shadow
+		draw_rect(Rect2(r.position + Vector2(2.0, 4.0), r.size), Color(0, 0, 0, 0.55), true)
+		draw_rect(r, fill, true)
+		if tex != null:
+			T.draw_cover(self, tex, r.grow(-2.0), 0.35, Color.WHITE)
+		draw_rect(r, border, false, 2.0)
 
 	func _draw() -> void:
 		var cx := size.x * 0.5
-		var cy := size.y * 0.56
-		# Left tilted crimson RAID card
-		draw_set_transform(Vector2(cx - 28.0, cy + 2.0), deg_to_rad(-16.0), Vector2.ONE)
-		draw_rect(Rect2(-12, -16, 24, 32), Color("280c0a"), true)
-		draw_rect(Rect2(-12, -16, 24, 32), Color("d45040"), false, 1.8)
-		draw_circle(Vector2(0, 0), 4.0, T.GOLD)
-		# Right tilted emerald/gold GAMBLER card
-		draw_set_transform(Vector2(cx + 28.0, cy + 2.0), deg_to_rad(16.0), Vector2.ONE)
-		draw_rect(Rect2(-12, -16, 24, 32), Color("142419"), true)
-		draw_rect(Rect2(-12, -16, 24, 32), T.GOLD, false, 1.8)
-		draw_colored_polygon(PackedVector2Array([Vector2(0, -5), Vector2(4, 0), Vector2(0, 5), Vector2(-4, 0)]), T.GOLD)
-		# Center ivory-gold die (showing 6 pips)
-		draw_set_transform(Vector2(cx, cy), 0.0, Vector2.ONE)
-		draw_rect(Rect2(-13, -13, 26, 26), Color("1d150c"), true)
-		draw_rect(Rect2(-13, -13, 26, 26), T.GOLD, false, 2.0)
-		for px in [-5.5, 5.5]:
-			for py in [-6.5, 0.0, 6.5]:
-				draw_circle(Vector2(px, py), 1.9, Color("fff2d8"))
+		var cy := size.y * 0.54
+		var cw := 54.0
+		var ch := 76.0
+		# Left tilted Police Raid card
+		_draw_card(Vector2(cx - 46.0, cy + 5.0), -15.0, cw * 0.92, ch * 0.92, _tex_raid, Color("d45040"), Color("280c0a"))
+		# Right tilted Gambler card
+		_draw_card(Vector2(cx + 46.0, cy + 5.0), 15.0, cw * 0.92, ch * 0.92, _tex_gambler, T.BRASS, Color("142419"))
+		# Center ZOCARI card back (front & proud)
+		_draw_card(Vector2(cx, cy - 2.0), 0.0, cw, ch, _tex_back, T.GOLD, Color("16120c"))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

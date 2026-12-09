@@ -1,24 +1,27 @@
-extends "res://ui/modal_screen.gd"
-## HOW TO PLAY (Phase 10): a paged, illustrated rules guide. Used by the title screen and by the in-game menu.
+extends Control
+## HOW TO PLAY (Phase 10): a paged, illustrated rules guide, unified onto ModalFrame + ModalStack.
 ## Rules text follows docs/02_RULEBOOK (RULE-001..028). Pure presentation; opens as an overlay and emits `closed`.
 
+const T = preload("res://ui/tokens.gd")
+const W = preload("res://ui/widgets.gd")
+const Audio = preload("res://ui/audio.gd")
 const Settings = preload("res://ui/settings.gd")
 const CardView = preload("res://ui/card_view.gd")
 const Eng = preload("res://engine/engine.gd")
 const Characters = preload("res://ui/characters.gd")
 const Portrait = preload("res://ui/portrait.gd")
 
+signal closed
+
+var _frame: ModalFrame
 var _page := 0
-var _title: Label
 var _counter: Label
-var _fit_box: Control              # W.FitBox: the page body is never scrolled (Phase 29)
-var _parts: Array = []             # a page taller than the sheet is split into parts: [[child, ...], ...]
-var _part := 0
 var _body: VBoxContainer
 var _dots: Control
 var _built := false
 var _prev: Button
 var _next: Button
+var _prev_focus: Control = null
 var _titles := ["목표", "한 라운드의 흐름", "카드 고르고 내기", "주사위 눈과 결과 읽기", "혼자면 전부 · RAZZIA", "협상", "결투", "술집에 쌓이는 돈", "예시 한 판", "헷갈리기 쉬운 점", "라이벌 소개", "신디케이트 런 (유물 · 호외)"]
 
 const CATEGORIES := [
@@ -28,65 +31,78 @@ const CATEGORIES := [
 	{"name": "결투 & 판돈", "pages": [6, 7]},
 	{"name": "실전 & 유물", "pages": [8, 9, 10, 11]},
 ]
-var _cat_btns: Array = []
+var _cat_btns: Array[Button] = []
 
 
 func _ready() -> void:
-	_portrait_tall = false
-	var v := _build_shell(0.82)
-	# header
-	var hdr := _build_header(v, "", 28)
-	_title = hdr["title"]
-	_counter = W.label("", 16, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_RIGHT, 700)
-	var hrow: HBoxContainer = hdr["row"]
-	hrow.add_child(_counter)
-	hrow.move_child(_counter, 1)
-	
-	# Category quick navigation bar
-	v.add_child(_build_cat_bar())
-	v.add_child(W.rule(1.0, 1))
-	# Phase 29: no scroll area. A page that is taller than the sheet is split into parts (the arrows walk through them),
-	# and whatever is left over is scaled as one piece by the FitBox.
-	_fit_box = W.FitBox.new()
-	_fit_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_fit_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_fit_box.align_top = false
-	_fit_box.min_scale = 0.75
-	v.add_child(_fit_box)
-	_body = VBoxContainer.new()
-	_body.alignment = BoxContainer.ALIGNMENT_CENTER     # a short page sits in the middle of the sheet, not pinned to the top
-	_body.add_theme_constant_override("separation", 16)
-	_fit_box.add_child(_body)
-	# footer
-	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 12)
-	_prev = W.button("◀  이전", "secondary", 18, Vector2(140, 48))
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vp := get_viewport()
+	if vp != null:
+		_prev_focus = vp.gui_get_focus_owner()
+
+	_frame = ModalFrame.create(ModalFrame.SizePreset.LARGE, true, true)
+	_frame.stack_owner = self
+	add_child(_frame)
+	_frame.close_requested.connect(close)
+	_frame.tab_step.connect(_step_category)
+
+	_counter = W.label("", 15, T.GOLD, "ui", HORIZONTAL_ALIGNMENT_RIGHT, 800)
+	_frame.header_right.add_child(_counter)
+
+	# Pinned category quick-navigation bar directly above body_scroll
+	var cat_bar := _build_cat_bar()
+	_frame.layout_box.add_child(cat_bar)
+	_frame.layout_box.move_child(cat_bar, _frame.body_scroll.get_index())
+
+	_body = _frame.body_box
+	_body.add_theme_constant_override("separation", 14)
+
+	# Footer: Previous | Dots | Next (Primary)
+	_prev = W.button(T.t("◀  이전"), "secondary", 16, Vector2(130, 44))
 	_ko(_prev)
 	_prev.pressed.connect(_back)
-	foot.add_child(_prev)
+	_frame.footer_left.add_child(_prev)
+
 	_dots = Dots.new()
 	_dots.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_dots.custom_minimum_size = Vector2(0, 30)
-	foot.add_child(_dots)
-	_next = W.button("다음  ▶", "primary", 18, Vector2(140, 48))
+	_dots.custom_minimum_size = Vector2(220, 32)
+	_frame.footer_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_frame.footer_left.add_child(_dots)
+
+	_next = W.button(T.t("다음  ▶"), "primary", 16, Vector2(140, 44))
 	_ko(_next)
 	_next.pressed.connect(func():
-		if _part < _parts.size() - 1:
-			_show_part(_part + 1)
-		elif _page >= _titles.size() - 1:
+		if _page >= _titles.size() - 1:
 			close()
 		else:
 			_go(_page + 1))
-	foot.add_child(_next)
-	v.add_child(foot)
-	_fit()
+	_frame.footer_right.add_child(_next)
+
 	_go(0)
-	_next.grab_focus()
+	_next.grab_focus.call_deferred()
+
+
+func close() -> void:
+	Audio.play("click")
+	closed.emit()
+	if _prev_focus != null and is_instance_valid(_prev_focus) and _prev_focus.is_inside_tree() and _prev_focus.is_visible_in_tree():
+		_prev_focus.grab_focus.call_deferred()
+	queue_free()
 
 
 ## Korean labels: the title face (Cinzel) has no Hangul, so use the UI face for those buttons
 func _ko(b: Button) -> void:
 	b.add_theme_font_override("font", T.font("ui", 800))
+
+
+func _step_category(delta: int) -> void:
+	for i in range(CATEGORIES.size()):
+		if CATEGORIES[i]["pages"].has(_page):
+			var next_cat := clampi(i + delta, 0, CATEGORIES.size() - 1)
+			if next_cat != i:
+				_go(CATEGORIES[next_cat]["pages"][0])
+			return
 
 
 func _input(event: InputEvent) -> void:
@@ -96,21 +112,13 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_left"):
 		_back()
 	elif event.is_action_pressed("ui_right"):
-		if _part < _parts.size() - 1:
-			_show_part(_part + 1)
-		elif _page < _titles.size() - 1:
+		if _page < _titles.size() - 1:
 			_go(_page + 1)
 	elif event is InputEventJoypadButton and event.pressed:
 		if event.button_index == JOY_BUTTON_LEFT_SHOULDER:
-			for i in range(CATEGORIES.size()):
-				if CATEGORIES[i]["pages"].has(_page) and i > 0:
-					_go(CATEGORIES[i - 1]["pages"][0])
-					break
+			_step_category(-1)
 		elif event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
-			for i in range(CATEGORIES.size()):
-				if CATEGORIES[i]["pages"].has(_page) and i < CATEGORIES.size() - 1:
-					_go(CATEGORIES[i + 1]["pages"][0])
-					break
+			_step_category(1)
 		else:
 			return
 	elif event is InputEventKey and event.pressed and event.keycode in [KEY_UP, KEY_DOWN, KEY_ENTER, KEY_SPACE]:
@@ -121,119 +129,64 @@ func _input(event: InputEvent) -> void:
 
 
 func _back() -> void:
-	if _part > 0:
-		_show_part(_part - 1)
-	elif _page > 0:
-		_go(_page - 1, true)
+	if _page > 0:
+		_go(_page - 1)
 
 
-func _go(i: int, last_part: bool = false) -> void:
+func _go(i: int, _last_part: bool = false) -> void:
 	var np := clampi(i, 0, _titles.size() - 1)
 	if np != _page and _built:
 		Audio.play("page")
 	_page = np
 	for c in _body.get_children():
 		c.queue_free()
-	_title.text = _titles[_page]
+	_frame.body_scroll.scroll_vertical = 0
+	var cat_name := ""
+	for cat in CATEGORIES:
+		if cat["pages"].has(_page):
+			cat_name = T.t(str(cat["name"]))
+			break
+	_frame.configure(T.t(_titles[_page]), T.t("게임 방법 · %s") % cat_name)
 	_counter.text = "%d / %d" % [_page + 1, _titles.size()]
 	_prev.disabled = _page == 0
 	_next.text = T.t("시작하기") if _page == _titles.size() - 1 else T.t("다음  ▶")
 	(_dots as Dots).set_state(_titles.size(), _page)
 	call("_page_%d" % _page)
-	_parts = [_body.get_children()]
-	_part = 0
 	_update_nav()
 	_built = true
-	_split_parts.call_deferred(last_part)
-
-
-## After the page is laid out at the sheet's width: if it is taller than the sheet, cut it into parts that each fit.
-func _split_parts(last_part: bool) -> void:
-	await get_tree().process_frame
-	await get_tree().process_frame
-	if not is_inside_tree():
-		return
-	var room: float = _fit_box.size.y
-	var sep := float(_body.get_theme_constant("separation"))
-	var kids: Array = _body.get_children().filter(func(c): return not c.is_queued_for_deletion())
-	var total := 0.0
-	for c in kids:
-		total += (c as Control).size.y + sep
-	total -= sep
-	# a page that fits when drawn a little smaller (>= 85 %) stays one page; the FitBox scales it
-	if total * 0.85 <= room + 1.0 or kids.size() < 2:
-		return
-	# otherwise cut it into parts of about one sheet each; a heading line always stays with the block after it
-	var budget := room / 0.92
-	var parts: Array = [[]]
-	var acc := 0.0
-	var i := 0
-	while i < kids.size():
-		var group: Array = [kids[i]]
-		var gh: float = (kids[i] as Control).size.y
-		if kids[i] is Label and i + 1 < kids.size():
-			group.append(kids[i + 1])
-			gh += sep + (kids[i + 1] as Control).size.y
-			i += 1
-		if not parts[-1].is_empty() and acc + gh > budget:
-			parts.append([])
-			acc = 0.0
-		parts[-1].append_array(group)
-		acc += gh + sep
-		i += 1
-	_parts = parts
-	_show_part(parts.size() - 1 if last_part else 0)
-
-
-func _show_part(i: int) -> void:
-	_part = clampi(i, 0, _parts.size() - 1)
-	for pi in range(_parts.size()):
-		for c in _parts[pi]:
-			if is_instance_valid(c):
-				c.visible = pi == _part
-	_update_nav()
+	_frame.refresh_layout()
 
 
 func _build_cat_bar() -> Control:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 6)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_cat_btns.clear()
 	for i in range(CATEGORIES.size()):
 		var cat: Dictionary = CATEGORIES[i]
-		var b := Button.new()
-		b.text = T.t(cat["name"])
-		b.custom_minimum_size = Vector2(130, 32)
-		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_override("font", T.font("ui", 700))
-		b.add_theme_font_size_override("font_size", 13)
+		var b := W.button(T.t(cat["name"]), "secondary", 13, Vector2(0, 44))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var target_page: int = cat["pages"][0]
 		b.pressed.connect(func():
 			Audio.play("page")
-			_go(target_page)
-		)
+			_go(target_page))
 		row.add_child(b)
 		_cat_btns.append(b)
+	var pw := CenterContainer.new()
+	pw.add_child(InputPrompt.make("tabs", "", 12))
+	row.add_child(pw)
 	return row
 
 
 func _update_nav() -> void:
-	var more := _part < _parts.size() - 1
-	_prev.disabled = _page == 0 and _part == 0
-	_next.text = T.t("다음  ▶") if (more or _page < _titles.size() - 1) else T.t("시작하기")
-	_counter.text = ("%d / %d" % [_page + 1, _titles.size()]) + (("  (%d/%d)" % [_part + 1, _parts.size()]) if _parts.size() > 1 else "")
+	_prev.disabled = _page == 0
+	_next.text = T.t("시작하기") if _page >= _titles.size() - 1 else T.t("다음  ▶")
+	_counter.text = "%d / %d" % [_page + 1, _titles.size()]
 	for i in range(CATEGORIES.size()):
 		if i < _cat_btns.size():
-			var b: Button = _cat_btns[i]
 			var is_active: bool = CATEGORIES[i]["pages"].has(_page)
-			if is_active:
-				b.add_theme_color_override("font_color", T.GOLD)
-				b.add_theme_stylebox_override("normal", W.sb(Color("2a1f13"), T.GOLD, 2, 8, Vector4(10, 4, 10, 4)))
-				b.add_theme_stylebox_override("hover", W.sb(Color("352718"), T.GOLD, 2, 8, Vector4(10, 4, 10, 4)))
-			else:
-				b.add_theme_color_override("font_color", T.TEXT_DIM)
-				b.add_theme_stylebox_override("normal", W.sb(Color("16120e"), Color(T.BRASS, 0.4), 1, 8, Vector4(10, 4, 10, 4)))
-				b.add_theme_stylebox_override("hover", W.sb(Color("221a12"), Color(T.BRASS, 0.7), 1, 8, Vector4(10, 4, 10, 4)))
+			W.set_kind(_cat_btns[i], "active" if is_active else "secondary", 13)
 
 
 ## ------------------------------------------------------------------ helpers
@@ -579,7 +532,7 @@ func _page_10() -> void:
 
 
 func _page_11() -> void:
-	_lead("신디케이트 런은 암시장 유물 14종, 시카고 호외 신문, 원한 현상금이 어우러진 전략 확장 모드입니다.")
+	_lead("신디케이트 런은 암시장 유물 17종, 시카고 호외 신문, 3막 보스전, 원한 현상금이 어우러진 전략 확장 모드입니다.")
 	var t: Array = [
 		_tile("① 시작 유물 선택", "게임 시작 시 결투형·경제형·정보형 3종 중 1개 유물을 무료로 선택합니다.", T.GOLD, 210.0),
 		_arrow(),
@@ -590,7 +543,7 @@ func _page_11() -> void:
 	_illus(t, 8)
 	_bullets([
 		"시작 유물 3종: 행운의 동전(결투 +1), 보호세 수금원(독점 +$5,000), 비밀 정보원(라이벌 1명 목적지 사전 입수).",
-		"암시장 유물 11종: 피의 맹세, 부패 서장, 검은 장부, 현상금 계약서, 하이롤러 반지, 밀주 트럭 등 총 14종 유물 빌드.",
+		"암시장 유물 14종: 피의 맹세, 부패 서장, 검은 장부, 현상금 계약서, 하이롤러 반지, 밀주 트럭 등 총 17종 유물 빌드.",
 		"유물 자산 보호: 게임 중 필요 없는 유물은 70%에 매각할 수 있고, 게임이 끝나면 보유 유물 가치가 100% 최종 점수에 합산됩니다.",
 		"클래식 모드: 유물과 호외 없이 1992년 정통 보드게임 규칙 그대로 깔끔하게 즐길 수 있습니다.",
 		"크레딧 및 라이선스: 게임 원작 Stefan Dorra (1992) · 벡터 아이콘 game-icons.net (CC BY 3.0: Delapouite, Lorc, Andy Meneely, Skoll). 상세 내용은 CREDITS.md 파일 참조.",

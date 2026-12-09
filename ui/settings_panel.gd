@@ -63,16 +63,16 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 		style_idx = 2
 	elif Settings.dialogue_on:
 		style_idx = 0
-	var style_desc := W.label("", int(13 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
-	style_desc.autowrap_mode = TextServer.AUTOWRAP_WORD
-	style_desc.custom_minimum_size = Vector2(380.0 * u, 0)
+	var style_desc := W.label("", maxi(12, int(13 * u)), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+	style_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	style_desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var set_style_desc := func(idx: int) -> void:
 		if idx == 0:
-			style_desc.text = T.t("스토리: 캐릭터 컷신과 결투 연출을 여유롭게 감상합니다.")
+			style_desc.text = KoreanWrap.wrap_text(T.t("스토리: 캐릭터 컷신과 결투 연출을 여유롭게 감상합니다."))
 		elif idx == 2:
-			style_desc.text = T.t("쾌속: 2배속 연출·논스톱 라운드 정산으로 속도감 있게 플레이합니다.")
+			style_desc.text = KoreanWrap.wrap_text(T.t("쾌속: 2배속 연출·논스톱 라운드 정산으로 속도감 있게 플레이합니다."))
 		else:
-			style_desc.text = T.t("표준: 흐름을 끊는 컷신 없이 깔끔한 카드 게임 템포로 즐깁니다.")
+			style_desc.text = KoreanWrap.wrap_text(T.t("표준: 흐름을 끊는 컷신 없이 깔끔한 카드 게임 템포로 즐깁니다."))
 	set_style_desc.call(style_idx)
 
 	g.add_child(_row(u, "진행 스타일", W.segmented(["스토리", "표준 (추천)", "쾌속"], style_idx, func(i):
@@ -146,7 +146,7 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 		Settings.headline_auto_close = i == 0
 		Settings.save_settings(), int(14 * u))))
 
-	var adv_toggle := W.button(T.t("세부 조정 펼치기 ▼"), "ghost", int(13 * u), Vector2(0, 32 * u))
+	var adv_toggle := W.button(T.t("세부 조정 펼치기 ▼"), "ghost", maxi(12, int(13 * u)), Vector2(0, maxf(44.0, 44.0 * u)))
 	adv_toggle.pressed.connect(func():
 		adv_box.visible = not adv_box.visible
 		adv_toggle.text = T.t("세부 조정 접기 ▲") if adv_box.visible else T.t("세부 조정 펼치기 ▼"))
@@ -187,9 +187,9 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 			Settings.save_settings()
 			if tree != null:
 				tree.call_group("quality_listeners", "on_quality_changed", Settings.quality_effective), int(15 * u))))
-		var dh := W.label("균형(60fps)·핸드헬드(40fps)·배터리(30fps+유휴 슬립)로 발열과 배터리를 조절합니다.", int(13 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
-		dh.autowrap_mode = TextServer.AUTOWRAP_WORD
-		dh.custom_minimum_size = Vector2(380.0 * u, 0)
+		var dh := W.label(KoreanWrap.wrap_text(T.t("균형(60fps)·핸드헬드(40fps)·배터리(30fps+유휴 슬립)로 발열과 배터리를 조절합니다.")), maxi(12, int(13 * u)), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+		dh.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		dh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		d.add_child(dh)
 		labels.append("화면")
 		pages.append(d)
@@ -201,20 +201,21 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 	for n in SaveStore.SLOTS:
 		slot_labels.append(T.t("슬롯 %d") % n)
 	var active_slot_idx: int = clampi(SaveStore.slot - 1, 0, slot_labels.size() - 1)
-	var slot_hint := W.label("", int(14 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
-	slot_hint.autowrap_mode = TextServer.AUTOWRAP_WORD
+	var slot_hint := W.label("", maxi(12, int(14 * u)), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+	slot_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	slot_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	
 	var update_slot_hint := func(sn: int) -> void:
 		var info := SaveStore.slot_info(sn)
 		if not info["exists"]:
-			slot_hint.text = T.t("슬롯 %d: 비어 있음 (새 게임 시작 시 여기에 자동 저장됩니다)") % sn
+			slot_hint.text = KoreanWrap.wrap_text(T.t("슬롯 %d: 비어 있음 (새 게임 시작 시 여기에 자동 저장됩니다)") % sn)
 			slot_hint.add_theme_color_override("font_color", T.TEXT_DIM)
 		elif not info["ok"]:
-			slot_hint.text = T.t("슬롯 %d: 읽을 수 없는 저장 파일") % sn
+			slot_hint.text = KoreanWrap.wrap_text(T.t("슬롯 %d: 읽을 수 없는 저장 파일") % sn)
 			slot_hint.add_theme_color_override("font_color", T.DANGER)
 		else:
 			var rnd: String = T.t("마지막 라운드") if info["final"] else (T.t("라운드 %d") % int(info["round"]))
-			slot_hint.text = T.t("슬롯 %d: %d인 · %s · 진행 중") % [sn, int(info["players"]), rnd]
+			slot_hint.text = KoreanWrap.wrap_text(T.t("슬롯 %d: %d인 · %s · 진행 중") % [sn, int(info["players"]), rnd])
 			slot_hint.add_theme_color_override("font_color", T.GOLD)
 			
 	update_slot_hint.call(SaveStore.slot)
@@ -223,11 +224,12 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 		var chosen: int = i + 1
 		SaveStore.use_slot(chosen)
 		update_slot_hint.call(chosen)
-	, int(15 * u))
+	, maxi(12, int(15 * u)))
 	sm.add_child(_row(u, "저장 슬롯", slot_seg))
 	sm.add_child(slot_hint)
-	var sm_desc := W.label(T.t("게임은 활성 슬롯에 자동으로 저장됩니다. 기존 저장 파일은 안전하게 보관됩니다."), int(13 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
-	sm_desc.autowrap_mode = TextServer.AUTOWRAP_WORD
+	var sm_desc := W.label(KoreanWrap.wrap_text(T.t("게임은 활성 슬롯에 자동으로 저장됩니다. 기존 저장 파일은 안전하게 보관됩니다.")), maxi(12, int(13 * u)), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+	sm_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sm_desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sm.add_child(sm_desc)
 	labels.append("저장 관리")
 	pages.append(sm)
