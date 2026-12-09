@@ -19,8 +19,6 @@ const RelicManager = preload("res://engine/relic_manager.gd")
 signal decided(value)
 signal opened                      # the panel has just been opened (used by screenshot tests)
 
-const PALETTE := [Color("d6b274"), Color("4f8fd0"), Color("c9503f"), Color("4fb06a"), Color("a56bd0"), Color("e08a3a"), Color("3fb5b0"), Color("d070a0")]
-
 var names := {}              # playerId -> display name
 var human_id := ""
 var u := 1.0                 # ui scale
@@ -101,18 +99,22 @@ func _roll_hint_text() -> String:
 	var m := _current_input_mode()
 	if m == "TOUCH":
 		return tr("버튼을 길게 누르면 흔들기 · 떼면 굴리기")
-	elif m == "GAMEPAD":
-		return tr("A / Space 길게 누르면 흔들기 · 놓으면 굴리기")
-	return tr("클릭 / Space 길게 누르면 흔들기 · 놓으면 굴리기")
+	var g := InputPrompt.glyph_for("confirm_btn", get_tree() if is_inside_tree() else null)
+	if m == "GAMEPAD":
+		return tr("%s 길게 누르면 흔들기 · 놓으면 굴리기") % g
+	return tr("클릭 / %s 길게 누르면 흔들기 · 놓으면 굴리기") % g
 
 
 func _proposal_hint_text() -> String:
 	var m := _current_input_mode()
 	if m == "TOUCH":
-		return T.t("[터치/슬라이더] 금액 조절   [±$5k] 미세 조절   [제안 전달] 확정")
+		return T.t("슬라이더 · ±$5K로 금액 조절 · [제안 전달] 확정")
 	elif m == "GAMEPAD":
-		return T.t("[D-패드] 프리셋 선택   [L1/R1] ±$5,000   [A] 확정   [B 취소 불가]")
-	return T.t("[마우스/슬라이더] 금액 조절   [±$5k] 미세 조절   [Enter] 확정")
+		var tab_g := InputPrompt.glyph_for("tabs", get_tree() if is_inside_tree() else null)
+		var ok_g := InputPrompt.glyph_for("confirm_btn", get_tree() if is_inside_tree() else null)
+		var b_g := InputPrompt.glyph_for("close", get_tree() if is_inside_tree() else null)
+		return T.t("D-패드 프리셋 · %s ±$5,000 · %s 확정 · %s 취소 불가") % [tab_g, ok_g, b_g]
+	return T.t("슬라이더 · ±$5K로 금액 조절 · [Enter] 확정")
 
 
 func _on_input_mode_changed(_mode: int, _dev: int) -> void:
@@ -414,18 +416,23 @@ func _nm(pid: String) -> String:
 
 
 func _fs(base: float) -> int:
-	return int(round(T.fs(base * u, 1.6)))
+	return maxi(int(T.MIN_SCREEN_PX), int(round(T.fs(base * u, 1.6))))
 
 
 func _pcolor(pid: String) -> Color:
 	if pid == human_id:
-		return PALETTE[0]
-	var idx := 1
+		return PlayerColor.HUMAN_COLOR
+	var idx := 0
 	if neg.has("claimantIds"):
-		for i in range(neg["claimantIds"].size()):
-			if neg["claimantIds"][i] == pid:
-				idx = i + 1
-	return PALETTE[1 + (idx % (PALETTE.size() - 1))] if pid != human_id else PALETTE[0]
+		var rival_i := 0
+		for cid in neg["claimantIds"]:
+			if str(cid) == human_id:
+				continue
+			if str(cid) == pid:
+				idx = rival_i
+				break
+			rival_i += 1
+	return PlayerColor.RIVAL_COLORS[idx % PlayerColor.RIVAL_COLORS.size()]
 
 
 func _clear(node: Node) -> void:
@@ -495,8 +502,8 @@ func open(ev: Dictionary) -> void:
 	var kind_text := "도박꾼들이 이 술집의 돈을 두고 다툽니다"
 	if ev["kind"] == "RAZZIA":
 		kind_text = "RAZZIA — 도박꾼은 쫓겨나고, 경찰 카드를 낸 사람들이 돈을 나눕니다"
-	var kl := W.label(kind_text, _fs(14), Color("ff7a6b") if ev["kind"] == "RAZZIA" else Color("e0d4be"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
-	kl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	var kl := W.label(KoreanWrap.wrap_text(T.t(kind_text)), _fs(14), Color("ff7a6b") if ev["kind"] == "RAZZIA" else Color("e0d4be"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
+	kl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	kl.add_theme_constant_override("outline_size", 4)
 	kl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	if not (_compact and ev["kind"] != "RAZZIA"):
@@ -611,15 +618,43 @@ func _render_rows() -> void:
 		hb.add_child(fb)
 		var nv := VBoxContainer.new()
 		nv.alignment = BoxContainer.ALIGNMENT_CENTER
-		nv.add_theme_constant_override("separation", 2)
+		nv.add_theme_constant_override("separation", 3)
+		var name_row := HBoxContainer.new()
+		name_row.add_theme_constant_override("separation", _fs(6))
 		var nm := _nm(pid) + _me_tag(pid)
-		nv.add_child(W.label(nm, _fs(20), Color("fff6e2") if (is_me or is_prop) else T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800))
+		name_row.add_child(W.label(nm, _fs(19), Color("fff6e2") if (is_me or is_prop) else T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800))
 		if is_prop:
 			var pbadge := PanelContainer.new()
-			pbadge.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-			pbadge.add_theme_stylebox_override("panel", W.sb(Color(T.GOLD, 0.18), Color(T.GOLD, 0.72), 1, 8, Vector4(7, 1, 7, 1)))
-			pbadge.add_child(W.label("★ " + T.t("제안자"), _fs(11), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800))
-			nv.add_child(pbadge)
+			pbadge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			pbadge.add_theme_stylebox_override("panel", W.sb(Color(T.GOLD, 0.18), Color(T.GOLD, 0.78), 1, 6, Vector4(6, 1, 7, 1)))
+			var pb_hb := HBoxContainer.new()
+			pb_hb.add_theme_constant_override("separation", 4)
+			var ev_ico := T.system_icon("status_event")
+			if ev_ico != null:
+				pb_hb.add_child(W.icon_rect(ev_ico, Vector2(_fs(12), _fs(12)), T.GOLD))
+			pb_hb.add_child(W.label(T.t("제안자"), _fs(12), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800))
+			pbadge.add_child(pb_hb)
+			name_row.add_child(pbadge)
+		if str(state_boss.get("id", "")) == pid and str(state_boss.get("targetBarId", "")) == str(neg.get("barId", "")) and str(neg.get("barId", "")) != "":
+			var bbadge := PanelContainer.new()
+			bbadge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			bbadge.add_theme_stylebox_override("panel", W.sb(Color("4a1014"), T.RAID_RED.lightened(0.2), 1, 6, Vector4(6, 1, 7, 1)))
+			var bb_hb := HBoxContainer.new()
+			bb_hb.add_theme_constant_override("separation", 4)
+			var b_ico := T.system_icon("status_boss")
+			if b_ico != null:
+				bb_hb.add_child(W.icon_rect(b_ico, Vector2(_fs(12), _fs(12)), Color("ffe6b8")))
+			bb_hb.add_child(W.label(T.t("보스 표적"), _fs(12), Color("ffe6b8"), "ui", HORIZONTAL_ALIGNMENT_LEFT, 800))
+			bbadge.add_child(bb_hb)
+			name_row.add_child(bbadge)
+		nv.add_child(name_row)
+		if not is_me and personalities.has(pid):
+			var tell_txt := Characters.tell_for(_nm(pid), personalities[pid])
+			if tell_txt != "":
+				var tl := W.label(tell_txt, _fs(12), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
+				tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+				tl.tooltip_text = tell_txt
+				nv.add_child(tl)
 		hb.add_child(nv)
 		var die_wrap := PanelContainer.new()
 		die_wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -687,7 +722,8 @@ func say(pid: String, situation: String, seed_n: int) -> void:
 
 func set_status(text: String) -> void:
 	_status.text = text
-	_status.add_theme_font_size_override("font_size", _fs(17))
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.add_theme_font_size_override("font_size", _fs(16))
 
 
 func set_proposal(ev: Dictionary) -> void:
@@ -751,7 +787,7 @@ func begin_duel(ev: Dictionary) -> void:
 	var v_ico_d: Texture2D = T.venue_icon(bar_id_d)
 	if v_ico_d != null:
 		hdr_row.add_child(W.icon_rect(v_ico_d, Vector2(_fs(20), _fs(20)), bar_col_d.lightened(0.3)))
-	var title := W.label("DUEL  ·  %s" % T.bar_name(bar_id_d), _fs(20), Color("fff5dc"), "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	var title := W.label("%s  ·  %s" % [tr("결투"), T.bar_name(bar_id_d)], _fs(20), Color("fff5dc"), "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
 	title.add_theme_constant_override("outline_size", 6)
 	title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	hdr_row.add_child(title)
@@ -779,10 +815,56 @@ func begin_duel(ev: Dictionary) -> void:
 
 	var tie_pill := PanelContainer.new()
 	tie_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	tie_pill.add_theme_stylebox_override("panel", W.sb(Color("1d120de0"), Color(T.GOLD, 0.45), 1, 10, Vector4(12, 2, 12, 2)))
-	var tie_notice := W.label(T.t("동점 시 도전자(%s) 승리") % _nm(ev["challengerId"]), _fs(13), Color("f0cf88"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	tie_pill.add_theme_stylebox_override("panel", W.sb(Color("1d120de0"), Color(T.GOLD, 0.45), 1, 10, Vector4(12, 3, 12, 3)))
+	var tie_notice := W.label(KoreanWrap.wrap_text(T.t("동점 시 도전자(%s) 승리") % _nm(ev["challengerId"])), _fs(13), Color("f0cf88"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
 	tie_pill.add_child(tie_notice)
 	_duel_box.add_child(tie_pill)
+
+	# Boss counter-play bounty callout when fighting the Boss on their telegraphed venue
+	var duel_boss_id := str(state_boss.get("id", ""))
+	var is_boss_counter_duel := (
+		duel_boss_id != ""
+		and (str(ev["playerA"]) == duel_boss_id or str(ev["playerB"]) == duel_boss_id)
+		and bar_id_d != ""
+		and bar_id_d == str(state_boss.get("targetBarId", ""))
+	)
+	if is_boss_counter_duel:
+		var bc_bounty := int(state_boss.get("bounty", 20000))
+		var bc_pill := PanelContainer.new()
+		bc_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		bc_pill.add_theme_stylebox_override("panel", W.sb(Color("4a1014ee"), T.RAID_RED.lightened(0.25), 2, 8, Vector4(12, 4, 12, 4)))
+		var bc_hb := HBoxContainer.new()
+		bc_hb.add_theme_constant_override("separation", 6)
+		var b_ico_d := T.system_icon("status_boss")
+		if b_ico_d != null:
+			bc_hb.add_child(W.icon_rect(b_ico_d, Vector2(_fs(16), _fs(16)), Color("ffe6b8")))
+		bc_hb.add_child(W.label(KoreanWrap.wrap_text(tr("보스 표적 결투 · 승리 시 현상금 +%s + 다음 라운드 반칙 차단") % T.money(bc_bounty)), _fs(12), Color("ffe6b8"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800))
+		bc_pill.add_child(bc_hb)
+		_duel_box.add_child(bc_pill)
+
+	# Visual die-inversion reminder on BLACKOUT_REVERSE rounds using 24px die SVGs
+	if state_headline_id == "BLACKOUT_REVERSE":
+		var inv_pill := PanelContainer.new()
+		inv_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		inv_pill.add_theme_stylebox_override("panel", W.sb(Color("1f170ee8"), Color("8a241b"), 1, 8, Vector4(12, 4, 12, 4)))
+		var inv_rtl := RichTextLabel.new()
+		inv_rtl.bbcode_enabled = true
+		inv_rtl.fit_content = true
+		inv_rtl.scroll_active = false
+		inv_rtl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		inv_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inv_rtl.add_theme_font_override("normal_font", T.font("ui", 800))
+		inv_rtl.add_theme_font_size_override("normal_font_size", _fs(13))
+		inv_rtl.add_theme_color_override("default_color", T.GOLD)
+		var dp := _fs(16)
+		inv_rtl.text = "%s  %s↔%s  %s↔%s  %s↔%s" % [
+			tr("주사위 역전"),
+			T.die_bbcode(1, dp), T.die_bbcode(6, dp),
+			T.die_bbcode(2, dp), T.die_bbcode(5, dp),
+			T.die_bbcode(3, dp), T.die_bbcode(4, dp),
+		]
+		inv_pill.add_child(inv_rtl)
+		_duel_box.add_child(inv_pill)
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", _fs(18))
 	hb.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -829,46 +911,57 @@ func begin_duel(ev: Dictionary) -> void:
 			role_box.add_child(W.icon_rect(role_icon_tex, Vector2(_fs(13), _fs(13)), role_col))
 		role_box.add_child(W.label(tr("도전자") if is_ch else tr("방어자"), _fs(12), role_col, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800))
 		if is_ch:
-			role_box.add_child(W.label("· " + tr("동점 승"), _fs(11), Color("ffe28a"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800))
+			role_box.add_child(W.label("· " + tr("동점 승"), _fs(12), Color("ffe28a"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800))
 		role_pill.add_child(role_box)
 		vb.add_child(role_pill)
-		# 0.5-second glanceable active duel modifier badges (Boss cheat / Duel relics)
+		# 0.5-second glanceable active duel modifier badges (Boss cheat / Duel relics, >= 12px, monochrome icons)
 		var mod_tags: Array = []
 		if str(state_boss.get("id", "")) == pid and int(state_boss.get("duelBonus", 0)) > 0:
-			mod_tags.append(["★ BOSS +%d" % int(state_boss["duelBonus"]), Color("ff6b5a")])
+			mod_tags.append(["BOSS +%d" % int(state_boss["duelBonus"]), Color("ff6b5a"), "status_boss"])
 		var p_rels: Array = state_relics.get(pid, []) if (state_relics.get(pid, null) is Array) else []
 		if p_rels.has("bribed_judge"):
-			mod_tags.append([tr("동점 승"), T.GOLD])
+			mod_tags.append([tr("동점 승"), T.GOLD, ""])
 		if p_rels.has("loaded_dice"):
-			mod_tags.append(["1·2→3", Color("7cc4ff")])
+			mod_tags.append(["1·2→3", Color("7cc4ff"), ""])
 		if p_rels.has("lucky_coin"):
-			mod_tags.append(["+1", T.GOLD])
+			mod_tags.append(["+1", T.GOLD, ""])
 		if p_rels.has("high_roller") and _stake >= 50000:
-			mod_tags.append(["+2", Color("ffcf5c")])
+			mod_tags.append(["+2", Color("ffcf5c"), ""])
 		if p_rels.has("double_down"):
-			mod_tags.append(["×1.5$", T.OK])
+			mod_tags.append(["×1.5$", T.OK, ""])
 		if not mod_tags.is_empty():
-			var m_row := HBoxContainer.new()
-			m_row.alignment = BoxContainer.ALIGNMENT_CENTER
-			m_row.add_theme_constant_override("separation", _fs(4))
+			var m_row := HFlowContainer.new()
+			m_row.alignment = FlowContainer.ALIGNMENT_CENTER
+			m_row.add_theme_constant_override("h_separation", _fs(4))
+			m_row.add_theme_constant_override("v_separation", 4)
 			for mt in mod_tags:
 				var mp := PanelContainer.new()
 				var mc: Color = mt[1]
-				mp.add_theme_stylebox_override("panel", W.sb(Color(mc, 0.16), Color(mc, 0.72), 1, 8, Vector4(6, 1, 6, 1)))
-				mp.add_child(W.label(str(mt[0]), _fs(11), mc, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800))
+				mp.add_theme_stylebox_override("panel", W.sb(Color(mc, 0.16), Color(mc, 0.72), 1, 8, Vector4(6, 2, 6, 2)))
+				var mhb := HBoxContainer.new()
+				mhb.add_theme_constant_override("separation", 3)
+				var ik: String = str(mt[2])
+				if ik != "" and T.system_icon(ik) != null:
+					mhb.add_child(W.icon_rect(T.system_icon(ik), Vector2(_fs(12), _fs(12)), mc))
+				mhb.add_child(W.label(str(mt[0]), _fs(12), mc, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800))
+				mp.add_child(mhb)
 				m_row.add_child(mp)
 			vb.add_child(m_row)
 		vb.add_child(W.label(_nm(pid) + (_me_tag(pid)), _fs(23 if big else 18), Color("fff6e2"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800))
-		# Visual card die pip + text badge
+		# Visual card die SVG + text badge
 		var sym_val := int(ev["symbol" + side])
 		var sym_row := HBoxContainer.new()
 		sym_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		sym_row.add_theme_constant_override("separation", _fs(6))
-		var mini_die := W.DieView.new()
-		mini_die.custom_minimum_size = Vector2(_fs(22), _fs(22))
-		mini_die.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		mini_die.value = sym_val
-		sym_row.add_child(mini_die)
+		var die_svg := T.die_icon(sym_val)
+		if die_svg != null:
+			sym_row.add_child(W.icon_rect(die_svg, Vector2(_fs(22), _fs(22)), Color.WHITE))
+		else:
+			var mini_die := W.DieView.new()
+			mini_die.custom_minimum_size = Vector2(_fs(22), _fs(22))
+			mini_die.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			mini_die.value = sym_val
+			sym_row.add_child(mini_die)
 		sym_row.add_child(W.label(T.t("카드 눈 %d") % sym_val, _fs(14), Color("dcd0b8"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
 		vb.add_child(sym_row)
 		var other_sym: int = int(ev["symbolB" if side == "A" else "symbolA"])
@@ -1105,7 +1198,7 @@ func finish_duel(ev: Dictionary) -> void:
 		lbl.add_theme_color_override("font_color", T.OK if won else T.DANGER)
 		lbl.text = T.t("▲ 승리" if won else "▼ 패배") + ("  $0" if (not won and _stake > 0) else "")
 	var who := _nm(ev["winnerId"]) + (_me_tag(ev["winnerId"]))
-	_duel_banner.text = "%s WINS THE DUEL" % who.to_upper()
+	_duel_banner.text = T.t("%s · 결투 승리!") % who.to_upper()
 	_duel_tag.text = T.t("역전승!  승률 %d%%였던 쪽이 이겼어요") % int(round(chance_w * 100.0)) if upset else (T.t("아슬아슬한 1점 차 극적 승부!") if photo_finish else (T.t("큰 판돈의 승부") if big_pot else " "))
 	var d := Settings.dur(0.7)
 	var win_lbl: Label = _verdict_a if win_side == "A" else _verdict_b
@@ -1135,6 +1228,7 @@ func finish_duel(ev: Dictionary) -> void:
 		if upset or big_pot or photo_finish:
 			_flash = 1.0
 			create_tween().tween_property(self, "_flash", 0.0, 0.8)
+			_panel_shake(Vector2(6.0, 3.0))
 		_duel_banner.pivot_offset = _duel_banner.size / 2.0
 		_duel_banner.scale = Vector2(0.6, 0.6)
 		_duel_banner.modulate.a = 0.0
@@ -1170,7 +1264,8 @@ func _bubble(pid: String, situation: String, seed_n: int, lbl: Label) -> void:
 	var text := Characters.line_for(_nm(pid), personalities[pid], situation, seed_n)
 	if text == "":
 		return
-	lbl.text = "\"%s\"" % text
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.text = KoreanWrap.wrap_text("\"%s\"" % text)
 	lbl.add_theme_color_override("font_color", T.GOLD)
 	Audio.bark(_nm(pid), situation)
 
@@ -1181,7 +1276,8 @@ func ask_continue() -> void:
 		return                                  # one confirmation prompt per duel
 	duel_phase = DuelPhase.WAITING
 	_clear(_action_box)
-	var b := W.button(tr("결과 확인 (계속)"), "primary", _fs(20), Vector2(_fs(300), _fs(52)))
+	var b := W.button(tr("결과 확인 (계속)"), "primary", _fs(18), Vector2(_fs(300), _fs(52)))
+	InputPrompt.bind_button(b, tr("결과 확인 (계속)"), "confirm_btn")
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_action_box.add_child(b)
 	b.pressed.connect(func():
@@ -1339,7 +1435,40 @@ func ask_response(view: Dictionary) -> String:
 	var duel_better := ev_duel > offer
 	_clear(_action_box)
 	set_stage(1)
-	set_status(T.t("%s 님이 내게 %s 를 제안했어요. 수락하거나, 결투로 승부를 볼 수 있습니다.") % [_nm(prop_id), T.money(offer)])
+	var prop_tell := Characters.tell_for(_nm(prop_id), personalities.get(prop_id, "")) if personalities.has(prop_id) else ""
+	var st_line := T.t("%s 님이 내게 %s 를 제안했어요. 수락하거나, 결투로 승부를 볼 수 있습니다.") % [_nm(prop_id), T.money(offer)]
+	if prop_tell != "":
+		st_line += "\n%s %s: %s" % [_nm(prop_id), tr("성향"), prop_tell]
+	set_status(st_line)
+
+	# Visual 0.2s glanceable Duel Win Odds gauge above the two decision cards
+	if Settings.beginner_hints:
+		var ob := OddsBar.new()
+		ob.u = u
+		ob.my_prob = chance
+		ob.my_label = _nm(me)
+		ob.opp_label = _nm(prop_id)
+		ob.custom_minimum_size = Vector2(0, _fs(28))
+		ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_action_box.add_child(ob)
+
+	# Boss counter-play callout when responding to the Boss on their telegraphed venue
+	var resp_boss: Dictionary = view.get("boss", state_boss) if (view.get("boss", null) is Dictionary) else state_boss
+	var cur_bar_id: String = str(n.get("barId", neg.get("barId", "")))
+	if str(resp_boss.get("id", "")) == prop_id and cur_bar_id != "" and cur_bar_id == str(resp_boss.get("targetBarId", "")):
+		var bb_amt := int(resp_boss.get("bounty", 20000))
+		var bc_box := PanelContainer.new()
+		bc_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		bc_box.add_theme_stylebox_override("panel", W.sb(Color("4a1014ee"), T.RAID_RED.lightened(0.24), 1, 8, Vector4(12, 4, 12, 4)))
+		var bc_row := HBoxContainer.new()
+		bc_row.add_theme_constant_override("separation", 6)
+		var b_ic := T.system_icon("status_boss")
+		if b_ic != null:
+			bc_row.add_child(W.icon_rect(b_ic, Vector2(_fs(15), _fs(15)), Color("ffe6b8")))
+		bc_row.add_child(W.label(KoreanWrap.wrap_text(tr("보스 표적 · 결투 승리 시 현상금 +%s + 다음 라운드 반칙 차단") % T.money(bb_amt)), _fs(12), Color("ffe6b8"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800))
+		bc_box.add_child(bc_row)
+		_action_box.add_child(bc_box)
+
 	# two big choice cards: each IS the button. A neutral note marks the one with the higher expected value (a fact from the odds, not advice).
 	var hb := HBoxContainer.new()
 	hb.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1412,7 +1541,7 @@ func ask_response(view: Dictionary) -> String:
 	if Settings.beginner_hints:
 		better_note = T.t("평균적으로는 결투가 더 유리") if duel_better else (T.t("평균적으로는 수락이 더 유리") if offer > ev_duel else "")
 	var note := W.label(((better_note + "  ·  ") if better_note != "" else "") + T.t("결투는 도박입니다. 동점이면 결투를 건 사람이 이겨요."), _fs(13), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_action_box.add_child(note)
 	# keyboard / gamepad: left-right moves between the two cards (wraps), accept / Enter chooses the focused one
 	acc.focus_neighbor_right = duel.get_path()
@@ -1505,6 +1634,7 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 	var warn := W.label("", _fs(13), T.DANGER, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
 	var amount_labels := {}
 	var reaction_labels := {}
+	var reaction_meters := {}
 	var hints := {}
 	var sliders := {}
 	var step_small := Eng.MONEY_STEP
@@ -1575,14 +1705,18 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 					_row_faces[o].emotion = face_emo
 
 			if reaction_labels.has(o) and is_instance_valid(reaction_labels[o]):
-				reaction_labels[o].text = "\"%s\"" % rx_line
+				reaction_labels[o].text = KoreanWrap.wrap_text("\"%s\"" % rx_line)
 				reaction_labels[o].add_theme_color_override("font_color", rx_col)
+			if reaction_meters.has(o) and is_instance_valid(reaction_meters[o]):
+				var mt_bar: ProgressBar = reaction_meters[o]
+				mt_bar.value = clampf(ratio * 75.0, 4.0, 100.0)
+				mt_bar.add_theme_stylebox_override("fill", W.sb(rx_col, Color(0, 0, 0, 0), 0, 4, Vector4.ZERO))
 
 			if Settings.beginner_hints:
 				var ev_disp := int(round(base_ev / float(Eng.MONEY_STEP))) * Eng.MONEY_STEP
 				var req_mult: float = 1.10 if pers == "AGGRESSIVE" else (0.95 if pers == "OPPORTUNIST" else 0.83)
 				var likely := float(a) >= base_ev * req_mult
-				hints[o].text = T.t("결투 기대값 약 %s (승률 %d%%) → %s") % [T.money(ev_disp), int(round(p_o * 100.0)), T.t("수락 가능성 높음" if likely else "결투 위험 있음")]
+				hints[o].text = KoreanWrap.wrap_text(T.t("결투 기대값 약 %s (승률 %d%%) → %s") % [T.money(ev_disp), int(round(p_o * 100.0)), T.t("수락 가능성 높음" if likely else "결투 위험 있음")])
 				hints[o].add_theme_color_override("font_color", T.OK if likely else T.DANGER)
 			else:
 				hints[o].text = ""
@@ -1614,14 +1748,21 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 		var hb := HBoxContainer.new()
 		hb.add_theme_constant_override("separation", _fs(6))
 		hb.alignment = BoxContainer.ALIGNMENT_CENTER
+		var o_sym := int(n["symbols"][o])
+		var id_row := HBoxContainer.new()
+		id_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		id_row.add_theme_constant_override("separation", 6)
+		var o_die_tex := T.die_icon(o_sym)
+		if o_die_tex != null:
+			id_row.add_child(W.icon_rect(o_die_tex, Vector2(_fs(20), _fs(20)), Color.WHITE))
+		var nm := W.label(_nm(o), _fs(16), Color("fff4dc"), "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
+		id_row.add_child(nm)
 		var p_short: String = Characters.info(personalities.get(o, "")).get("short", "") if personalities.has(o) else ""
-		var nm_txt: String = T.t("%s 눈 %d") % [_nm(o), int(n["symbols"][o])]
 		if p_short != "":
-			nm_txt += " [" + p_short + "]"
-		var nm := W.label(nm_txt, _fs(15), Color("fff4dc"), "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
-		nm.custom_minimum_size = Vector2(_fs(134), 0)
-		hb.add_child(nm)
-		var specs := [["−20k", -step_big], ["−5k", -step_small], [null, 0], ["+5k", step_small], ["+20k", step_big]]
+			var p_badge := UIBadge.make_status(p_short, "", Color("1c1915"), Color(o_col, 0.72), o_col.lightened(0.18), maxf(0.85, u * 0.9))
+			id_row.add_child(p_badge)
+		hb.add_child(id_row)
+		var specs := [["−20K", -step_big], ["−5K", -step_small], [null, 0], ["+5K", step_small], ["+20K", step_big]]
 		for sp in specs:
 			if sp[0] == null:
 				var al := W.label("", _fs(20), T.GOLD, "money", HORIZONTAL_ALIGNMENT_CENTER, 800)
@@ -1629,13 +1770,20 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 				amount_labels[o] = al
 				hb.add_child(al)
 			else:
-				var bt := W.button(sp[0], "secondary", _fs(13), Vector2(_fs(52), _fs(36)))
+				var bt := W.button(sp[0], "secondary", _fs(13), Vector2(_fs(54), 44.0))
 				var delta: int = sp[1]
 				bt.pressed.connect(func():
 					Audio.play("tick")
 					set_amt.call(o, int(alloc[o]) + delta))
 				hb.add_child(bt)
 		box.add_child(hb)
+		if personalities.has(o):
+			var o_tell := Characters.tell_for(_nm(o), personalities[o])
+			if o_tell != "":
+				var tl_o := W.label("%s: %s" % [tr("성향"), o_tell], _fs(12), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
+				tl_o.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+				tl_o.tooltip_text = o_tell
+				box.add_child(tl_o)
 		var sl := HSlider.new()
 		sl.min_value = 0
 		sl.max_value = prize
@@ -1664,10 +1812,23 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 				set_amt.call(o, int(v)))
 		sliders[o] = sl
 		box.add_child(sl)
+		# Live acceptance thermometer bar (red -> amber -> green as offer rises)
+		var meter := ProgressBar.new()
+		meter.min_value = 0.0
+		meter.max_value = 100.0
+		meter.value = 50.0
+		meter.show_percentage = false
+		meter.custom_minimum_size = Vector2(0, 6.0)
+		meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		meter.add_theme_stylebox_override("background", W.sb(Color("0a0907"), Color(T.FRAME_MUTED, 0.5), 1, 4, Vector4.ZERO))
+		reaction_meters[o] = meter
+		box.add_child(meter)
 		var rx_lbl := W.label("", _fs(13), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
+		rx_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		reaction_labels[o] = rx_lbl
 		box.add_child(rx_lbl)
 		hints[o] = W.label("", _fs(12), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
+		hints[o].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(hints[o])
 		_action_box.add_child(o_card)
 	_action_box.add_child(my_plaque)
@@ -1770,6 +1931,57 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 	_clear(_action_box)
 	_clear_split()
 	return res
+
+
+## Visual dual-sided win-probability gauge for 0.2s Accept-vs-Duel comparison.
+class OddsBar extends Control:
+	const T = preload("res://ui/tokens.gd")
+	var my_prob := 0.5
+	var my_label := ""
+	var opp_label := ""
+	var u := 1.0
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		if r.size.x < 20.0 or r.size.y < 10.0:
+			return
+		var bg := StyleBoxFlat.new()
+		bg.bg_color = Color("0c0a08")
+		bg.border_color = T.FRAME_MUTED
+		bg.set_border_width_all(1)
+		bg.set_corner_radius_all(6)
+		bg.draw(get_canvas_item(), r)
+
+		var p_me := clampf(my_prob, 0.05, 0.95)
+		var inner := r.grow(-2.0)
+		var split_x := inner.position.x + inner.size.x * p_me
+		var left_r := Rect2(inner.position.x, inner.position.y, maxf(2.0, split_x - inner.position.x - 1.0), inner.size.y)
+		var right_r := Rect2(split_x + 1.0, inner.position.y, maxf(2.0, inner.end.x - split_x - 1.0), inner.size.y)
+
+		var lsb := StyleBoxFlat.new()
+		lsb.bg_color = Color("2b5c38") if p_me >= 0.5 else Color("5c481c")
+		lsb.set_corner_radius_all(4)
+		lsb.draw(get_canvas_item(), left_r)
+
+		var rsb := StyleBoxFlat.new()
+		rsb.bg_color = Color("5e1f22")
+		rsb.set_corner_radius_all(4)
+		rsb.draw(get_canvas_item(), right_r)
+
+		# 50% center tick
+		var mid_x := inner.position.x + inner.size.x * 0.5
+		draw_line(Vector2(mid_x, inner.position.y), Vector2(mid_x, inner.end.y), Color(1, 1, 1, 0.32), 1.5)
+
+		var f := T.font("ui", 800)
+		var fs := maxi(12, int(round(T.fs(12.0 * u, 1.35))))
+		var my_pct := int(round(my_prob * 100.0))
+		var opp_pct := 100 - my_pct
+		var ltxt := "%s %d%%" % [my_label, my_pct]
+		var rtxt := "%d%% %s" % [opp_pct, opp_label]
+		T.note_text(self, fs, ltxt)
+		T.note_text(self, fs, rtxt)
+		draw_string(f, Vector2(inner.position.x + 8.0, inner.position.y + inner.size.y * 0.5 + fs * 0.35), ltxt, HORIZONTAL_ALIGNMENT_LEFT, inner.size.x * 0.5 - 12.0, fs, T.GOLD)
+		draw_string(f, Vector2(mid_x + 4.0, inner.position.y + inner.size.y * 0.5 + fs * 0.35), rtxt, HORIZONTAL_ALIGNMENT_RIGHT, inner.size.x * 0.5 - 12.0, fs, Color("ffb4ac"))
 
 
 ## Segmented bar: who gets how much of the prize.

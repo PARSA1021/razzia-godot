@@ -344,4 +344,15 @@ T = {
 "치열한 테이블": "Competitive Table",
 "고수 테이블": "Shark Table",
 "입문 테이블": "Rookie Table",
+# Negotiation & Duel UI overhaul
+"%s 길게 누르면 흔들기 · 놓으면 굴리기": "Hold %s to shake · release to roll",
+"클릭 / %s 길게 누르면 흔들기 · 놓으면 굴리기": "Hold Click / %s to shake · release to roll",
+"슬라이더 · ±$5K로 금액 조절 · [제안 전달] 확정": "Slider / ±$5K to adjust · [Send Offer] to confirm",
+"D-패드 프리셋 · %s ±$5,000 · %s 확정 · %s 취소 불가": "D-Pad presets · %s ±$5,000 · %s confirm · %s no cancel",
+"슬라이더 · ±$5K로 금액 조절 · [Enter] 확정": "Slider / ±$5K to adjust · [Enter] to confirm",
+"보스 표적": "BOSS TARGET",
+"보스 표적 결투 · 승리 시 현상금 +%s + 다음 라운드 반칙 차단": "Boss Target Duel · Win for +%s bounty + blocks next trick",
+"주사위 역전": "DICE INVERTED",
+"%s · 결투 승리!": "%s · WINS THE DUEL!",
+"보스 표적 · 결투 승리 시 현상금 +%s + 다음 라운드 반칙 차단": "Boss Target · Win duel for +%s bounty + blocks next trick",
 }
