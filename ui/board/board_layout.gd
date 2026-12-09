@@ -93,15 +93,15 @@ func _build_ui() -> void:
 	pile.count = int(disp["deck"])
 	add_child(pile)
 	stat_round = W.StatView.new()
-	stat_round.title = "ROUND"
-	stat_round.value = "00"
+	stat_round.title = tr("라운드")
+	stat_round.value = "0"
 	add_child(stat_round)
 	stat_table = W.StatView.new()
-	stat_table.title = "ON THE TABLE"
-	stat_table.short_title = "TABLE"
+	stat_table.title = tr("테이블 판돈")
+	stat_table.short_title = tr("판돈")
 	stat_table.value = "$0"
 	add_child(stat_table)
-	final_badge = W.label("FINAL ROUND", 14, Color("1a120e"), "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	final_badge = W.label(tr("최종 라운드"), 14, Color("1a120e"), "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
 	final_badge.add_theme_stylebox_override("normal", W.sb(T.GOLD, Color(0, 0, 0, 0), 0, 9, Vector4(12, 3, 12, 3)))
 	final_badge.visible = false
 	add_child(final_badge)

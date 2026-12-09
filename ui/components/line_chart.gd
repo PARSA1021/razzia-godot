@@ -162,7 +162,7 @@ func _draw() -> void:
 		var lbl_col: Color = e["col"] if (highlight_pid == "" or highlight_pid == e["pid"]) else Color(e["col"], 0.40)
 		draw_string(font, Vector2(pr.end.x + 8.0, ly + 4.5), T.ellipsize(font, nm, 13, size.x - pr.end.x - 14.0), HORIZONTAL_ALIGNMENT_LEFT, size.x - pr.end.x - 12.0, 13, lbl_col)
 
-	# Interactive tooltip for selected round cursor
+	# Interactive tooltip for selected round cursor (includes Raid / Headline event name!)
 	if selected_round_idx >= 0 and selected_round_idx < n_pts:
 		var focus_pid := highlight_pid if (highlight_pid != "" and series.has(highlight_pid)) else (human_id if series.has(human_id) else str(order[0]))
 		var arr2: Array = series.get(focus_pid, [])
@@ -170,18 +170,29 @@ func _draw() -> void:
 			var val := int(arr2[selected_round_idx])
 			var rnum2 := selected_round_idx + 1
 			var gained_v := 0
+			var ev_tags: Array = []
 			if selected_round_idx < round_meta.size():
-				rnum2 = int(round_meta[selected_round_idx].get("round", rnum2))
-				gained_v = int(round_meta[selected_round_idx].get("gained", {}).get(focus_pid, 0))
+				var rm: Dictionary = round_meta[selected_round_idx]
+				rnum2 = int(rm.get("round", rnum2))
+				gained_v = int(rm.get("gained", {}).get(focus_pid, 0))
+				if bool(rm.get("razzia", false)):
+					ev_tags.append(T.t("경찰 단속"))
+				var hl_s := str(rm.get("headline", "")).strip_edges()
+				if hl_s != "":
+					ev_tags.append(hl_s)
 			var tip := "%s · %s · %s (%s)" % [
 				T.round_label(rnum2),
 				str(names.get(focus_pid, focus_pid)),
 				T.money(val),
 				T.money_signed(gained_v) if gained_v != 0 else T.t("변동 없음"),
 			]
-			var tw := font.get_string_size(tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 18.0
+			if not ev_tags.is_empty():
+				tip += " · " + ", ".join(ev_tags)
+			var max_tw := maxf(120.0, pr.size.x)
+			var shown_tip := T.ellipsize(font, tip, 12, max_tw - 18.0)
+			var tw := minf(max_tw, font.get_string_size(shown_tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 18.0)
 			var tx := clampf(pr.position.x + pr.size.x * float(selected_round_idx) / float(maxi(1, n_pts - 1)) - tw * 0.5, pr.position.x, pr.end.x - tw)
 			var tr_r := Rect2(tx, 3.0, tw, 20.0)
 			W.sb(Color("151311f4"), T.GOLD, 1, 4, Vector4.ZERO).draw(get_canvas_item(), tr_r)
-			draw_string(font, Vector2(tr_r.position.x + 8.0, tr_r.position.y + 14.5), tip, HORIZONTAL_ALIGNMENT_LEFT, tw - 14.0, 12, T.TEXT)
+			draw_string(font, Vector2(tr_r.position.x + 8.0, tr_r.position.y + 14.5), shown_tip, HORIZONTAL_ALIGNMENT_LEFT, tw - 14.0, 12, T.TEXT)
 

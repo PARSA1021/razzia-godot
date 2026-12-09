@@ -19,8 +19,6 @@ signal closed
 signal relic_bought(relic_id: String, price: int)
 signal contraband_used(service_id: String, price: int)
 
-const DIE_FACES := ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"]
-
 var state: Dictionary = {}
 var human_id: String = "P1"
 var u: float = 1.0
@@ -66,7 +64,8 @@ func _build_ui() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = 62
 
-	_frame = ModalFrame.create(ModalFrame.SizePreset.LARGE, true)
+	_frame = ModalFrame.create(ModalFrame.SizePreset.LARGE, true, true)
+	_frame.stack_owner = self
 	_frame.close_requested.connect(_on_close_pressed)
 	add_child(_frame)
 	_frame.configure(
@@ -142,17 +141,21 @@ func _build_ui() -> void:
 	_owned_flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_frame.body_box.add_child(_owned_flow)
 
-	# --- Footer: Info note (left) + Skip prompt & single Primary button (right) ---
+	# --- Footer: Info note (left) + Secondary Skip button & single Primary CTA button (right) ---
 	var hint_lbl := W.label(
-		tr("보유 유물 가치는 게임 종료 시 100% 자산으로 자동 정산됩니다."),
+		KoreanWrap.wrap_text(tr("보유 유물 가치는 게임 종료 시 100% 자산으로 자동 정산됩니다.")),
 		int(round(maxf(12.0, 13.0 * u))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500
 	)
 	hint_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_frame.footer_left.add_child(hint_lbl)
 
-	_frame.footer_right.add_child(InputPrompt.make("skip", tr("건너뛰기"), 12))
-	_close_btn = W.button(tr("다음 라운드로 ▸"), "primary", int(round(maxf(15.0, 16.0 * u))), Vector2(190.0 * u, 46.0))
+	var skip_shop_btn := W.button(tr("건너뛰기"), "secondary", int(round(maxf(13.0, 14.0 * u))), Vector2(130.0 * u, 46.0))
+	InputPrompt.bind_button(skip_shop_btn, tr("건너뛰기"), "skip")
+	skip_shop_btn.pressed.connect(_on_close_pressed)
+	_frame.footer_right.add_child(skip_shop_btn)
+
+	_close_btn = W.button(tr("다음 라운드로 →"), "primary", int(round(maxf(15.0, 16.0 * u))), Vector2(190.0 * u, 46.0))
 	_close_btn.pressed.connect(_on_close_pressed)
 	_frame.footer_right.add_child(_close_btn)
 
@@ -186,6 +189,8 @@ func _rebuild_all_sections() -> void:
 	_rebuild_owned_strip()
 	_update_reroll_button()
 	_wire_focus_neighbors()
+	if _frame != null and is_instance_valid(_frame):
+		_frame.refresh_layout()
 
 
 func _rebuild_cards() -> void:
@@ -240,9 +245,9 @@ func _build_relic_card(item: Dictionary) -> Control:
 	head.add_child(name_lbl)
 	cv.add_child(head)
 
-	# Description (WORD_SMART, dynamic height — NEVER clipped mid-sentence!)
+	# Description (KoreanWrap + WORD_SMART, dynamic height — NEVER clipped or broken mid-word!)
 	var desc_txt: String = tr(str(item.get("desc_en" if Settings.language == "en" else "desc", "")))
-	var desc_lbl := W.label(desc_txt, int(round(maxf(14.0, 14.0 * u))), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+	var desc_lbl := W.label(KoreanWrap.wrap_text(desc_txt), int(round(maxf(14.0, 14.0 * u))), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	cv.add_child(desc_lbl)
@@ -314,23 +319,32 @@ func _rebuild_contraband() -> void:
 		top_lbl.set_fit_text(title_txt)
 		vb.add_child(top_lbl)
 
-		# Clear target card + before/after die face preview ("THE JUNGLE ⚀ → ⚂")
-		var prev_str := ""
+		# Clear target card + before/after die face preview using 24px SVG textures in RichTextLabel (ZERO broken □!)
+		var dpx := int(round(maxf(16.0, 18.0 * u)))
+		var bbcode_str := ""
 		if not used and bar_nm != "" and old_d > 0:
-			var d1: String = str(DIE_FACES[clampi(old_d, 1, 6)])
-			var d2: String = str(DIE_FACES[clampi(new_d, 1, 6)])
+			var d1_img := T.die_bbcode(old_d, dpx)
+			var d2_img := T.die_bbcode(new_d, dpx)
 			if sid == "forge_raid":
-				prev_str = "%s %s → %s %s" % [bar_nm, d1, tr("단속"), d2]
+				bbcode_str = "%s %s → %s %s" % [bar_nm, d1_img, tr("단속"), d2_img]
 			else:
-				prev_str = "%s %s → %s" % [bar_nm, d1, d2]
+				bbcode_str = "%s %s → %s" % [bar_nm, d1_img, d2_img]
 		elif not used:
-			prev_str = str(srv.get("preview", ""))
-		if prev_str != "":
-			var pv_lbl := W.label(prev_str, int(round(maxf(13.0, 13.0 * u))), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
-			pv_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			vb.add_child(pv_lbl)
+			bbcode_str = KoreanWrap.wrap_text(str(srv.get("preview", "")))
+		if bbcode_str != "":
+			var pv_rtl := RichTextLabel.new()
+			pv_rtl.bbcode_enabled = true
+			pv_rtl.fit_content = true
+			pv_rtl.scroll_active = false
+			pv_rtl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			pv_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pv_rtl.add_theme_font_override("normal_font", T.font("ui", 700))
+			pv_rtl.add_theme_font_size_override("normal_font_size", int(round(maxf(13.0, 13.0 * u))))
+			pv_rtl.add_theme_color_override("default_color", T.GOLD)
+			pv_rtl.text = bbcode_str
+			vb.add_child(pv_rtl)
 
-		var dl := W.label(desc_txt, int(round(maxf(12.0, 12.0 * u))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+		var dl := W.label(KoreanWrap.wrap_text(desc_txt), int(round(maxf(12.0, 12.0 * u))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
 		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		dl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		vb.add_child(dl)
@@ -358,10 +372,10 @@ func _rebuild_owned_strip() -> void:
 		_pending_sell_id = ""
 		_owned_confirm_lbl.text = ""
 		return
-	_owned_toggle_btn.text = (tr("보유 유물 (%d) ▾") if _owned_expanded else tr("보유 유물 (%d) ▸")) % owned.size()
+	_owned_toggle_btn.text = (tr("보유 유물 (%d) ▼") if _owned_expanded else tr("보유 유물 (%d) ▶")) % owned.size()
 	if _pending_sell_id != "":
 		var sv := RelicManager.sell_price(_pending_sell_id)
-		_owned_confirm_lbl.text = tr("'%s'을(를) %s에 매각할까요? 한 번 더 누르면 확정됩니다.") % [RelicManager.display_name(_pending_sell_id), T.money(sv)]
+		_owned_confirm_lbl.text = KoreanWrap.wrap_text(tr("'%s'을(를) %s에 매각할까요? 한 번 더 누르면 확정됩니다.") % [RelicManager.display_name(_pending_sell_id), T.money(sv)])
 	else:
 		_owned_confirm_lbl.text = ""
 
@@ -384,6 +398,8 @@ func _rebuild_owned_strip() -> void:
 		row.add_child(sell_btn)
 		item_box.add_child(row)
 		_owned_flow.add_child(item_box)
+	if _frame != null and is_instance_valid(_frame):
+		_frame.refresh_layout()
 
 
 func _on_sell_clicked(rid: String) -> void:

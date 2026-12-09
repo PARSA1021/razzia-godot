@@ -7,15 +7,15 @@ const T = preload("res://ui/tokens.gd")
 
 const HUMAN_COLOR := Color("f0c869")  # Signature Gold (always human)
 
-## 7 distinct rival hues (separated in hue + luminance for Protan/Deutan/Tritan safety)
+## 7 widely-separated rival hues (clear contrast between Vito/Mack and Rosie/Lola, CVD-checked)
 const RIVAL_COLORS := [
-	Color("3ea6e8"),  # Sky Blue
-	Color("e86a8a"),  # Rose Coral
-	Color("3cd0a8"),  # Lagoon Mint
-	Color("b982f5"),  # Soft Violet
-	Color("f29849"),  # Warm Apricot
-	Color("82c95a"),  # Sage Lime
-	Color("6ec6db"),  # Ice Cyan
+	Color("3b82f6"),  # Cobalt Blue (Vito)
+	Color("f43f5e"),  # Crimson Rose (Lola)
+	Color("22c55e"),  # Emerald Green (Mack)
+	Color("c084fc"),  # Bright Lavender (Dutch)
+	Color("fb923c"),  # Vivid Tangerine (Rosie)
+	Color("2dd4bf"),  # Turquoise Cyan (Sal)
+	Color("e879f9"),  # Fuchsia Orchid (Nico)
 ]
 
 ## Marker shape indices for grayscale / CVD distinction on line charts

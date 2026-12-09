@@ -146,10 +146,10 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 		Settings.headline_auto_close = i == 0
 		Settings.save_settings(), int(14 * u))))
 
-	var adv_toggle := W.button(T.t("세부 조정 펼치기 ▾"), "ghost", int(13 * u), Vector2(0, 32 * u))
+	var adv_toggle := W.button(T.t("세부 조정 펼치기 ▼"), "ghost", int(13 * u), Vector2(0, 32 * u))
 	adv_toggle.pressed.connect(func():
 		adv_box.visible = not adv_box.visible
-		adv_toggle.text = T.t("세부 조정 접기 ▴") if adv_box.visible else T.t("세부 조정 펼치기 ▾"))
+		adv_toggle.text = T.t("세부 조정 접기 ▲") if adv_box.visible else T.t("세부 조정 펼치기 ▼"))
 	g.add_child(adv_toggle)
 	g.add_child(adv_box)
 

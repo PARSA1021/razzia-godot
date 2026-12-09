@@ -166,13 +166,15 @@ func _show_round_result(ev: Dictionary) -> void:
 			printerr("SETTLEMENT MISMATCH ", pid, " ", sums.get(pid, 0), " vs ", ev["gained"].get(pid, 0))
 
 	var sc := u * Settings.ui_scale
-	var frame := ModalFrame.create(ModalFrame.SizePreset.LARGE, false)
+	var frame := ModalFrame.create(ModalFrame.SizePreset.LARGE, false, false)
 	modal_layer.add_child(frame)
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_STOP
-	frame.configure(tr("라운드 정산"), T.round_label(int(ev["round"])), u)
+	var rnd_lbl := T.round_label(int(ev["round"]))
+	var note := _my_round_note(ev)
+	frame.configure("%s · %s" % [tr("라운드 정산"), rnd_lbl], note, u)
 
-	# --- Hero: My Balance Before -> After + Rank Delta ---
-	var hero_counter: MoneyLabel = null
+	# --- Header Summary: Balance "$0 → $20,000 (+$20,000)" + Rank Delta INSIDE Header (never floating outside!) ---
+	var hero_counter: Label = null
 	var my_before := 0
 	var my_after := 0
 	if human_id != "":
@@ -182,39 +184,18 @@ func _show_round_result(ev: Dictionary) -> void:
 		var r_before := _player_rank_in(prev_money, human_id)
 		var r_after := _player_rank_in(ev["money"], human_id)
 
-		var hero := PanelContainer.new()
-		hero.add_theme_stylebox_override("panel", W.sb(Color("191612"), T.GOLD if my_gain > 0 else T.FRAME_MUTED, 1, 6, Vector4(16, 10, 16, 10)))
-		var hrow := HBoxContainer.new()
-		hrow.add_theme_constant_override("separation", int(round(14.0 * sc)))
-		hero.add_child(hrow)
-
-		var bal_col := VBoxContainer.new()
-		bal_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bal_col.add_theme_constant_override("separation", 2)
 		var bal_line := HBoxContainer.new()
 		bal_line.add_theme_constant_override("separation", 8)
-		bal_line.add_child(W.label(tr("내 잔액"), int(round(maxf(14.0, 15.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700))
-		bal_line.add_child(W.label("%s  →" % T.money(my_before), int(round(maxf(18.0, 20.0 * sc))), T.TEXT_DIM, "money", HORIZONTAL_ALIGNMENT_LEFT, 700))
-		hero_counter = MoneyLabel.new()
-		hero_counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		hero_counter.preferred_px = int(round(maxf(22.0, 26.0 * sc)))
-		hero_counter.min_px = 16
-		hero_counter.set_money_value(my_after, MoneyLabel.Role.ACCENT if my_gain > 0 else MoneyLabel.Role.BALANCE, false, false)
+		bal_line.add_child(W.label(tr("내 잔액"), int(round(maxf(13.0, 14.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700))
+		hero_counter = W.label(
+			"%s → %s" % [T.money(my_before), T.money(my_after)],
+			int(round(maxf(17.0, 20.0 * sc))),
+			T.GOLD if my_gain > 0 else T.TEXT, "money", HORIZONTAL_ALIGNMENT_LEFT, 800
+		)
 		bal_line.add_child(hero_counter)
 		if my_gain > 0:
-			var g_ml := MoneyLabel.new()
-			g_ml.preferred_px = int(round(maxf(16.0, 18.0 * sc)))
-			g_ml.min_px = 13
-			g_ml.set_money_value(my_gain, MoneyLabel.Role.GAIN, true, false)
-			bal_line.add_child(g_ml)
-		bal_col.add_child(bal_line)
-
-		var note := _my_round_note(ev)
-		if note != "":
-			var nl := W.label(note, int(round(maxf(13.0, 14.0 * sc))), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
-			nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			bal_col.add_child(nl)
-		hrow.add_child(bal_col)
+			bal_line.add_child(W.label("(%s)" % T.money_signed(my_gain), int(round(maxf(14.0, 16.0 * sc))), T.OK, "money", HORIZONTAL_ALIGNMENT_LEFT, 700))
+		frame.title_col.add_child(bal_line)
 
 		var rank_col := VBoxContainer.new()
 		rank_col.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -222,18 +203,17 @@ func _show_round_result(ev: Dictionary) -> void:
 		var delta_col := T.OK if r_after < r_before else (T.DANGER if r_after > r_before else T.TEXT_DIM)
 		rank_col.add_child(W.label(tr("내 순위"), int(round(maxf(12.0, 12.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_RIGHT, 600))
 		rank_col.add_child(W.label(delta_txt, int(round(maxf(16.0, 18.0 * sc))), delta_col, "title", HORIZONTAL_ALIGNMENT_RIGHT, 800))
-		hrow.add_child(rank_col)
-		frame.body_box.add_child(hero)
+		frame.header_right.add_child(rank_col)
 
-	# --- 2-Column Content: Left = Income Breakdown, Right = Player Standings ---
+	# --- 2-Column Content: Left = Income Breakdown (ratio 5), Right = Player Standings (ratio 6) ---
 	var cols: BoxContainer = HBoxContainer.new() if landscape else VBoxContainer.new()
-	cols.add_theme_constant_override("separation", int(round(18.0 * sc)))
+	cols.add_theme_constant_override("separation", int(round(16.0 * sc)))
 	cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	frame.body_box.add_child(cols)
 
 	var left_vb := VBoxContainer.new()
 	left_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_vb.size_flags_stretch_ratio = 1.15
+	left_vb.size_flags_stretch_ratio = 5.0
 	left_vb.add_theme_constant_override("separation", 6)
 	cols.add_child(left_vb)
 
@@ -242,6 +222,7 @@ func _show_round_result(ev: Dictionary) -> void:
 
 	var right_vb := VBoxContainer.new()
 	right_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_vb.size_flags_stretch_ratio = 6.0
 	right_vb.add_theme_constant_override("separation", 6)
 	cols.add_child(right_vb)
 
@@ -262,7 +243,7 @@ func _show_round_result(ev: Dictionary) -> void:
 	left_vb.add_child(W.rule(sc, 1))
 
 	var any_income := false
-	# Venue income rows (1 row = 1 award, never splits name & money across lines)
+	# Aggregate venue income by (bar_id, pid) — EXACT same grouping rule as _my_round_note!
 	for id in bar_order:
 		var rsn := str(_round_reason.get(id, ""))
 		var src_icon := "src_solo"
@@ -272,12 +253,15 @@ func _show_round_result(ev: Dictionary) -> void:
 			src_icon = "src_duel"
 		for r in ranked:
 			var pid := str(r["playerId"])
+			var bar_sum := 0
 			for a in _round_awards.get(pid, []):
-				if str(a.get("bar", "")) == id and int(a["amount"]) > 0:
-					any_income = true
-					left_vb.add_child(_income_row(src_icon, "%s · %s" % [T.bar_name(id), tr(rsn) if rsn != "" else tr("배당")], pid, int(a["amount"]), sc))
+				if str(a.get("bar", "")) == id:
+					bar_sum += int(a["amount"])
+			if bar_sum > 0:
+				any_income = true
+				left_vb.add_child(_income_row(src_icon, "%s · %s" % [T.bar_name(id), tr(rsn) if rsn != "" else tr("배당")], pid, bar_sum, sc))
 
-	# Relic bonus rows (uses exact RelicManager.display_name — ZERO "유물 모드 [경제]"!)
+	# Relic bonus rows (grouped by player + relic name, uses exact RelicManager.display_name)
 	for r in ranked:
 		var pid := str(r["playerId"])
 		for ra in _round_relic_awards.get(pid, []):
@@ -315,8 +299,8 @@ func _show_round_result(ev: Dictionary) -> void:
 		var m := int(r["money"])
 		var row_wrap := PanelContainer.new()
 		var bg := Color("241e12") if is_me else Color(0, 0, 0, 0)
-		var bd := Color(T.GOLD, 0.45) if is_me else Color(0, 0, 0, 0)
-		row_wrap.add_theme_stylebox_override("panel", W.sb(bg, bd, 1 if is_me else 0, 4, Vector4(6, 4, 6, 4)))
+		var bd := Color(T.GOLD, 0.55) if is_me else Color(0, 0, 0, 0)
+		row_wrap.add_theme_stylebox_override("panel", W.sb(bg, bd, 1 if is_me else 0, 5, Vector4(8, 6, 8, 6)))
 
 		var hb := HBoxContainer.new()
 		hb.add_theme_constant_override("separation", 8)
@@ -368,24 +352,25 @@ func _show_round_result(ev: Dictionary) -> void:
 		hb.add_child(t_ml)
 		right_vb.add_child(row_wrap)
 
-	# --- Footer: Secondary "테이블 보기" hold peek (left) + Single Primary CTA (right) ---
-	var peek_btn := W.button(tr("테이블 보기"), "secondary", int(round(maxf(13.0, 14.0 * sc))), Vector2(130.0 * sc, 46.0))
-	peek_btn.button_down.connect(func(): frame.modulate.a = 0.04)
-	peek_btn.button_up.connect(func(): frame.modulate.a = 1.0)
+	# --- Footer: Secondary "테이블 보기 [Tab]" (input prompt INSIDE button) + Single Primary CTA (right) ---
+	var peek_btn := W.button(tr("테이블 보기"), "secondary", int(round(maxf(13.0, 14.0 * sc))), Vector2(160.0 * sc, 46.0))
+	InputPrompt.bind_button(peek_btn, tr("테이블 보기"), "peek")
+	peek_btn.button_down.connect(func(): frame.set_peek_hidden(true))
+	peek_btn.button_up.connect(func(): frame.set_peek_hidden(false))
 	frame.footer_left.add_child(peek_btn)
-	frame.footer_left.add_child(InputPrompt.make("peek", tr("누르고 보기"), 12))
 
 	var is_relic: bool = RelicManager.is_relic_mode(state) and not bool(ev.get("finalRound", false))
-	var btn_txt := tr("최종 결과 ▸") if bool(ev.get("finalRound", false)) else (tr("암시장 방문 ▸") if is_relic else tr("다음 라운드로 ▸"))
+	var btn_txt := tr("최종 결과 →") if bool(ev.get("finalRound", false)) else (tr("암시장 방문 →") if is_relic else tr("다음 라운드로 →"))
 	var btn := W.button(btn_txt, "primary", int(round(maxf(16.0, 17.0 * sc))), Vector2(210.0 * sc, 48.0))
 	frame.footer_right.add_child(btn)
+	frame.refresh_layout()
 
 	# Balance count-up animation (skipped under reduce_motion / skip)
 	if hero_counter != null and my_after > my_before and not skip and not Settings.reduce_motion and not bot.is_valid():
 		var tw := create_tween()
 		tw.tween_method(func(v: float):
 			if is_instance_valid(hero_counter):
-				hero_counter.set_money_value(int(round(v)), MoneyLabel.Role.ACCENT, false, false),
+				hero_counter.text = "%s → %s" % [T.money(my_before), T.money(int(round(v)))],
 			float(my_before), float(my_after), Settings.dur(0.45)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 	result_board_shown.emit()
@@ -486,15 +471,12 @@ func _ev_game_ended(ev: Dictionary) -> void:
 	_now("")
 
 	var sc := u * Settings.ui_scale
-	var frame := ModalFrame.create(ModalFrame.SizePreset.MEDIUM, false)
+	var frame := ModalFrame.create(ModalFrame.SizePreset.MEDIUM, false, false)
 	modal_layer.add_child(frame)
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_STOP
 
-	var title_txt := tr("공동 1위!") if shared_win else (tr("승리!") if i_won else tr("패배"))
-	var sub_txt := tr("%d라운드 · 최종 정산") % int(state["round"])
-	frame.configure(title_txt, sub_txt, u)
-
-	# Win / Loss themed headline banner (particle-free Korean grammar)
+	# Compute human rank + particle-free gap sentence first so Header displays clear Win / Loss / Rank title
+	var my_rank := 1
 	var gap_text := ""
 	if human_id != "" and ranked.size() >= 2:
 		var my_entry: Dictionary = ranked[0]
@@ -502,7 +484,8 @@ func _ev_game_ended(ev: Dictionary) -> void:
 			if str(r["playerId"]) == human_id:
 				my_entry = r
 				break
-		if int(my_entry["rank"]) == 1:
+		my_rank = int(my_entry["rank"])
+		if my_rank == 1:
 			if shared_win:
 				gap_text = tr("최고 자산 동률로 공동 1위를 차지했습니다!")
 			else:
@@ -514,26 +497,35 @@ func _ev_game_ended(ev: Dictionary) -> void:
 			var diff := int(r1["money"]) - int(my_entry["money"])
 			gap_text = tr("1위 %s보다 %s 뒤처짐") % [_nm(r1["playerId"]), T.money(diff)]
 
+	var title_txt := tr("공동 1위!") if shared_win else (tr("승리!") if i_won else (tr("%d위 · 아쉬운 패배") % my_rank))
+	var sub_txt := tr("%d라운드 · 최종 정산") % int(state["round"])
+	if gap_text != "":
+		sub_txt += "  ·  " + gap_text
+	frame.configure(title_txt, sub_txt, u)
+
 	if i_won:
 		var news := PanelContainer.new()
 		news.add_theme_stylebox_override("panel", W.sb(Color("221b0e"), T.GOLD, 1, 6, Vector4(14, 10, 14, 10)))
 		var nv := VBoxContainer.new()
 		nv.add_theme_constant_override("separation", 4)
 		news.add_child(nv)
-		var front_hl := W.label(tr("%s, 시카고 밤거리를 장악하다") % _nm(human_id), int(round(maxf(17.0, 19.0 * sc))), T.GOLD, "display", HORIZONTAL_ALIGNMENT_CENTER, 800)
+		var front_hl := W.label(KoreanWrap.wrap_text(tr("%s, 시카고 밤거리를 장악하다") % _nm(human_id)), int(round(maxf(17.0, 19.0 * sc))), T.GOLD, "display", HORIZONTAL_ALIGNMENT_CENTER, 800)
 		front_hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nv.add_child(front_hl)
-		if gap_text != "":
-			nv.add_child(W.label(gap_text, int(round(maxf(13.0, 14.0 * sc))), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600))
 		frame.body_box.add_child(news)
 	else:
-		if gap_text != "":
-			frame.body_box.add_child(W.label(gap_text, int(round(maxf(14.0, 15.0 * sc))), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
-		var tip := W.label(tr("팁: 판돈이 큰 술집에 경찰 단속을 노리거나 초반 연줄 유물로 이자를 키워보세요."), int(round(maxf(12.0, 13.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 500)
+		# Calm, readable loss panel with next-game tip
+		var loss_box := PanelContainer.new()
+		loss_box.add_theme_stylebox_override("panel", W.sb(Color("15171c"), Color("4a5568"), 1, 6, Vector4(14, 10, 14, 10)))
+		var lv := VBoxContainer.new()
+		lv.add_theme_constant_override("separation", 4)
+		loss_box.add_child(lv)
+		var tip := W.label(KoreanWrap.wrap_text(tr("팁: 판돈이 큰 술집에 경찰 단속을 노리거나 초반 연줄 유물로 이자를 키워보세요.")), int(round(maxf(13.0, 13.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
 		tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		frame.body_box.add_child(tip)
+		lv.add_child(tip)
+		frame.body_box.add_child(loss_box)
 
-	# My Final Asset Breakdown: Cash + Relic Valuation = Final Total
+	# My Final Asset Breakdown: Cash + Relic Valuation (cream balance color, NEVER green!) = Final Total
 	if human_id != "":
 		var my_assets := RelicManager.compute_final_assets(state, human_id)
 		var asset_box := PanelContainer.new()
@@ -545,7 +537,7 @@ func _ev_game_ended(ev: Dictionary) -> void:
 		arow.add_child(W.label(tr("현금 %s") % T.money(int(my_assets["cash"])), int(round(maxf(13.0, 14.0 * sc))), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600))
 		if int(my_assets["relic_value"]) > 0 or RelicManager.is_relic_mode(state):
 			arow.add_child(W.label("+", int(round(maxf(13.0, 14.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
-			arow.add_child(W.label(tr("유물 평가액 %s") % T.money(int(my_assets["relic_value"])), int(round(maxf(13.0, 14.0 * sc))), T.OK, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
+			arow.add_child(W.label(tr("유물 평가액 %s") % T.money(int(my_assets["relic_value"])), int(round(maxf(13.0, 14.0 * sc))), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
 		arow.add_child(W.label("=", int(round(maxf(14.0, 15.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
 		var tot_ml := MoneyLabel.new()
 		tot_ml.preferred_px = int(round(maxf(18.0, 20.0 * sc)))
@@ -624,7 +616,9 @@ func _ev_game_ended(ev: Dictionary) -> void:
 		ach.add_theme_constant_override("separation", 2)
 		ach.add_child(W.label(tr("새 업적 달성!"), int(round(maxf(15.0, 16.0 * sc))), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800))
 		for id in new_achievements:
-			ach.add_child(W.label("%s — %s" % [tr(Records.ACHIEVEMENTS[id][0]), tr(Records.ACHIEVEMENTS[id][1])], int(round(maxf(13.0, 14.0 * sc))), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600))
+			var ach_lbl := W.label(KoreanWrap.wrap_text("%s — %s" % [tr(Records.ACHIEVEMENTS[id][0]), tr(Records.ACHIEVEMENTS[id][1])]), int(round(maxf(13.0, 14.0 * sc))), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
+			ach_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			ach.add_child(ach_lbl)
 		frame.body_box.add_child(ach)
 		get_tree().create_timer(1.0, true, false, true).timeout.connect(func(): Audio.play("achieve"))
 
@@ -639,6 +633,7 @@ func _ev_game_ended(ev: Dictionary) -> void:
 	frame.footer_left.add_child(sum_btn)
 	frame.footer_left.add_child(menu_btn)
 	frame.footer_right.add_child(again_btn)
+	frame.refresh_layout()
 
 	# Wire gamepad horizontal focus across all 3 footer buttons (Result -> Summary -> Rematch in <= 3 presses!)
 	sum_btn.focus_neighbor_right = sum_btn.get_path_to(menu_btn)

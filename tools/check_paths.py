@@ -82,6 +82,7 @@ DYNAMIC = {
     "res://assets/art/bars/%s.jpg": (BARS, False),
     "res://assets/art/cards/zocker_%s.jpg": (BARS, False),
     "res://assets/art/cards/razzia_%s.jpg": (BARS, False),
+    "res://assets/icons/dice/die_%d.svg": ([1, 2, 3, 4, 5, 6], False),
     "res://assets/characters/%s.png": (AI_NAMES, False),
     "res://assets/characters_full/%s.png": (AI_NAMES, False),
     "res://assets/audio/barks/%s_%s": ([], True),

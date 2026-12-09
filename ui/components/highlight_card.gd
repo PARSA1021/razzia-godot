@@ -16,9 +16,10 @@ static func make(icon_key: String, title_txt: String, big_val: String, detail_tx
 
 func setup(icon_key: String, title_txt: String, big_val: String, detail_txt: String, accent: Color, avatar_info: Dictionary, u: float) -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var sb := W.sb(Color("171513"), T.FRAME_MUTED, 1, 6, Vector4(14, 10, 14, 10))
+	var is_neutral := accent.is_equal_approx(T.FRAME_MUTED)
+	var val_col := T.TEXT if is_neutral else accent
+	var sb := W.sb(Color("171513"), accent, 1, 6, Vector4(14, 10, 14, 10))
 	sb.border_width_left = 3
-	sb.border_color = accent
 	add_theme_stylebox_override("panel", sb)
 
 	var vb := VBoxContainer.new()
@@ -31,7 +32,7 @@ func setup(icon_key: String, title_txt: String, big_val: String, detail_txt: Str
 
 	var tex := T.system_icon(icon_key)
 	if tex != null:
-		hdr.add_child(W.icon_rect(tex, Vector2(18.0 * u, 18.0 * u), accent))
+		hdr.add_child(W.icon_rect(tex, Vector2(18.0 * u, 18.0 * u), T.TEXT_DIM if is_neutral else accent))
 
 	var tl := W.label(title_txt, int(round(maxf(12.0, 13.0 * u))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -54,22 +55,22 @@ func setup(icon_key: String, title_txt: String, big_val: String, detail_txt: Str
 			face.custom_minimum_size = Vector2(34.0 * u, 34.0 * u)
 			mid.add_child(face)
 
-	var val_col := VBoxContainer.new()
-	val_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	val_col.add_theme_constant_override("separation", 2)
-	mid.add_child(val_col)
+	var val_col_vb := VBoxContainer.new()
+	val_col_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	val_col_vb.add_theme_constant_override("separation", 2)
+	mid.add_child(val_col_vb)
 
 	var vl := AutoFitLabel.new()
 	vl.font_kind = "money"
 	vl.font_weight = 800
 	vl.preferred_px = int(round(maxf(18.0, 21.0 * u)))
 	vl.min_px = 13
-	vl.add_theme_color_override("font_color", accent)
+	vl.add_theme_color_override("font_color", val_col)
 	vl.set_fit_text(big_val)
-	val_col.add_child(vl)
+	val_col_vb.add_child(vl)
 
 	if detail_txt != "":
-		var dl := W.label(detail_txt, int(round(maxf(12.0, 13.0 * u))), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
+		var dl := W.label(KoreanWrap.wrap_text(detail_txt), int(round(maxf(12.0, 13.0 * u))), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
 		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		val_col.add_child(dl)
+		val_col_vb.add_child(dl)
 

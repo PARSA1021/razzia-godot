@@ -1,11 +1,14 @@
 extends Control
 class_name ModalFrame
 ## Unified Modal Shell for all 6 Razzia modal/overlay screens:
-## - 2 standardized widths: LARGE (80% viewport, max 1100px) / MEDIUM (60% viewport, max 820px)
-## - Height: fits content up to 90% of viewport height (respecting safe area + 24px margin); ONLY body scrolls.
-## - Uniform full-viewport scrim rgba(0, 0, 0, 0.6) at high z_index (60+) covering every table card & hand.
-## - Fixed structure: [Header: Title + Subtitle + HeaderToastSlot + Icon Close + InputPrompt] [Scrollable Body] [Footer: Left Secondary · Right Primary].
-## - 0.2s open/close animation (fade-only when Settings.reduce_motion is true).
+## ModalLayer (CanvasLayer, layer = 10) -> Overlay -> Scrim + SafeArea -> Center -> Frame (clip_contents = true)
+##   -> Layout (VBoxContainer): Header | HeaderToastSlot | HeaderSep | Body (ScrollContainer) -> Content | FooterSep | Footer
+##
+## Key guarantees:
+## - ZERO intermediate non-Container wrapper around Body: Body (ScrollContainer) sits directly in Layout.
+## - Body.custom_minimum_size.y is computed directly from Content.get_combined_minimum_size().y capped at
+##   (90% viewport height - chrome) and recomputed on Content/viewport changes so Frame NEVER collapses or leaks.
+## - Registers with ModalStack autoload so only the top modal + one scrim are visible at any time.
 
 const T = preload("res://ui/tokens.gd")
 const W = preload("res://ui/widgets.gd")
@@ -19,64 +22,163 @@ signal tab_step(delta: int)
 
 @export var size_preset: SizePreset = SizePreset.LARGE
 @export var allow_cancel_close: bool = true
+@export var show_close_button: bool = true
 @export var cream_newspaper_style: bool = false
+@export var manage_stack: bool = true
 
-@onready var scrim: ColorRect = $Scrim
-@onready var safe_margin: MarginContainer = $SafeMargin
-@onready var center_box: CenterContainer = $SafeMargin/Center
-@onready var panel: PanelContainer = $SafeMargin/Center/Panel
-@onready var header_row: HBoxContainer = $SafeMargin/Center/Panel/Root/Header
-@onready var title_label: Label = $SafeMargin/Center/Panel/Root/Header/TitleCol/Title
-@onready var subtitle_label: Label = $SafeMargin/Center/Panel/Root/Header/TitleCol/Subtitle
-@onready var header_right: HBoxContainer = $SafeMargin/Center/Panel/Root/Header/RightSlot
-@onready var header_toast_slot: VBoxContainer = $SafeMargin/Center/Panel/Root/HeaderToastSlot
-@onready var close_btn: Button = $SafeMargin/Center/Panel/Root/Header/CloseWrap/CloseBtn
-@onready var close_prompt_host: Control = $SafeMargin/Center/Panel/Root/Header/CloseWrap/PromptHost
-@onready var body_scroll: ScrollContainer = $SafeMargin/Center/Panel/Root/BodyWrap/BodyScroll
-@onready var body_box: VBoxContainer = $SafeMargin/Center/Panel/Root/BodyWrap/BodyScroll/Body
-@onready var scroll_fade: ColorRect = $SafeMargin/Center/Panel/Root/BodyWrap/ScrollFade
-@onready var footer_rule: ColorRect = $SafeMargin/Center/Panel/Root/FooterRule
-@onready var footer_row: HBoxContainer = $SafeMargin/Center/Panel/Root/Footer
-@onready var footer_left: HBoxContainer = $SafeMargin/Center/Panel/Root/Footer/LeftActions
-@onready var footer_right: HBoxContainer = $SafeMargin/Center/Panel/Root/Footer/RightActions
+@onready var modal_layer: CanvasLayer = $ModalLayer
+@onready var overlay: Control = $ModalLayer/Overlay
+@onready var scrim: ColorRect = $ModalLayer/Overlay/Scrim
+@onready var safe_margin: MarginContainer = $ModalLayer/Overlay/SafeArea
+@onready var center_box: CenterContainer = $ModalLayer/Overlay/SafeArea/Center
+@onready var panel: PanelContainer = $ModalLayer/Overlay/SafeArea/Center/Frame
+@onready var layout_box: VBoxContainer = $ModalLayer/Overlay/SafeArea/Center/Frame/Layout
+@onready var header_row: HBoxContainer = $ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Header
+@onready var title_col: VBoxContainer = $ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Header/TitleCol
+@onready var title_label: Label = $ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Header/TitleCol/Title
+@onready var subtitle_label: Label = $ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Header/TitleCol/Subtitle
+@onready var header_right: HBoxContainer = $ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Header/RightSlot
+@onready var close_wrap: HBoxContainer = $ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Header/CloseWrap
+@onready var close_btn: Button = $ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Header/CloseWrap/CloseBtn
+@onready var close_prompt_host: Control = $ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Header/CloseWrap/PromptHost
+@onready var header_toast_slot: VBoxContainer = $ModalLayer/Overlay/SafeArea/Center/Frame/Layout/HeaderToastSlot
+@onready var header_sep: HSeparator = $ModalLayer/Overlay/SafeArea/Center/Frame/Layout/HeaderSep
+@onready var body_scroll: ScrollContainer = $ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Body
+@onready var body_box: VBoxContainer = $ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Body/Content
+@onready var footer_sep: HSeparator = $ModalLayer/Overlay/SafeArea/Center/Frame/Layout/FooterSep
+@onready var footer_row: HBoxContainer = $ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Footer
+@onready var footer_left: HBoxContainer = $ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Footer/LeftActions
+@onready var footer_right: HBoxContainer = $ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Footer/RightActions
 
+var stack_owner: Control = null
 var _closing := false
 var _u := 1.0
+var _fit_queued := false
+var _last_body_h := -1.0
 
 
-static func create(p_size: SizePreset = SizePreset.LARGE, p_allow_close: bool = true) -> ModalFrame:
+static func create(p_size: SizePreset = SizePreset.LARGE, p_allow_close: bool = true, p_show_close_btn: bool = true) -> ModalFrame:
 	var mf: ModalFrame = preload("res://ui/components/ModalFrame.tscn").instantiate()
 	mf.size_preset = p_size
 	mf.allow_cancel_close = p_allow_close
+	mf.show_close_button = p_show_close_btn and p_allow_close
 	return mf
 
 
 func _ready() -> void:
 	if theme == null:
 		theme = T.app_theme()
-	z_index = 62
+	overlay.theme = theme
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scrim.color = Color(0.0, 0.0, 0.0, 0.60)
+	panel.clip_contents = true
+	body_scroll.clip_contents = true
+	body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_to_group("active_modals")
 	_apply_panel_style()
-	close_btn.visible = allow_cancel_close
-	close_prompt_host.visible = allow_cancel_close
-	if allow_cancel_close:
+	_setup_close_controls()
+
+	body_box.resized.connect(_schedule_fit)
+	body_box.minimum_size_changed.connect(_schedule_fit)
+	header_row.minimum_size_changed.connect(_schedule_fit)
+	footer_row.minimum_size_changed.connect(_schedule_fit)
+	header_toast_slot.child_order_changed.connect(_on_toast_slot_changed)
+	var vp := get_viewport()
+	if vp != null and not vp.size_changed.is_connected(_schedule_fit):
+		vp.size_changed.connect(_schedule_fit)
+
+	if manage_stack:
+		var ms := _modal_stack()
+		if ms != null:
+			ms.call("push", stack_owner if stack_owner != null else self)
+
+	modal_layer.visible = is_visible_in_tree()
+	_fit_to_viewport()
+	_schedule_fit()
+	_play_open_anim()
+
+
+func _exit_tree() -> void:
+	if manage_stack:
+		var ms := _modal_stack()
+		if ms != null:
+			ms.call("pop", stack_owner if stack_owner != null else self)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and is_node_ready() and modal_layer != null:
+		modal_layer.visible = is_visible_in_tree()
+		if modal_layer.visible:
+			_schedule_fit()
+
+
+func _modal_stack() -> Node:
+	return get_tree().root.get_node_or_null("ModalStack") if is_inside_tree() else null
+
+
+func _setup_close_controls() -> void:
+	var vis := allow_cancel_close and show_close_button
+	close_wrap.visible = vis
+	close_btn.visible = vis
+	close_prompt_host.visible = vis
+	if vis:
 		close_btn.icon = T.system_icon("close")
 		close_btn.text = ""
+		close_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		close_btn.expand_icon = true
 		close_btn.tooltip_text = T.t("닫기")
 		W.set_kind(close_btn, "secondary", 14)
+		# Give the 24px monochrome close icon generous room inside the 44x44 touch target
+		for st_name in ["normal", "hover", "pressed", "focus", "disabled"]:
+			var orig := close_btn.get_theme_stylebox(st_name)
+			if orig is StyleBoxFlat:
+				var cp := (orig as StyleBoxFlat).duplicate() as StyleBoxFlat
+				cp.content_margin_left = 10.0
+				cp.content_margin_right = 10.0
+				cp.content_margin_top = 10.0
+				cp.content_margin_bottom = 10.0
+				close_btn.add_theme_stylebox_override(st_name, cp)
 		close_btn.custom_minimum_size = Vector2(44, 44)
-		close_btn.pressed.connect(func(): close_requested.emit())
-		var pr := InputPrompt.make("close", "", 12)
-		close_prompt_host.add_child(pr)
-	body_scroll.get_v_scroll_bar().value_changed.connect(func(_v): _update_scroll_fade())
-	body_box.resized.connect(_fit_to_viewport)
-	resized.connect(_fit_to_viewport)
-	_fit_to_viewport()
-	_play_open_anim()
+		if not close_btn.pressed.is_connected(_on_close_btn):
+			close_btn.pressed.connect(_on_close_btn)
+		for c in close_prompt_host.get_children():
+			c.queue_free()
+		close_prompt_host.add_child(InputPrompt.make("close", "", 12))
+
+
+func _on_close_btn() -> void:
+	close_requested.emit()
+
+
+func try_cancel_close() -> bool:
+	if not allow_cancel_close:
+		return false
+	close_requested.emit()
+	return true
+
+
+func get_toast_slot() -> VBoxContainer:
+	return header_toast_slot
+
+
+func _on_toast_slot_changed() -> void:
+	if not is_node_ready():
+		return
+	var has_items := false
+	for c in header_toast_slot.get_children():
+		if not c.is_queued_for_deletion():
+			has_items = true
+			break
+	header_toast_slot.visible = has_items
+	_schedule_fit()
+
+
+func set_peek_hidden(hidden: bool) -> void:
+	if not is_node_ready():
+		return
+	overlay.modulate.a = 0.04 if hidden else 1.0
+	scrim.visible = not hidden
 
 
 func configure(title_txt: String, subtitle_txt: String = "", u: float = 1.0) -> void:
@@ -84,31 +186,53 @@ func configure(title_txt: String, subtitle_txt: String = "", u: float = 1.0) -> 
 	if not is_node_ready():
 		ready.connect(func(): configure(title_txt, subtitle_txt, u), CONNECT_ONE_SHOT)
 		return
-	var title_px := int(round(maxf(20.0, 24.0 * _u)))
+	var title_px := int(round(maxf(18.0, 22.0 * _u)))
 	var sub_px := int(round(maxf(12.0, 14.0 * _u)))
-	title_label.text = title_txt
+	title_label.text = KoreanWrap.wrap_text(title_txt)
+	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_label.add_theme_font_override("font", T.font("display", 800))
 	title_label.add_theme_font_size_override("font_size", title_px)
 	title_label.add_theme_color_override("font_color", Color("1a120a") if cream_newspaper_style else T.GOLD)
 	subtitle_label.visible = subtitle_txt != ""
-	subtitle_label.text = subtitle_txt
+	subtitle_label.text = KoreanWrap.wrap_text(subtitle_txt)
 	subtitle_label.add_theme_font_override("font", T.font("ui", 600))
 	subtitle_label.add_theme_font_size_override("font_size", sub_px)
 	subtitle_label.add_theme_color_override("font_color", Color("4a321a") if cream_newspaper_style else T.TEXT_DIM)
 	subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_apply_panel_style()
-	_fit_to_viewport()
+	_setup_close_controls()
+	_schedule_fit()
 
 
 func set_footer_visible(v: bool) -> void:
 	if is_node_ready():
-		footer_rule.visible = v
+		footer_sep.visible = v
 		footer_row.visible = v
+		_schedule_fit()
+
+
+func set_header_visible(v: bool) -> void:
+	if is_node_ready():
+		header_row.visible = v
+		header_sep.visible = v
+		_schedule_fit()
+
+
+func refresh_layout() -> void:
+	_fit_to_viewport()
+	_schedule_fit()
 
 
 func _apply_panel_style() -> void:
 	if not is_node_ready():
 		return
+	var sep_col := Color("1f170e") if cream_newspaper_style else T.FRAME_MUTED
+	var sep_sb := StyleBoxLine.new()
+	sep_sb.color = Color(sep_col, 0.55)
+	sep_sb.thickness = 1
+	header_sep.add_theme_stylebox_override("separator", sep_sb)
+	footer_sep.add_theme_stylebox_override("separator", sep_sb)
+
 	if cream_newspaper_style:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color("efe6ccfa")
@@ -155,10 +279,25 @@ func _safe_insets() -> Vector4:
 	return Vector4(pad, pad, pad, pad)
 
 
+func _schedule_fit() -> void:
+	if _fit_queued or not is_inside_tree():
+		return
+	_fit_queued = true
+	_run_deferred_fit.call_deferred()
+
+
+func _run_deferred_fit() -> void:
+	_fit_queued = false
+	if is_instance_valid(self) and is_inside_tree():
+		_fit_to_viewport()
+
+
 func _fit_to_viewport() -> void:
 	if not is_node_ready():
 		return
-	var vp := size if (size.x > 10.0 and size.y > 10.0) else get_viewport_rect().size
+	var vp := get_viewport_rect().size
+	if vp.x < 10.0 or vp.y < 10.0:
+		vp = size
 	if vp.x < 10.0 or vp.y < 10.0:
 		return
 	var ins := _safe_insets()
@@ -170,40 +309,47 @@ func _fit_to_viewport() -> void:
 	var avail_w := maxf(280.0, vp.x - ins.x - ins.z)
 	var avail_h := maxf(260.0, vp.y - ins.y - ins.w)
 	var target_w := minf(avail_w, minf(vp.x * 0.80, 1100.0)) if size_preset == SizePreset.LARGE else minf(avail_w, minf(vp.x * 0.60, 820.0))
-	# On narrow 4:3 / portrait viewports allow wider fill so cards stay spacious
 	if vp.x <= 1080.0:
 		target_w = minf(avail_w, vp.x * (0.92 if size_preset == SizePreset.LARGE else 0.80))
-	var max_h := minf(avail_h, vp.y * 0.90)
-	panel.custom_minimum_size = Vector2(target_w, 0.0)
+	target_w = floorf(target_w)
+	if absf(panel.custom_minimum_size.x - target_w) > 0.5:
+		panel.custom_minimum_size = Vector2(target_w, 0.0)
 
-	# Cap ScrollContainer height so header + footer stay pinned and modal never exceeds 90% viewport height
-	var chrome_h := 130.0
-	if header_row.size.y > 10.0:
-		chrome_h = header_row.size.y + header_toast_slot.size.y + (footer_row.size.y + 16.0 if footer_row.visible else 0.0) + 56.0
-	var max_body_h := maxf(120.0, max_h - chrome_h)
-	var want_body_h := body_box.get_combined_minimum_size().y
-	body_scroll.custom_minimum_size = Vector2(0.0, minf(max_body_h, maxf(80.0, want_body_h + 6.0)))
-	_update_scroll_fade()
+	# Compute exact vertical chrome inside Frame so Body expands cleanly to fit Content up to 90% viewport height
+	var max_frame_h := minf(avail_h, vp.y * 0.90)
+	var sb := panel.get_theme_stylebox("panel")
+	var pad_v := 36.0
+	if sb != null:
+		pad_v = sb.content_margin_top + sb.content_margin_bottom + 4.0
 
+	var sep_px := float(layout_box.get_theme_constant("separation"))
+	var vis_count := 0
+	var chrome_h := pad_v
+	for ch in layout_box.get_children():
+		if ch is Control and ch.visible:
+			vis_count += 1
+			if ch != body_scroll:
+				chrome_h += maxf((ch as Control).get_combined_minimum_size().y, (ch as Control).size.y)
+	chrome_h += sep_px * float(maxi(0, vis_count - 1))
 
-func _update_scroll_fade() -> void:
-	if not is_node_ready():
-		return
-	var sb := body_scroll.get_v_scroll_bar()
-	var scrollable := sb.max_value > sb.page + 4.0 and (sb.value + sb.page) < (sb.max_value - 4.0)
-	scroll_fade.visible = scrollable
+	var max_body_h := maxf(80.0, floorf(max_frame_h - chrome_h))
+	var want_body_h := ceilf(body_box.get_combined_minimum_size().y) + 4.0
+	var body_h := clampf(want_body_h, minf(48.0, max_body_h), max_body_h)
+	if absf(_last_body_h - body_h) > 1.0 or absf(body_scroll.custom_minimum_size.y - body_h) > 1.0:
+		_last_body_h = body_h
+		body_scroll.custom_minimum_size = Vector2(0.0, body_h)
 
 
 func _play_open_anim() -> void:
 	if Settings.reduce_motion:
-		modulate.a = 0.0
-		create_tween().tween_property(self, "modulate:a", 1.0, 0.2)
+		overlay.modulate.a = 0.0
+		create_tween().tween_property(overlay, "modulate:a", 1.0, 0.2)
 		return
-	modulate.a = 0.0
+	overlay.modulate.a = 0.0
 	panel.pivot_offset = panel.size * 0.5
 	panel.scale = Vector2(0.96, 0.96)
 	var tw := create_tween().set_parallel(true)
-	tw.tween_property(self, "modulate:a", 1.0, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(overlay, "modulate:a", 1.0, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(panel, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
@@ -215,12 +361,15 @@ func play_close_and_free() -> void:
 		queue_free()
 		return
 	var tw := create_tween()
-	tw.tween_property(self, "modulate:a", 0.0, 0.16)
+	tw.tween_property(overlay, "modulate:a", 0.0, 0.16)
 	tw.finished.connect(queue_free)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_visible_in_tree():
+	if not is_visible_in_tree() or not modal_layer.visible:
+		return
+	var ms := _modal_stack()
+	if ms != null and not bool(ms.call("is_top", stack_owner if stack_owner != null else self)):
 		return
 	if allow_cancel_close and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
@@ -237,4 +386,3 @@ func _unhandled_input(event: InputEvent) -> void:
 			tab_step.emit(-1)
 		elif event.keycode == KEY_E:
 			tab_step.emit(1)
-

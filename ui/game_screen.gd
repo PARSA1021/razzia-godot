@@ -251,7 +251,7 @@ func _ask_human(pending: Dictionary) -> Dictionary:
 			_hide_toast()
 			Audio.play("chip_clink")
 			Audio.thinking(false)
-			confirm_btn.text = "PLACED"
+			confirm_btn.text = tr("배치 완료")
 			_clear_focus()
 			for id in bar_order:
 				bar_views[id].clickable = false
@@ -297,7 +297,7 @@ func _ask_human(pending: Dictionary) -> Dictionary:
 			for v in hand_views:
 				v.interactive = false
 			confirm_btn.disabled = true
-			confirm_btn.text = "PLAYED"
+			confirm_btn.text = tr("제출 완료")
 			return a2
 		"MAKE_PROPOSAL":
 			if tutorial != null:

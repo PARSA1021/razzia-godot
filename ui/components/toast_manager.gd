@@ -80,8 +80,10 @@ func _target_host() -> VBoxContainer:
 		var modals := get_tree().get_nodes_in_group("active_modals")
 		for i in range(modals.size() - 1, -1, -1):
 			var m = modals[i]
-			if is_instance_valid(m) and m.is_visible_in_tree() and m.has_node("SafeMargin/Center/Panel/Root/HeaderToastSlot"):
-				return m.get_node("SafeMargin/Center/Panel/Root/HeaderToastSlot") as VBoxContainer
+			if is_instance_valid(m) and m.is_visible_in_tree() and m.has_method("get_toast_slot"):
+				var slot = m.call("get_toast_slot")
+				if slot is VBoxContainer:
+					return slot as VBoxContainer
 	return self
 
 
@@ -91,10 +93,11 @@ func _rebuild() -> void:
 		c.queue_free()
 	if is_inside_tree():
 		for m in get_tree().get_nodes_in_group("active_modals"):
-			if is_instance_valid(m) and m.has_node("SafeMargin/Center/Panel/Root/HeaderToastSlot"):
-				var slot := m.get_node("SafeMargin/Center/Panel/Root/HeaderToastSlot")
-				for sc in slot.get_children():
-					sc.queue_free()
+			if is_instance_valid(m) and m.has_method("get_toast_slot"):
+				var slot = m.call("get_toast_slot")
+				if slot is VBoxContainer:
+					for sc in slot.get_children():
+						sc.queue_free()
 	var host := _target_host()
 	for e in _entries:
 		var pill := PanelContainer.new()

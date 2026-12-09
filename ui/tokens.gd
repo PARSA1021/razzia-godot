@@ -336,6 +336,13 @@ const SYSTEM_ICONS := {
 	"award_duel_king": "res://assets/icons/awards/duel_king.svg",
 	"award_raid_chief": "res://assets/icons/awards/raid_chief.svg",
 	"award_monopolist": "res://assets/icons/awards/monopolist.svg",
+	"award_negotiator": "res://assets/icons/awards/negotiator.svg",
+	"die_1": "res://assets/icons/dice/die_1.svg",
+	"die_2": "res://assets/icons/dice/die_2.svg",
+	"die_3": "res://assets/icons/dice/die_3.svg",
+	"die_4": "res://assets/icons/dice/die_4.svg",
+	"die_5": "res://assets/icons/dice/die_5.svg",
+	"die_6": "res://assets/icons/dice/die_6.svg",
 	"fallback_relic": "res://assets/icons/relics/fallback_relic.svg",
 }
 
@@ -346,6 +353,16 @@ static func relic_icon(relic_id: String) -> Texture2D:
 static func system_icon(name: String) -> Texture2D:
 	var p: String = SYSTEM_ICONS.get(name, "")
 	return _load_tex_file(p) if p != "" else null
+
+static func die_icon_path(face: int) -> String:
+	var f := clampi(face, 1, 6)
+	return "res://assets/icons/dice/die_%d.svg" % f
+
+static func die_icon(face: int) -> Texture2D:
+	return _load_tex_file(die_icon_path(face))
+
+static func die_bbcode(face: int, px: int = 18) -> String:
+	return "[img=%dx%d]%s[/img]" % [px, px, die_icon_path(face)]
 
 
 ## ---- illustrations: venue posters + gambler / police portraits (Theme-aware with fallback) ----

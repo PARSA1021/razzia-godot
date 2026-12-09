@@ -4,26 +4,40 @@
 [ext_resource type="Theme" path="res://ui/razzia_theme.tres" id="2_theme"]
 
 [node name="ModalFrame" type="Control"]
-z_index = 62
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 theme = ExtResource("2_theme")
 script = ExtResource("1_mf")
 
-[node name="Scrim" type="ColorRect" parent="."]
+[node name="ModalLayer" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="Overlay" type="Control" parent="ModalLayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+theme = ExtResource("2_theme")
+
+[node name="Scrim" type="ColorRect" parent="ModalLayer/Overlay"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 0
 color = Color(0, 0, 0, 0.6)
 
-[node name="SafeMargin" type="MarginContainer" parent="."]
+[node name="SafeArea" type="MarginContainer" parent="ModalLayer/Overlay"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -36,115 +50,95 @@ theme_override_constants/margin_top = 24
 theme_override_constants/margin_right = 24
 theme_override_constants/margin_bottom = 24
 
-[node name="Center" type="CenterContainer" parent="SafeMargin"]
+[node name="Center" type="CenterContainer" parent="ModalLayer/Overlay/SafeArea"]
 layout_mode = 2
 mouse_filter = 2
 
-[node name="Panel" type="PanelContainer" parent="SafeMargin/Center"]
+[node name="Frame" type="PanelContainer" parent="ModalLayer/Overlay/SafeArea/Center"]
+clip_contents = true
 layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
 
-[node name="Root" type="VBoxContainer" parent="SafeMargin/Center/Panel"]
+[node name="Layout" type="VBoxContainer" parent="ModalLayer/Overlay/SafeArea/Center/Frame"]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="Header" type="HBoxContainer" parent="SafeMargin/Center/Panel/Root"]
+[node name="Header" type="HBoxContainer" parent="ModalLayer/Overlay/SafeArea/Center/Frame/Layout"]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="TitleCol" type="VBoxContainer" parent="SafeMargin/Center/Panel/Root/Header"]
+[node name="TitleCol" type="VBoxContainer" parent="ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Header"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 2
+theme_override_constants/separation = 3
 
-[node name="Title" type="Label" parent="SafeMargin/Center/Panel/Root/Header/TitleCol"]
+[node name="Title" type="Label" parent="ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Header/TitleCol"]
 layout_mode = 2
 text = "MODAL TITLE"
 
-[node name="Subtitle" type="Label" parent="SafeMargin/Center/Panel/Root/Header/TitleCol"]
+[node name="Subtitle" type="Label" parent="ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Header/TitleCol"]
 visible = false
 layout_mode = 2
 text = ""
 autowrap_mode = 3
 
-[node name="RightSlot" type="HBoxContainer" parent="SafeMargin/Center/Panel/Root/Header"]
+[node name="RightSlot" type="HBoxContainer" parent="ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Header"]
 layout_mode = 2
 size_flags_vertical = 4
 theme_override_constants/separation = 8
 alignment = 2
 
-[node name="CloseWrap" type="HBoxContainer" parent="SafeMargin/Center/Panel/Root/Header"]
+[node name="CloseWrap" type="HBoxContainer" parent="ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Header"]
 layout_mode = 2
 size_flags_vertical = 4
 theme_override_constants/separation = 6
 
-[node name="PromptHost" type="CenterContainer" parent="SafeMargin/Center/Panel/Root/Header/CloseWrap"]
+[node name="PromptHost" type="CenterContainer" parent="ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Header/CloseWrap"]
 layout_mode = 2
 mouse_filter = 2
 
-[node name="CloseBtn" type="Button" parent="SafeMargin/Center/Panel/Root/Header/CloseWrap"]
+[node name="CloseBtn" type="Button" parent="ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Header/CloseWrap"]
 custom_minimum_size = Vector2(44, 44)
 layout_mode = 2
 
-[node name="HeaderToastSlot" type="VBoxContainer" parent="SafeMargin/Center/Panel/Root"]
+[node name="HeaderToastSlot" type="VBoxContainer" parent="ModalLayer/Overlay/SafeArea/Center/Frame/Layout"]
+visible = false
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 4
 
-[node name="HeaderRule" type="ColorRect" parent="SafeMargin/Center/Panel/Root"]
-custom_minimum_size = Vector2(0, 1)
+[node name="HeaderSep" type="HSeparator" parent="ModalLayer/Overlay/SafeArea/Center/Frame/Layout"]
 layout_mode = 2
 mouse_filter = 2
-color = Color(0.243137, 0.227451, 0.207843, 1)
 
-[node name="BodyWrap" type="Control" parent="SafeMargin/Center/Panel/Root"]
+[node name="Body" type="ScrollContainer" parent="ModalLayer/Overlay/SafeArea/Center/Frame/Layout"]
+clip_contents = true
 layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 3
-
-[node name="BodyScroll" type="ScrollContainer" parent="SafeMargin/Center/Panel/Root/BodyWrap"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
 follow_focus = true
 horizontal_scroll_mode = 0
 
-[node name="Body" type="VBoxContainer" parent="SafeMargin/Center/Panel/Root/BodyWrap/BodyScroll"]
+[node name="Content" type="VBoxContainer" parent="ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Body"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 12
 
-[node name="ScrollFade" type="ColorRect" parent="SafeMargin/Center/Panel/Root/BodyWrap"]
-visible = false
-layout_mode = 1
-anchors_preset = 12
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_top = -22.0
-grow_horizontal = 2
-grow_vertical = 0
-mouse_filter = 2
-color = Color(0.0705882, 0.0627451, 0.054902, 0.78)
-
-[node name="FooterRule" type="ColorRect" parent="SafeMargin/Center/Panel/Root"]
-custom_minimum_size = Vector2(0, 1)
+[node name="FooterSep" type="HSeparator" parent="ModalLayer/Overlay/SafeArea/Center/Frame/Layout"]
 layout_mode = 2
 mouse_filter = 2
-color = Color(0.243137, 0.227451, 0.207843, 1)
 
-[node name="Footer" type="HBoxContainer" parent="SafeMargin/Center/Panel/Root"]
+[node name="Footer" type="HBoxContainer" parent="ModalLayer/Overlay/SafeArea/Center/Frame/Layout"]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="LeftActions" type="HBoxContainer" parent="SafeMargin/Center/Panel/Root/Footer"]
+[node name="LeftActions" type="HBoxContainer" parent="ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Footer"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 10
 
-[node name="RightActions" type="HBoxContainer" parent="SafeMargin/Center/Panel/Root/Footer"]
+[node name="RightActions" type="HBoxContainer" parent="ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Footer"]
 layout_mode = 2
 theme_override_constants/separation = 10
 alignment = 2
-

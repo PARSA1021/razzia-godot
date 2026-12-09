@@ -55,7 +55,8 @@ func _build_ui() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = 62
 
-	_frame = ModalFrame.create(ModalFrame.SizePreset.MEDIUM, false)
+	_frame = ModalFrame.create(ModalFrame.SizePreset.MEDIUM, false, false)
+	_frame.stack_owner = self
 	add_child(_frame)
 	_frame.configure(tr("초기 연줄 지원"), tr("시작 연줄 1종을 무료로 맺습니다"), u / maxf(0.5, Settings.ui_scale))
 
@@ -78,7 +79,7 @@ func _build_ui() -> void:
 	var tip_row := HBoxContainer.new()
 	tip_row.add_theme_constant_override("separation", 8)
 	tip_row.add_child(InputPrompt.make("info", "", 12))
-	var tip_lbl := W.label(tr("카드 위에 마우스를 올리거나 선택하면 용어(결투·라이벌) 설명을 볼 수 있습니다."), int(round(maxf(12.0, 12.0 * u))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+	var tip_lbl := W.label(KoreanWrap.wrap_text(tr("카드 위에 마우스를 올리거나 선택하면 용어(결투·라이벌) 설명을 볼 수 있습니다.")), int(round(maxf(12.0, 12.0 * u))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
 	tip_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tip_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip_row.add_child(tip_lbl)
@@ -97,6 +98,7 @@ func _build_ui() -> void:
 
 	_wire_focus()
 	_refresh_selection()
+	_frame.refresh_layout()
 	W.arm_focus(_confirm_btn, 0.25)
 
 
@@ -133,9 +135,9 @@ func _build_starter_card(item: Dictionary) -> Control:
 	name_lbl.set_fit_text(RelicManager.display_name(rid))
 	cv.add_child(name_lbl)
 
-	# 4. Left-aligned effect description (WORD_SMART, dynamic height — never clips!)
+	# 4. Left-aligned effect description (WORD_SMART + KoreanWrap — never clips or splits mid-word!)
 	var desc_txt := tr(str(item.get("desc_en" if Settings.language == "en" else "desc", "")))
-	var desc_lbl := W.label(desc_txt, int(round(maxf(14.0, 14.0 * u))), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+	var desc_lbl := W.label(KoreanWrap.wrap_text(desc_txt), int(round(maxf(14.0, 14.0 * u))), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	cv.add_child(desc_lbl)
@@ -145,7 +147,7 @@ func _build_starter_card(item: Dictionary) -> Control:
 	if ex_txt != "":
 		var ex_box := PanelContainer.new()
 		ex_box.add_theme_stylebox_override("panel", W.sb(Color("191714"), T.FRAME_DARK, 1, 4, Vector4(8, 5, 8, 5)))
-		var ex_lbl := W.label(ex_txt, int(round(maxf(12.0, 12.0 * u))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
+		var ex_lbl := W.label(KoreanWrap.wrap_text(ex_txt), int(round(maxf(12.0, 12.0 * u))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
 		ex_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		ex_box.add_child(ex_lbl)
 		cv.add_child(ex_box)
@@ -175,7 +177,7 @@ func _refresh_selection() -> void:
 		p.add_theme_stylebox_override("panel", sb)
 	if _confirm_lbl != null and _selected_id != "":
 		var nm := RelicManager.display_name(_selected_id)
-		_confirm_lbl.text = tr("'%s' 연줄로 시작할까요?") % nm
+		_confirm_lbl.text = KoreanWrap.wrap_text(tr("'%s' 연줄로 시작할까요?") % nm)
 	if _confirm_btn != null:
 		_confirm_btn.disabled = _selected_id == ""
 

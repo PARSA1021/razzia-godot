@@ -411,73 +411,90 @@ class PlayerChip extends Control:
 			var iw := f.get_string_size(ini, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			draw_string(f, Vector2(c.x - iw / 2.0, c.y + fs * 0.34), ini, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, T.GOLD)
 		var x0 := h * (1.28 if art else 1.08)
-		# the name and the money each keep clear of what sits on their right (the DEALER pill / the ready tick), so a long
-		# name or a seven-figure total is shortened instead of running underneath them
-		var dfs := int(T.fs(h * 0.19, 1.6))
-		var tw := T.font("title", 800).get_string_size("DEALER", HORIZONTAL_ALIGNMENT_LEFT, -1, dfs).x
-		var npx := int(T.fs(h * 0.27, 1.5))
-		# when the DEALER pill would squeeze the name to a few letters, the dealer is marked with a "D" badge on the
-		# avatar instead (Phase 29, narrow rail on a phone): the name stays readable
-		var badge: bool = dealer and T.font("ui", 700).get_string_size(player_name, HORIZONTAL_ALIGNMENT_LEFT, -1, npx).x > size.x - x0 - 8 - (tw + 20.0)
-		var name_w := size.x - x0 - 8 - ((tw + 20.0) if (dealer and not badge) else 0.0)
-		var money_w := size.x - x0 - 8 - ((h * 0.46) if is_ready else 0.0)
-		var shown_name := T.ellipsize(T.font("ui", 700), player_name, npx, maxf(24.0, name_w))
+		# Fixed non-overlapping columns: [Avatar | Name + Badges (inside content_end) | Fixed-width Status Column (✓)]
+		var status_col_w := maxf(24.0, h * 0.44)
+		var content_end := maxf(x0 + 40.0, size.x - status_col_w - 4.0)
+		var content_w := content_end - x0
+
+		# Build active status badges (all strictly confined left of the status checkmark column)
+		var badges: Array = []
+		var badge_fs := maxi(9, int(T.fs(h * 0.18, 1.45)))
+		if dealer:
+			badges.append({"text": "DEALER", "bg": T.GOLD, "bd": T.GOLD, "fg": Color("1a120e"), "font": T.font("title", 800), "kind": "dealer"})
+		if is_boss:
+			badges.append({"text": "BOSS", "bg": Color("7d1618ee"), "bd": T.GOLD, "fg": Color("ffe28a"), "font": T.font("title", 800), "kind": "boss"})
+		if vendetta:
+			badges.append({"text": T.t("원한"), "bg": Color("7a1c14ee"), "bd": Color("ff7866"), "fg": Color("fff0e0"), "font": T.font("ui", 800), "kind": "vendetta"})
+
+		var npx := int(T.fs(h * 0.27, 1.45))
+		var name_font := T.font("ui", 700)
+		var min_name_w := minf(48.0, content_w * 0.42)
+		var badge_h := clampf(float(badge_fs) * 1.32, 14.0, h * 0.34)
+		var dealer_on_avatar := false
+
+		# Measure which badges fit cleanly alongside the name without overflowing content_end
+		var fitted_badges: Array = []
+		var total_bw := 0.0
+		for binfo in badges:
+			var bf: Font = binfo["font"]
+			var bw := bf.get_string_size(str(binfo["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, badge_fs).x + 10.0
+			var gap := 4.0 if not fitted_badges.is_empty() else 0.0
+			if total_bw + gap + bw <= content_w - min_name_w:
+				binfo["w"] = bw
+				fitted_badges.append(binfo)
+				total_bw += gap + bw
+			elif str(binfo["kind"]) == "dealer":
+				dealer_on_avatar = true
+
+		var name_w := maxf(24.0, content_w - (total_bw + 6.0 if total_bw > 0.0 else 0.0))
+		var shown_name := T.ellipsize(name_font, player_name, npx, name_w)
 		T.note_text(self, npx, shown_name)
-		draw_string(T.font("ui", 700), Vector2(x0, h * 0.42), shown_name, HORIZONTAL_ALIGNMENT_LEFT, maxf(24.0, name_w), npx, T.TEXT)
+		draw_string(name_font, Vector2(x0, h * 0.42), shown_name, HORIZONTAL_ALIGNMENT_LEFT, name_w, npx, T.TEXT)
+
+		# Draw fitted badges right-aligned inside [x0 .. content_end] (NEVER overlapping checkmark or clipping right edge!)
+		var bx := content_end
+		for i in range(fitted_badges.size() - 1, -1, -1):
+			var binfo: Dictionary = fitted_badges[i]
+			var bw: float = float(binfo["w"])
+			bx -= bw
+			var br := Rect2(bx, maxf(4.0, h * 0.12), bw, badge_h)
+			var bpill := StyleBoxFlat.new()
+			bpill.bg_color = binfo["bg"]
+			bpill.border_color = binfo["bd"]
+			bpill.set_border_width_all(1)
+			bpill.set_corner_radius_all(int(br.size.y * 0.48))
+			bpill.draw(get_canvas_item(), br)
+			var bf: Font = binfo["font"]
+			T.note_text(self, badge_fs, str(binfo["text"]))
+			draw_string(bf, Vector2(br.position.x, br.position.y + br.size.y * 0.5 + badge_fs * 0.34), str(binfo["text"]), HORIZONTAL_ALIGNMENT_CENTER, br.size.x, badge_fs, binfo["fg"])
+			bx -= 4.0
+
+		# Bottom row: Money strictly inside [x0 .. content_end]
 		var disp_m := int(round(shown / 1000.0)) * 1000 if (money % 1000 == 0 and absf(shown - float(money)) > 1.0) else int(round(shown))
 		var mstr := T.money(disp_m)
 		var mf := T.font("money", 800)
-		var mfs := int(T.fs(h * 0.36, 1.4))
-		while mfs > 9 and mf.get_string_size(mstr, HORIZONTAL_ALIGNMENT_LEFT, -1, mfs).x > money_w:
-			mfs -= 1                                  # a seven-figure total shrinks to fit; it is never cut off
+		var mfs := int(T.fs(h * 0.35, 1.35))
+		while mfs > 9 and mf.get_string_size(mstr, HORIZONTAL_ALIGNMENT_LEFT, -1, mfs).x > content_w:
+			mfs -= 1
 		T.note_text(self, mfs, mstr)
-		draw_string(mf, Vector2(x0, h * 0.84), mstr, HORIZONTAL_ALIGNMENT_LEFT, -1, mfs, T.GOLD)
-		if badge:
+		draw_string(mf, Vector2(x0, h * 0.84), mstr, HORIZONTAL_ALIGNMENT_LEFT, content_w, mfs, T.GOLD)
+
+		if dealer_on_avatar:
 			var bc := Vector2(h * 0.24, h * 0.24)
-			var br := h * 0.2
-			draw_circle(bc, br, T.GOLD)
-			draw_arc(bc, br, 0, TAU, 20, Color("1a120e"), 1.5, true)
-			var bfs := int(br * 1.3)
+			var br_d := h * 0.2
+			draw_circle(bc, br_d, T.GOLD)
+			draw_arc(bc, br_d, 0, TAU, 20, Color("1a120e"), 1.5, true)
+			var bfs := int(br_d * 1.3)
 			T.note_text(self, bfs, "D")
-			draw_string(T.font("title", 800), Vector2(bc.x - br, bc.y + bfs * 0.36), "D", HORIZONTAL_ALIGNMENT_CENTER, br * 2.0, bfs, Color("1a120e"))
-		elif dealer:
-			var r := Rect2(size.x - tw - 24, maxf(4.0, h * 0.09), tw + 12, maxf(h * 0.28, dfs * 1.3))   # keeps clear of the rounded border
-			var pill := StyleBoxFlat.new()
-			pill.bg_color = T.GOLD
-			pill.set_corner_radius_all(int(r.size.y * 0.5))
-			pill.draw(get_canvas_item(), r)
-			T.note_text(self, dfs, "DEALER")
-			draw_string(T.font("title", 800), Vector2(r.position.x + 6, r.position.y + r.size.y * 0.5 + dfs * 0.35), "DEALER", HORIZONTAL_ALIGNMENT_LEFT, -1, dfs, Color("1a120e"))
+			draw_string(T.font("title", 800), Vector2(bc.x - br_d, bc.y + bfs * 0.36), "D", HORIZONTAL_ALIGNMENT_CENTER, br_d * 2.0, bfs, Color("1a120e"))
+
+		# Dedicated fixed-width Status Column on the far right (completely clear of name, badges, and money)
 		if is_ready:
-			var cx := size.x - h * 0.32
-			var cy := h * 0.55
-			var cs := h * 0.16
-			draw_line(Vector2(cx - cs, cy), Vector2(cx - cs * 0.2, cy + cs), T.OK, 2.0, true)
-			draw_line(Vector2(cx - cs * 0.2, cy + cs), Vector2(cx + cs * 1.2, cy - cs), T.OK, 2.0, true)
-		if is_boss and not dealer:
-			var b_fs := maxi(9, int(T.fs(h * 0.18, 1.5)))
-			var b_txt := "★ BOSS"
-			var b_w := T.font("title", 800).get_string_size(b_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, b_fs).x + 10.0
-			var br2 := Rect2(size.x - b_w - 10.0, maxf(4.0, h * 0.09), b_w, maxf(h * 0.27, b_fs * 1.28))
-			var bpill := StyleBoxFlat.new()
-			bpill.bg_color = Color("7d1618ee")
-			bpill.border_color = T.GOLD
-			bpill.set_border_width_all(1)
-			bpill.set_corner_radius_all(int(br2.size.y * 0.48))
-			bpill.draw(get_canvas_item(), br2)
-			draw_string(T.font("title", 800), Vector2(br2.position.x, br2.position.y + br2.size.y * 0.5 + b_fs * 0.35), b_txt, HORIZONTAL_ALIGNMENT_CENTER, br2.size.x, b_fs, Color("ffe28a"))
-		if vendetta:
-			var vfs := maxi(9, int(h * 0.19))
-			var vtxt := T.t("원한")
-			var vtw := T.font("ui", 800).get_string_size(vtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, vfs).x + 10.0
-			var vr := Rect2(size.x - vtw - 8.0, size.y - vfs * 1.45 - 4.0, vtw, vfs * 1.35)
-			var vp := StyleBoxFlat.new()
-			vp.bg_color = Color("7a1c14ee")
-			vp.border_color = Color("ff7866")
-			vp.set_border_width_all(1)
-			vp.set_corner_radius_all(int(vr.size.y * 0.45))
-			vp.draw(get_canvas_item(), vr)
-			draw_string(T.font("ui", 800), Vector2(vr.position.x, vr.position.y + vr.size.y * 0.78), vtxt, HORIZONTAL_ALIGNMENT_CENTER, vr.size.x, vfs, Color("fff0e0"))
+			var cx := content_end + status_col_w * 0.52
+			var cy := h * 0.52
+			var cs := minf(h * 0.15, status_col_w * 0.26)
+			draw_line(Vector2(cx - cs, cy), Vector2(cx - cs * 0.2, cy + cs), T.OK, 2.2, true)
+			draw_line(Vector2(cx - cs * 0.2, cy + cs), Vector2(cx + cs * 1.15, cy - cs), T.OK, 2.2, true)
 
 
 ## A six-sided die face (used by the duel scene). `value` 0 = blank ("?" while `idle`).
