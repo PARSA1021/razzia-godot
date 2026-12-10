@@ -98,7 +98,7 @@ func _run() -> void:
 	await _frames(8)
 	_ok("CustomGameModal closes via Esc", not menu.has_node("CustomGameModal"))
 
-	# 2. SettingsModal: live theme switch + language switch while modal is open (modal must stay clickable)
+	# 2. SettingsModal: circus theme removed, noir fixed, modal stays clickable after menu rebuild
 	var set_btn: Button = menu.find_child("SettingsButton", true, false)
 	await _click(set_btn)
 	await _frames(8)
@@ -107,18 +107,7 @@ func _run() -> void:
 	for b in menu.get_node("SettingsModal").find_children("*", "Button", true, false):
 		if "서커스" in b.text:
 			circus_btn = b
-	if circus_btn != null:
-		await _click(circus_btn)
-		await _frames(6)
-	_ok("Theme switches live to circus", Settings.theme == "circus")
-	# Switch back to noir
-	var noir_btn: Button = null
-	for b in menu.get_node("SettingsModal").find_children("*", "Button", true, false):
-		if "누아르" in b.text:
-			noir_btn = b
-	if noir_btn != null:
-		await _click(noir_btn)
-		await _frames(6)
+	_ok("Circus theme option is removed and theme stays noir", circus_btn == null and Settings.theme == "noir")
 	# Trigger _build_content while SettingsModal is open (simulates language switch or orientation change)
 	menu._build_content()
 	await _frames(8)

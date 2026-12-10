@@ -77,7 +77,7 @@ static var ai_duel_mode := "COMPACT" # "COMPACT" (축약) | "FULL" (크게 보�
 static var nonstop_tempo := false   # 라운드 정산 팝업을 생략하고 바로 다음 라운드/암시장으로 진행
 static var headline_auto_close := true # 이벤트 배너 3초 후 자동 닫기
 static var ui_scale := 1.0          # UI 크기 배율: 1.0 (100%) | 1.15 (115%) | 1.30 (130%)
-static var theme := "noir"          # "noir" (기본 누아르) | "circus" (서커스)
+static var theme := "noir"          # 단일 1920s 누아르 아트 데코 테마 고정
 static var _loaded := false
 
 
@@ -92,9 +92,7 @@ static func load_settings() -> void:
 	language = "ko" if (found or is_test_run()) else I18n.system_default()
 	if found:
 		language = str(cf.get_value("general", "language", "ko"))
-		theme = str(cf.get_value("general", "theme", "noir"))
-		if not theme in ["noir", "circus"]:
-			theme = "noir"
+		theme = "noir"
 		player_name = clean_name(str(cf.get_value("general", "player_name", "")))
 		speed_name = str(cf.get_value("anim", "speed", "NORMAL"))
 		if not SPEEDS.has(speed_name):

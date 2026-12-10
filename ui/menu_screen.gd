@@ -671,7 +671,7 @@ func _show_settings() -> void:
 	if has_node("SettingsModal"):
 		return
 	var mf := _open_modal_frame("SettingsModal", T.t("환경 설정"), T.t("게임 진행, 오디오, 화면 및 저장 슬롯을 관리합니다"), ModalFrame.SizePreset.LARGE)
-	var tabs := SettingsPanel.build(1.0, {"menu": true, "tree": get_tree(), "on_theme": _populate_backdrop_row, "max_size": Vector2(size.x - 160.0, size.y - 260.0)})
+	var tabs := SettingsPanel.build(1.0, {"menu": true, "tree": get_tree(), "max_size": Vector2(size.x - 160.0, size.y - 260.0)})
 	mf.body_box.add_child(tabs)
 	var hint := W.label(KoreanWrap.wrap_text(_sound_hint()), 13, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

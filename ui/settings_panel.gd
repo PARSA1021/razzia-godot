@@ -11,7 +11,6 @@ const T = preload("res://ui/tokens.gd")
 const W = preload("res://ui/widgets.gd")
 const Settings = preload("res://ui/settings.gd")
 const SoundPanel = preload("res://ui/sound_panel.gd")
-const ThemeAssets = preload("res://ui/theme_assets.gd")
 
 
 static func _row(u: float, label_text: String, ctl: Control, translate := true) -> HBoxContainer:
@@ -114,16 +113,6 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 		Settings.save_settings()
 		if tree != null:
 			tree.call_group("quality_listeners", "on_quality_changed", Settings.quality_effective), int(15 * u))))
-
-	# ④ 비주얼 테마 (메뉴에서 즉시 전환)
-	if menu:
-		g.add_child(_row(u, "테마", W.segmented(["누아르", "서커스"], 0 if Settings.theme == "noir" else 1, func(i):
-			Settings.theme = "noir" if i == 0 else "circus"
-			ThemeAssets.clear_cache()
-			Settings.save_settings()
-			var on_theme = ctx.get("on_theme", Callable())
-			if on_theme is Callable and (on_theme as Callable).is_valid():
-				(on_theme as Callable).call(), int(15 * u))))
 
 	# 세부 조정 (기본 접힘 — 원할 때만 개별 토글)
 	var adv_box := VBoxContainer.new()

@@ -35,24 +35,12 @@ static func get_art(kind: String, id: String = "") -> Texture2D:
 	return tex
 
 
-## Returns the best existing resource path for the requested art piece.
-## Precedence: Active Theme -> Default Noir Assets -> "" (Empty string -> triggers procedural fallback).
+## Returns the best existing resource path for the requested art piece from res://assets/.
 static func resolve_art_path(kind: String, id: String = "") -> String:
-	var cur_theme: String = Settings.theme if Settings.theme != "" else "noir"
-
-	# 1. Active theme path check (if not default noir)
-	if cur_theme != "noir":
-		var theme_candidates: Array[String] = _get_candidates("res://themes/%s" % cur_theme, kind, id)
-		for p in theme_candidates:
-			if _path_exists(p):
-				return p
-
-	# 2. Classic Noir default/fallback path check
 	var noir_candidates: Array[String] = _get_candidates("res://assets", kind, id)
 	for p in noir_candidates:
 		if _path_exists(p):
 			return p
-
 	return ""
 
 
