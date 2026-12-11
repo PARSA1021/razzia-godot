@@ -203,6 +203,8 @@ func _ev_razzia(ev: Dictionary) -> void:
 	for pid in ev["shutOut"]:
 		if _is_me(pid):
 			Audio.play("denied")
+			if combo_meter != null and is_instance_valid(combo_meter):
+				combo_meter.break_combo(tr("단속에 걸림"), skip)
 		var tc = table_cards.get(pid)
 		if tc != null and is_instance_valid(tc["mini"]):
 			tc["mini"].out_mark = true

@@ -291,6 +291,15 @@ func _draw() -> void:
 		_text(lock_text, Vector2(w * 0.12, h * 0.42 + 16.0 * k2), T.font("title", 700), 12.0 * k2, T.GOLD, w * 0.76, HORIZONTAL_ALIGNMENT_CENTER)
 
 
+## The one police illustration takes on the raided venue's colour: a wash rising from the bottom of the art plus a thin rim.
+## Any illustration dropped into razzia.jpg gets it automatically (no per-venue copies to keep in sync).
+func _venue_wash(r: Rect2, col: Color) -> void:
+	var top := r.position.y + r.size.y * 0.35
+	draw_polygon(PackedVector2Array([Vector2(r.position.x, top), Vector2(r.end.x, top), r.end, Vector2(r.position.x, r.end.y)]),
+		PackedColorArray([Color(col, 0.0), Color(col, 0.0), Color(col, 0.42), Color(col, 0.42)]))
+	draw_rect(r, Color(col, 0.55), false, maxf(1.0, 1.5 * size.x / 130.0))
+
+
 static func _on_color_ink(col: Color) -> Color:
 	return Color("100c07") if col.get_luminance() > 0.40 else Color("fff8eb")
 
@@ -333,6 +342,8 @@ func _draw_face(w: float, h: float) -> void:
 		T.draw_cover(self, tex, art_slot, 0.25)
 	else:
 		_draw_art_fallback(art_slot, col, razzia, k)
+	if razzia:
+		_venue_wash(art_slot, col)
 
 	# Top-right Police Star emblem on EventCard (non-blocking danger cue paired with chamfered silhouette)
 	if razzia:
@@ -577,6 +588,7 @@ func _draw_mini_face(w: float, h: float) -> void:
 	else:
 		_draw_art_fallback(art, col, razzia, art.size.x / 130.0)
 	if razzia:
+		_venue_wash(art, col)
 		# Compact crimson-gold police star crest in top-left (leaves art unobstructed)
 		var m_cr := Rect2(art.position.x + 2.5 * k, art.position.y + 2.5 * k, maxf(14.0, 18.0 * k), maxf(14.0, 18.0 * k))
 		_sb(Color("7a1317f0"), Color("f2cf78"), maxf(1.0, 1.2 * k), 2.5 * k).draw(get_canvas_item(), m_cr)

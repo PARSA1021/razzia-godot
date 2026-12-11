@@ -90,6 +90,8 @@ const SFX := {
 	"cuffs": ["res://assets/audio/cuffs.wav", -6.0, 0.08, "sfx", 0.03],
 	"card_slam": ["res://assets/audio/card_slam.wav", -5.0, 0.04, "sfx", 0.05],
 	"seize": ["res://assets/audio/seize.wav", -6.0, 0.4, "sfx", 0.02],
+	"spend": ["res://assets/audio/spend.wav", -6.0, 0.15, "sfx", 0.03],
+	"dice_hit": ["res://assets/audio/dice_hit.wav", -7.0, 0.03, "sfx", 0.08],
 }
 ## `play("coin")` picks one of these at random (never the same one twice in a row)
 const VARIANTS := {"coin": ["coin", "coin2", "coin3", "coin4"]}

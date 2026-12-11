@@ -106,10 +106,7 @@ func _bar_taker(bar: String) -> Dictionary:
 func _ev_round_ended(ev: Dictionary) -> void:
 	Audio.play("round_end")
 	if combo_meter != null and is_instance_valid(combo_meter):
-		var cm_c: int = combo_meter.combo
 		combo_meter.end_round()
-		if cm_c >= 3 and not bot.is_valid():
-			_toast(tr("이번 라운드 콤보 ×%d · +%s") % [cm_c, T.money(combo_meter.total)], 2.2, combo_meter.total)
 	_clear_highlights()
 	_set_felt("")
 	dim.visible = false

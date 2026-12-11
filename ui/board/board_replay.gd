@@ -24,6 +24,8 @@ const TIMINGS := {
 var _compact_duel: Control = null
 var _compact_duel_ev := {}
 var _relic_combo := 0
+const JACKPOT_AT := 100000      # a payout this big to me gets the jackpot treatment
+var _combo_tag := ""             # what the next payout to me came from (duel win), for the combo meter line
 
 
 ## ===================================================================== event replay
@@ -93,6 +95,11 @@ func _play_event(ev: Dictionary) -> void:
 			var me_in := _is_me(ev["playerA"]) or _is_me(ev["playerB"])
 			if me_in:
 				Audio.play("duel_win" if _is_me(ev["winnerId"]) else "duel_lose")
+				if combo_meter != null and is_instance_valid(combo_meter):
+					if _is_me(ev["winnerId"]):
+						_combo_tag = tr("결투 승리")        # the payout that follows is labelled as the duel win
+					else:
+						combo_meter.break_combo(tr("결투 패배"), skip)
 			elif not skip:
 				Audio.play("ching")
 
@@ -519,6 +526,8 @@ func _ev_bar_resolved(ev: Dictionary) -> void:
 			_round_reason[id] = "단속 보상"
 		"ZOCKER", "RAZZIA":
 			_round_reason[id] = "합의 분배" if str(ev.get("outcome", "")) == "DEAL" else "결투 결과"
+			if str(ev.get("outcome", "")) == "DEAL" and nego.visible and human_id in nego.neg.get("claimantIds", []):
+				nego.play_deal_stamp()
 	match kind:
 		"EMPTY":
 			# 빈 술집(카드 0장): 카메라 이동 없이 0.05~0.1초 살짝 어두워지는 효과만, 바로 다음으로
@@ -649,15 +658,34 @@ func _ev_money_awarded(ev: Dictionary) -> void:
 		_round_awards[pid] = []
 	_round_awards[pid].append({"bar": id, "amount": amount})
 	if amount > 0:
-		Audio.play(("cash_big" if amount >= 45000 else "ching") if _is_me(pid) else "coin")
+		# four tiers for MY money (small stays quick and light, only the jackpot takes the stage); the others' a quiet clink
+		if not _is_me(pid):
+			Audio.play("coin")
+		elif amount < 15000:
+			Audio.play_pitched("coin", 1.12)
+		elif amount < 45000:
+			Audio.play("ching")
+		else:
+			Audio.play("cash_big")
+		if _is_me(pid) and amount >= JACKPOT_AT and not skip:
+			_fx_jackpot(amount)
 		if _is_me(pid) and combo_meter != null and is_instance_valid(combo_meter):
-			combo_meter.add(amount, ("%s  +%s" % [T.bar_name(id), T.money(amount)]) if has_bar else "+" + T.money(amount), skip)          # my own payout is the big cash register, the others' a quiet clink
+			var src: String = T.bar_name(id) if has_bar else ""
+			if _combo_tag != "":
+				src = _combo_tag
+			elif nego.visible and not nego.neg.is_empty():
+				src = tr("거래 성사")
+			elif has_bar and str(_round_reason.get(id, "")) == "단속 보상":
+				src = tr("단속 성공")
+			_combo_tag = ""
+			combo_meter.add(amount, ("%s  +%s" % [src, T.money(amount)]) if src != "" else "+" + T.money(amount), skip)          # my own payout is the big cash register, the others' a quiet clink
 	if bv != null and is_instance_valid(bv):
 		_float_text("+" + T.money(amount), bv.global_center(), T.OK if _is_me(pid) else T.GOLD)
-		if amount >= 40000 and chips.has(pid) and is_instance_valid(chips[pid]) and chips[pid].is_visible_in_tree():
+		var cascade_min := 15000 if _is_me(pid) else 40000     # my normal wins get a few chips flying home too
+		if amount >= cascade_min and chips.has(pid) and is_instance_valid(chips[pid]) and chips[pid].is_visible_in_tree():
 			var dst_ch: Control = chips[pid]
 			var dst_pos := dst_ch.get_global_transform_with_canvas() * (dst_ch.size * 0.5)
-			_spawn_chip_cascade(bv.global_center(), dst_pos, clampi(amount / 12000, 4, 9))
+			_spawn_chip_cascade(bv.global_center(), dst_pos, clampi(amount / 12000, 3 if amount < 40000 else 4, 12 if amount >= JACKPOT_AT else 9))
 	if chips.has(pid) and is_instance_valid(chips[pid]) and chips[pid].is_visible_in_tree():
 		var ch: Control = chips[pid]
 		# Float outside the right edge of the chip so it NEVER covers adjacent rivals' portraits or balances
@@ -718,3 +746,64 @@ func _spawn_chip_cascade(from_global: Vector2, to_global: Vector2, count: int) -
 				chip.position = q * q * start + 2.0 * q * t * mid + t * t * end
 		, 0.0, 1.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 		tw.tween_callback(chip.queue_free)
+
+
+## JACKPOT (my payout >= $100k): a gold rim glows round the table once and the word lands by my money. One beat, ~1.1 s,
+## never blocks input (the replay keeps going underneath). Reduced motion: the word only, no glow.
+func _fx_jackpot(amount: int) -> void:
+	if fx_layer == null or not is_instance_valid(fx_layer) or not is_inside_tree():
+		return
+	Audio.play_pitched("achieve", 1.06, 0.5)
+	var layer := Control.new()
+	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fx_layer.add_child(layer)
+	var glow := JackpotGlow.new()
+	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	glow.u = u
+	layer.add_child(glow)
+	var lbl := W.label(tr("잭팟!") + "  +" + T.money(amount), int(round(34.0 * u)), T.GOLD, "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	lbl.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.0, 0.95))
+	lbl.add_theme_constant_override("outline_size", int(round(6.0 * u)))
+	layer.add_child(lbl)
+	lbl.size = lbl.get_combined_minimum_size()
+	var anchor := Vector2(size.x * 0.5, size.y * 0.42)
+	if me_chip != null and is_instance_valid(me_chip) and landscape:
+		var mr: Rect2 = me_chip.get_global_rect()
+		anchor = Vector2(mr.position.x + mr.size.x * 0.5 + 220.0 * u, mr.position.y - 150.0 * u) - fx_layer.global_position
+	lbl.position = anchor - lbl.size * 0.5
+	lbl.pivot_offset = lbl.size * 0.5
+	var tw := create_tween().set_parallel(true)
+	if not Settings.reduce_motion:
+		lbl.scale = Vector2(1.8, 1.8)
+		lbl.modulate.a = 0.0
+		tw.tween_property(lbl, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(lbl, "modulate:a", 1.0, 0.1)
+		glow.k = 1.0
+		tw.tween_property(glow, "k", 0.0, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	else:
+		glow.visible = false
+	tw.chain().tween_interval(0.7)
+	tw.chain().tween_property(lbl, "modulate:a", 0.0, 0.25)
+	tw.chain().tween_callback(layer.queue_free)
+
+
+class JackpotGlow extends Control:
+	const T = preload("res://ui/tokens.gd")
+	var u := 1.0
+	var k := 0.0:
+		set(v):
+			k = v
+			queue_redraw()
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		if k <= 0.001:
+			return
+		var w := size.x
+		var h := size.y
+		for i in range(6):
+			var d := float(i) * 9.0 * u
+			draw_rect(Rect2(d, d, w - 2.0 * d, h - 2.0 * d), Color(T.GOLD, 0.30 * k * (1.0 - float(i) / 6.0)), false, 10.0 * u)

@@ -42,7 +42,11 @@ func _init() -> void:
 	_card_tex = T.art("razzia")
 
 
+var _bar_col := Color(0, 0, 0, 0)
+
+
 func set_bar(bar_id: String) -> void:
+	_bar_col = T.bar_color(bar_id) if bar_id != "" else Color(0, 0, 0, 0)
 	var t := T.art("razzia", bar_id)
 	if t != null:
 		_card_tex = t
@@ -231,6 +235,11 @@ func _draw() -> void:
 		sb.shadow_offset = Vector2(0, 14.0 * u * (1.0 - ec) + 4.0 * u)
 		sb.draw(get_canvas_item(), r)
 		T.draw_cover(self, _card_tex, r.grow(-5.0 * u), 0.30)
+		if _bar_col.a > 0.0:           # the raided venue's colour rises from the bottom of the illustration
+			var ar := r.grow(-5.0 * u)
+			var top := ar.position.y + ar.size.y * 0.4
+			draw_polygon(PackedVector2Array([Vector2(ar.position.x, top), Vector2(ar.end.x, top), ar.end, Vector2(ar.position.x, ar.end.y)]),
+				PackedColorArray([Color(_bar_col, 0.0), Color(_bar_col, 0.0), Color(_bar_col, 0.45), Color(_bar_col, 0.45)]))
 		var rib := Rect2(r.position.x + 5.0 * u, r.end.y - 34.0 * u, r.size.x - 10.0 * u, 29.0 * u)
 		draw_rect(rib, Color("7d181cf0"))
 		draw_line(Vector2(rib.position.x, rib.position.y), Vector2(rib.end.x, rib.position.y), Color(T.GOLD, 0.95), maxf(1.0, 1.6 * u))

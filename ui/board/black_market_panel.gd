@@ -262,9 +262,25 @@ func _build_relic_card(item: Dictionary) -> Control:
 	var is_syn: bool = (not is_owned) and (not syn_with.is_empty() or completes_set)
 	var cur_m: int = RelicManager.get_player_money(state, human_id)
 
-	var border_col: Color = T.GOLD if ((rarity == "RARE" or is_syn or disc_reason == "UNDERDOG") and can_afford) else T.FRAME_MUTED
-	var csb := W.sb(Color("161412"), border_col, 2 if (rarity == "RARE" or is_syn or disc_reason == "UNDERDOG") else 1, 6, Vector4(12, 10, 12, 10))
+	# v5 rarity treatment: each grade has its own lacquer, a thick top band in its colour and (RARE) a warm glow,
+	# so value reads before any word does. Cards you cannot buy right now sink back (never colour alone: the button says why).
+	var rar_col: Color = {"COMMON": Color("a68a5b"), "UNCOMMON": Color("7fc8c0"), "RARE": T.GOLD}.get(rarity, Color("a68a5b"))
+	var rar_bg: Color = {"COMMON": Color("17130f"), "UNCOMMON": Color("111819"), "RARE": Color("1f170a")}.get(rarity, Color("17130f"))
+	var highlight := rarity == "RARE" or is_syn or disc_reason == "UNDERDOG"
+	var border_col: Color = T.GOLD if (highlight and can_afford) else Color(rar_col, 0.55)
+	var csb := W.sb(rar_bg, border_col, 2 if highlight else 1, 8, Vector4(12, 10, 12, 10))
+	csb.border_width_top = int(round(maxf(4.0, 5.0 * u)))
+	csb.border_color = border_col
+	if rarity == "RARE" and not is_owned:
+		csb.shadow_color = Color(T.GOLD, 0.22)
+		csb.shadow_size = int(round(10.0 * u))
 	p.add_theme_stylebox_override("panel", csb)
+	if not is_owned and not can_afford and not bool(item.get("slotsFull", false)):
+		p.modulate = Color(0.72, 0.72, 0.72, 1.0)
+	# hover / focus: the card lifts toward you a little (no movement with reduced motion)
+	p.mouse_filter = Control.MOUSE_FILTER_PASS
+	p.mouse_entered.connect(func(): _lift_card(p, true))
+	p.mouse_exited.connect(func(): _lift_card(p, false))
 
 	var cv := VBoxContainer.new()
 	cv.add_theme_constant_override("separation", int(round(7.0 * u)))
@@ -471,6 +487,7 @@ func _rebuild_owned_strip() -> void:
 		var is_confirm := (_pending_sell_id == rid)
 
 		var item_box := PanelContainer.new()
+		item_box.set_meta("relic_id", rid)
 		item_box.add_theme_stylebox_override("panel", W.sb(Color("1a1212") if is_confirm else Color("161412"), T.RAID_RED if is_confirm else T.FRAME_MUTED, 1, 5, Vector4(8, 5, 8, 5)))
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
@@ -487,6 +504,40 @@ func _rebuild_owned_strip() -> void:
 		_frame.refresh_layout()
 
 
+## Money leaving / entering the wallet: the bankroll counts to the new figure, a -$X / +$X slip rises from it in red / green,
+## and the register sounds. The engine already changed the money; this only shows it.
+func _money_fx(before: int) -> void:
+	var after: int = RelicManager.get_player_money(state, human_id)
+	var delta := after - before
+	if delta == 0 or _money_label == null or not is_instance_valid(_money_label):
+		return
+	Audio.play("spend" if delta < 0 else "ching")
+	if Settings.reduce_motion or not _money_label.is_inside_tree():
+		return
+	var ml := _money_label
+	var tw := ml.create_tween()
+	tw.tween_method(func(v: float):
+		if is_instance_valid(ml):
+			ml.set_money_value(int(round(v / 1000.0)) * 1000, MoneyLabel.Role.ACCENT, false, false), float(before), float(after), 0.35)
+	tw.tween_callback(func():
+		if is_instance_valid(ml):
+			ml.set_money_value(after, MoneyLabel.Role.ACCENT, false, false))
+	var slip := Label.new()
+	slip.text = ("-" if delta < 0 else "+") + T.money(absi(delta))
+	slip.add_theme_font_override("font", T.font("money", 800))
+	slip.add_theme_font_size_override("font_size", int(round(maxf(18.0, 20.0 * u))))
+	slip.add_theme_color_override("font_color", T.DANGER if delta < 0 else T.OK)
+	slip.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	slip.add_theme_constant_override("outline_size", 4)
+	slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ml.add_child(slip)
+	slip.position = Vector2(0, -6.0 * u)
+	var st := slip.create_tween().set_parallel(true)
+	st.tween_property(slip, "position:y", -34.0 * u, 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	st.tween_property(slip, "modulate:a", 0.0, 0.7).set_delay(0.25)
+	st.chain().tween_callback(slip.queue_free)
+
+
 func _on_sell_clicked(rid: String) -> void:
 	if _pending_sell_id != rid:
 		_pending_sell_id = rid
@@ -494,21 +545,25 @@ func _on_sell_clicked(rid: String) -> void:
 		_rebuild_owned_strip()
 		return
 	_pending_sell_id = ""
+	var m0: int = RelicManager.get_player_money(state, human_id)
 	var res: Dictionary = RelicManager.sell_relic(state, human_id, rid)
 	if res.get("ok", false):
 		Audio.play("chip_clink")
 		_refresh_views()
+		_money_fx(m0)
 
 
 func _on_buy_pressed(relic_id: String) -> void:
+	var m0: int = RelicManager.get_player_money(state, human_id)
 	var res: Dictionary = RelicManager.buy_relic(state, human_id, relic_id)
 	if not res.get("ok", false):
 		return
 	_pending_sell_id = ""
 	Audio.play("relic_chime")
-	Audio.play("chip_clink")
 	relic_bought.emit(relic_id, int(res.get("price", 0)))
 	_refresh_views()
+	_money_fx(m0)
+	_celebrate_owned(relic_id)
 
 
 func _open_swap(relic_id: String) -> void:
@@ -522,22 +577,25 @@ func _open_swap(relic_id: String) -> void:
 	dlg.swapped.connect(func(res: Dictionary):
 		_pending_sell_id = ""
 		Audio.play("relic_chime")
-		Audio.play("chip_clink")
 		relic_bought.emit(relic_id, int(res.get("price", 0)))
-		_refresh_views())
+		_refresh_views()
+		_celebrate_owned(relic_id))
 	dlg.open(state, human_id, relic_id)
 
 
 func _on_reroll_pressed() -> void:
+	var m0: int = RelicManager.get_player_money(state, human_id)
 	var res: Dictionary = RelicManager.reroll_shop(state, human_id)
 	if not res.get("ok", false):
 		return
 	_pending_sell_id = ""
 	Audio.play("shuffle")
 	_refresh_views()
+	_money_fx(m0)
 
 
 func _on_contraband_pressed(service_id: String) -> void:
+	var m0: int = RelicManager.get_player_money(state, human_id)
 	var res: Dictionary = RelicManager.use_contraband(state, human_id, service_id)
 	if not res.get("ok", false):
 		return
@@ -547,6 +605,7 @@ func _on_contraband_pressed(service_id: String) -> void:
 		_service_note.text = "✓ " + str(res.get("note", ""))
 	contraband_used.emit(service_id, int(res.get("price", 0)))
 	_refresh_views()
+	_money_fx(m0)
 
 
 func _update_reroll_button() -> void:
@@ -599,3 +658,33 @@ func _on_close_pressed() -> void:
 	_closed_once = true
 	Audio.play("click")
 	closed.emit()
+
+
+## A new relic lands in "보유 유물": its slot flashes gold and pops once, so the eye follows the purchase home.
+func _celebrate_owned(relic_id: String) -> void:
+	if _owned_flow == null or not is_instance_valid(_owned_flow):
+		return
+	if not _owned_expanded:
+		return
+	(func():
+		for c in _owned_flow.get_children():
+			if c is Control and not c.is_queued_for_deletion() and str(c.get_meta("relic_id", "")) == relic_id:
+				var box: Control = c
+				box.add_theme_stylebox_override("panel", W.sb(Color("2b2009"), T.GOLD, 2, 5, Vector4(8, 5, 8, 5)))
+				if Settings.reduce_motion:
+					return
+				box.pivot_offset = box.size * 0.5
+				box.scale = Vector2(1.18, 1.18)
+				var tw := box.create_tween()
+				tw.tween_property(box, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				return).call_deferred()
+
+
+func _lift_card(p: Control, on: bool) -> void:
+	if not is_instance_valid(p) or Settings.reduce_motion:
+		return
+	if on:
+		Audio.play("hover")
+	p.pivot_offset = p.size * 0.5
+	var tw := p.create_tween()
+	tw.tween_property(p, "scale", Vector2(1.025, 1.025) if on else Vector2.ONE, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)

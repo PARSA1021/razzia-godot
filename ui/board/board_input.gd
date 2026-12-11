@@ -458,6 +458,10 @@ func _other_overlay_open() -> bool:
 		if c.name != "Coach" and not c.is_queued_for_deletion():
 			return true
 	for c in get_children():
+		# the always-on layers (modal host, toasts, overflow checker) are not overlays; counting them made this always true,
+		# so a lost focus (e.g. on the ⎋ button) was never brought back into an open negotiation
+		if c == modal_layer or c == toast_mgr or c == _overflow_checker:
+			continue
 		if c is Control and c.visible and c.z_index >= 60:
 			return true
 	return false

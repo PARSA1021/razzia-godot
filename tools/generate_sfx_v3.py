@@ -4,6 +4,8 @@
   cuffs.wav       handcuffs ratchet shut: two metallic clicks + ring
   card_slam.wav   your card slapped onto the felt: short air whoosh + cloth slap + table thump
   seize.wav       the pot is seized: heavy chip stack sliding + register clunk
+  spend.wav       paying out: two banknotes peeled off + a low drawer thunk (money leaving, not arriving)
+  dice_hit.wav    a die striking the felt mid-bounce: short bone click with a soft table thump
 Run: python3 tools/generate_sfx_v3.py   (deterministic, writes into assets/audio)
 """
 import os, wave
@@ -118,5 +120,27 @@ def seize():
     write("seize.wav", x)
 
 
+def spend():
+    L = int(SR * 0.55)
+    x = np.zeros(L)
+    for s, g in [(0.0, 1.0), (0.11, 0.8)]:
+        tt = t_axis(0.12)
+        swish = bandpass(rng.standard_normal(len(tt)), 1800, 7500) * np.sin(np.pi * tt / 0.12) ** 1.5 * 0.55
+        snap = bandpass(rng.standard_normal(len(tt)), 2500, 8000) * env(tt, 0.0005, 0.006) * 0.9
+        x += at((swish + at(snap, 0.09, len(tt))) * g, s, L)
+    tt = t_axis(0.3)
+    thunk = np.sin(2 * np.pi * (140 * np.exp(-tt * 6) + 60) * tt) * env(tt, 0.001, 0.07) + bandpass(rng.standard_normal(len(tt)), 200, 1400) * env(tt, 0.0008, 0.025) * 0.6
+    x += at(thunk * 0.9, 0.24, L)
+    write("spend.wav", x, -2.0)
+
+
+def dice_hit():
+    t = t_axis(0.14)
+    click = bandpass(rng.standard_normal(len(t)), 1800, 6000) * env(t, 0.0003, 0.007) * 1.2
+    tone = (np.sin(2 * np.pi * 2900 * t) * 0.5 + np.sin(2 * np.pi * 4100 * t) * 0.3) * env(t, 0.0005, 0.018)
+    thump = np.sin(2 * np.pi * (170 * np.exp(-t * 30) + 90) * t) * env(t, 0.001, 0.03) * 0.7
+    write("dice_hit.wav", click + tone + thump, -3.0)
+
+
 if __name__ == "__main__":
-    door_bust(); cuffs(); card_slam(); seize()
+    door_bust(); cuffs(); card_slam(); seize(); spend(); dice_hit()

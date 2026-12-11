@@ -164,7 +164,7 @@ func _build_ui() -> void:
 	add_child(fx_layer)
 	combo_meter = ComboMeter.new()
 	combo_meter.name = "ComboMeter"     # my round take: payouts and relic procs chain into a combo (ui/combo_meter.gd)
-	combo_meter.z_index = 31
+	combo_meter.z_index = 50          # above the dim wash (40) and the negotiation / duel panel (45), under modals (60)
 	add_child(combo_meter)
 	toast_label = W.label("", 18, Color("fff8e8"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
 	toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -294,6 +294,9 @@ func _relayout() -> void:
 		var cm_sz: Vector2 = Vector2(maxf(me_chip.size.x, 180.0 * u), 104.0 * u)
 		var cm_pos: Vector2 = me_chip.position + Vector2(me_chip.size.x - cm_sz.x, -cm_sz.y - 14.0 * u)
 		combo_meter.position = Vector2(clampf(cm_pos.x, m, W_ - m - cm_sz.x), maxf(m, cm_pos.y))
+		# landscape: the meter sits in the free left column, so it can stay above the negotiation / duel panel (z 45).
+		# portrait: that panel fills the width and its buttons would sit under the meter, so the meter stays below it.
+		combo_meter.z_index = 50 if landscape else 31
 		combo_meter.size = cm_sz
 	_layout_hand()
 	_layout_opp()          # before the strip: in the phone layout the played cards sit next to the rail chips

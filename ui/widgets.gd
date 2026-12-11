@@ -523,11 +523,13 @@ class PlayerChip extends Control:
 class DieView extends Control:
 	const T = preload("res://ui/tokens.gd")
 	const Settings = preload("res://ui/settings.gd")
+	const Audio = preload("res://ui/audio.gd")
 	var value := 0: set = _set_value
 	var glow := false: set = _set_glow
 	var idle := false: set = _set_idle        # waiting for the roll: blank face with a "?"
 	var dim := false: set = _set_dim          # the loser after the result
 	var hop := 0.0                            # lift off the table, as a fraction of the die size
+	var drift := 0.0                          # sideways offset while it is thrown in, as a fraction of the die size
 	var _tw: Tween
 	var _breath: Tween
 	var _pulse := 0.0
@@ -561,32 +563,73 @@ class DieView extends Control:
 		resized.connect(func(): pivot_offset = size / 2.0)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	## Spin, bounce and settle on `final` over `secs` (the faces flicker faster at first and slow down like a real die).
-	## Returns when it has landed. Reduced motion / skip: lands at once.
+	## Thrown onto the felt and settles on `final` over `secs` (presentation only: the number was decided by the engine).
+	## v5 physics feel: it flies in from the thrower's side, hits the table three times with each bounce lower and
+	## shorter (a click on every hit, quieter each time), spins fast in the air and slower after each hit, flips to a new
+	## face only when it strikes the felt, and the last strike shows `final`. Reduced motion / skip: lands at once.
 	func tumble(final: int, secs: float, spin_dir: float = 1.0) -> void:
 		stop_motion()
 		if secs <= 0.0 or not is_inside_tree():
 			land(final)
 			return
-		var steps := 14
-		var last := [-1]
+		var heights := [0.95, 0.42, 0.16]
+		var spans := [0.46, 0.32, 0.22]          # share of the airborne time per arc (energy lost on every hit)
+		var air := 0.86                          # the rest of `secs` is the slide / wobble into place
+		var hits := [0]
+		var spin_total := spin_dir * TAU * 2.2
+		idle = false
+		var first := randi() % 6 + 1             # it leaves the hand showing some face (never the result yet)
+		while first == final:
+			first = randi() % 6 + 1
+		value = first
 		_tw = create_tween()
 		_tw.tween_method(func(p: float):
-			var q := pow(p, 0.55)
-			var k := int(q * steps)
-			if k != last[0] and p < 1.0:
-				last[0] = k
-				var nv := randi() % 6 + 1
-				while nv == value:
-					nv = randi() % 6 + 1
-				value = nv
-			rotation = spin_dir * (1.0 - p) * (1.0 - p) * TAU * 1.5
-			hop = absf(sin(p * PI * 3.0)) * (1.0 - p) * 0.55
+			var q := clampf(p / air, 0.0, 1.0)
+			# which arc are we in, and how far through it
+			var acc := 0.0
+			var arc := spans.size() - 1
+			var f := 1.0
+			for a in range(spans.size()):
+				if q <= acc + spans[a] or a == spans.size() - 1:
+					arc = a
+					f = clampf((q - acc) / spans[a], 0.0, 1.0)
+					break
+				acc += spans[a]
+			if p < air:
+				hop = 4.0 * heights[arc] * f * (1.0 - f) * 0.6
+				drift = -spin_dir * 0.9 * pow(1.0 - q, 1.6)
+				rotation = spin_total * (1.0 - pow(q, 0.6)) * (1.0 - 0.25 * float(arc))
+				while hits[0] < arc:             # the end of each arc is a strike on the felt
+					hits[0] += 1
+					_contact(hits[0], final, false)
+			else:
+				# the third strike shows the result, then it rocks once and settles flat
+				if hits[0] < spans.size():
+					hits[0] = spans.size()
+					_contact(hits[0], final, true)
+				var s := (p - air) / (1.0 - air)
+				hop = 0.0
+				drift = 0.0
+				rotation = sin(s * PI * 2.0) * 0.12 * (1.0 - s)
 			queue_redraw(), 0.0, 1.0, secs)
 		await _tw.finished
 		if is_inside_tree():
 			land(final)
 			await get_tree().create_timer(0.12).timeout
+
+	## The die strikes the felt: a click (quieter on every hit), a squash, and a new face (the last strike shows `final`).
+	func _contact(n: int, final: int, last: bool) -> void:
+		Audio.play_pitched("dice_hit", 1.0 + 0.06 * float(n), -2.5 * float(n))
+		if last:
+			value = final
+		else:
+			var nv := randi() % 6 + 1
+			while nv == value or nv == final:
+				nv = randi() % 6 + 1
+			value = nv
+		scale = Vector2(1.0 + 0.16 / float(n + 1), 1.0 - 0.14 / float(n + 1))
+		var sq := create_tween()
+		sq.tween_property(self, "scale", Vector2.ONE, 0.09)
 
 	func stop_motion() -> void:
 		if _tw != null and _tw.is_valid():
@@ -618,9 +661,9 @@ class DieView extends Control:
 		var r := Rect2(Vector2.ZERO, size)
 		# contact shadow on the table: shrinks and fades while the die is in the air
 		var sh := 1.0 - clampf(hop * 1.2, 0.0, 0.6)
-		draw_set_transform(Vector2(size.x * 0.5, size.y * 1.02), 0.0, Vector2(1.0, 0.22))
+		draw_set_transform(Vector2(size.x * (0.5 + drift), size.y * 1.02), 0.0, Vector2(1.0, 0.22))
 		draw_circle(Vector2.ZERO, size.x * 0.46 * sh, Color(0, 0, 0, 0.38 * sh))
-		draw_set_transform(Vector2(0.0, -hop * size.y), 0.0, Vector2.ONE)
+		draw_set_transform(Vector2(drift * size.x, -hop * size.y), 0.0, Vector2.ONE)
 		if glow:
 			var halo := StyleBoxFlat.new()
 			halo.bg_color = Color(T.GOLD, 0.0)

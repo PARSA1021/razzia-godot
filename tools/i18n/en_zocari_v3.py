@@ -72,4 +72,16 @@ T = {
 "이번 라운드 콤보 ×%d · +%s": "Round combo ×%d · +%s",
 
 "내 단속 성공": "My raid landed",
+
+"결투 승리": "Duel won",
+"결투 패배": "Duel lost",
+"거래 성사": "Deal struck",
+"단속 성공": "Raid paid",
+"단속에 걸림": "Busted by a raid",
+"수익 없는 라운드": "A dry round",
+"콤보 끊김": "COMBO BROKEN",
+"연속 수익": "Hot streak",
+"%d라운드 유지": "%d rounds alive",
+
+"잭팟!": "JACKPOT!",
 }

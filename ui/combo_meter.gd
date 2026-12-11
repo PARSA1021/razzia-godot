@@ -1,5 +1,8 @@
 extends Control
-## Round "take" combo meter (v4): every payout and relic proc that lands in MY pocket this round chains into a combo.
+## Hot-streak combo meter (v5): every good result that lands in MY pocket chains into one combo that survives rounds,
+## duels, negotiations and the black market; it only ends when the streak really breaks:
+##   a round with no income for me, my gambler thrown out by a raid, or a duel I lose.
+## Chain: venue payouts, deals ("거래 성사"), duel wins ("결투 승리"), raid rewards ("단속 성공"), my relic procs.
 ## The roguelike feel comes from presentation only, so the economy stays exactly as the engine computes it:
 ##   COMBO x3 · 뜨겁다!     (tier word and colour climb: gold -> orange -> red -> violet)
 ##   +$62,000 this round     (counts up)
@@ -35,6 +38,9 @@ var _sparks: Array = []             # [pos, vel, life, col]
 var _alpha := 0.0
 var _hide_at := 0.0
 var _tw: Tween
+var broken := 0.0                   # 1 -> 0 while the "streak broken" beat plays
+var _broken_from := 0
+var _broken_reason := ""
 
 
 func _init() -> void:
@@ -73,6 +79,7 @@ func add(amount: int, label: String, quiet := false) -> void:
 	last_label = label
 	visible = true
 	_hide_at = 0.0
+	broken = 0.0
 	var motion := not Settings.reduce_motion and not quiet
 	if not quiet:
 		Audio.play_combo("chip_clink", combo - 1)
@@ -99,29 +106,55 @@ func add(amount: int, label: String, quiet := false) -> void:
 	queue_redraw()
 
 
-## Round over: settle the streak, keep the meter up a moment with the final line, then fade.
+## Round over: a round with income keeps the streak alive (and counts a round), a dry round breaks it.
 func end_round() -> void:
 	if _round_had_income:
 		streak += 1
-	else:
+	elif combo > 0:
+		break_combo(T.t("수익 없는 라운드"))
 		streak = 0
 	_round_had_income = false
-	if combo > 0:
-		_hide_at = 2.4
-		set_process(true)
 
 
+## New round: nothing resets; the meter simply stays up while the streak is alive.
 func reset_round() -> void:
+	_round_had_income = false
+
+
+## The streak ends: a clear, short "broken" beat (crack, grey, falling note), then the meter slides away.
+func break_combo(reason: String, quiet := false) -> void:
+	if combo <= 0:
+		return
+	_broken_from = combo
+	_broken_reason = reason
+	var was_big := combo >= 2
 	combo = 0
 	total = 0
-	shown_total = 0.0
-	last_label = ""
-	_round_had_income = false
+	streak = 0
+	if not was_big or quiet:
+		shown_total = 0.0
+		modulate.a = 0.0
+		visible = false
+		broken = 0.0
+		set_process(false)
+		return
+	Audio.play_pitched("denied", 0.85, 0.0)
+	visible = true
 	if _tw != null and _tw.is_valid():
 		_tw.kill()
-	modulate.a = 0.0
-	visible = false
-	set_process(false)
+	broken = 1.0
+	_hide_at = 0.0
+	_tw = create_tween()
+	_tw.tween_property(self, "broken", 0.05, Settings.dur(1.2) if not Settings.reduce_motion else 1.0)
+	_tw.tween_property(self, "modulate:a", 0.0, 0.3)
+	_tw.tween_callback(func():
+		visible = false
+		broken = 0.0
+		shown_total = 0.0)
+	if not Settings.reduce_motion:
+		_punch = 1.12
+	set_process(true)
+	queue_redraw()
 
 
 func _burst(n: int) -> void:
@@ -166,6 +199,9 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if broken > 0.0:
+		_draw_broken()
+		return
 	if combo <= 0:
 		return
 	var w := size.x
@@ -186,7 +222,7 @@ func _draw() -> void:
 	# title: COMBO xN + tier word (+ streak flame)
 	var tf := T.font("title", 800)
 	var tp := int(round(22.0 * u))
-	var title := "COMBO ×%d" % combo if combo >= 2 else T.t("이번 라운드")
+	var title := "COMBO ×%d" % combo if combo >= 2 else T.t("연속 수익")
 	draw_string(tf, Vector2(x0, r.position.y + 10.0 * u + tp * 0.82), title, HORIZONTAL_ALIGNMENT_LEFT, -1, tp, col)
 	var tx := x0 + tf.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, tp).x + 8.0 * u
 	var word := tier_word()
@@ -213,7 +249,7 @@ func _draw() -> void:
 	# hot streak flame (rounds in a row with income)
 	if streak >= 2:
 		var sp := int(round(13.0 * u))
-		var stxt := T.t("연속 %d라운드") % streak
+		var stxt := T.t("%d라운드 유지") % streak
 		var sw := wf.get_string_size(stxt, HORIZONTAL_ALIGNMENT_LEFT, -1, sp).x + 14.0 * u
 		var srect := Rect2(r.end.x - sw - 8.0 * u, r.position.y - 11.0 * u, sw, sp + 8.0 * u)
 		draw_rect(srect, Color("a3361b"))
@@ -226,3 +262,36 @@ func _draw() -> void:
 		draw_arc(Vector2(w * 0.5, h * 0.5), rr, 0.0, TAU, 40, Color(col, _ring * 0.9), maxf(2.0, 5.0 * u * _ring), true)
 	for s in _sparks:
 		draw_circle(s[0], maxf(1.5, 3.0 * u * clampf(s[2] / 0.6, 0.0, 1.0)), Color(s[3], clampf(s[2] * 1.8, 0.0, 1.0)))
+
+
+## "COMBO xN 끊김": grey plate, the number struck through, the reason in one short line.
+func _draw_broken() -> void:
+	var w := size.x
+	var h := size.y
+	var k := maxf(1.0, _punch)
+	var jitter := Vector2(sin(broken * 60.0) * 3.0 * u * maxf(0.0, broken - 0.7) / 0.3, 0) if not Settings.reduce_motion else Vector2.ZERO
+	draw_set_transform(Vector2(w * 0.5, h * 0.5) + jitter, deg_to_rad(3.0), Vector2(k, k))
+	var r := Rect2(-w * 0.5, -h * 0.5, w, h)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("141212f2")
+	sb.border_color = Color("6d6a66")
+	sb.set_border_width_all(maxi(2, int(2.0 * u)))
+	sb.set_corner_radius_all(int(10.0 * u))
+	sb.draw(get_canvas_item(), r)
+	var tf := T.font("title", 800)
+	var tp := int(round(22.0 * u))
+	var title := "COMBO ×%d" % _broken_from
+	var x0 := r.position.x + 12.0 * u
+	var y0 := r.position.y + 10.0 * u + tp * 0.82
+	draw_string(tf, Vector2(x0, y0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, tp, Color("8d8780"))
+	var tw := tf.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, tp).x
+	draw_line(Vector2(x0 - 2.0 * u, y0 - tp * 0.3), Vector2(x0 + tw + 2.0 * u, y0 - tp * 0.3), Color("e0524a"), maxf(2.0, 3.0 * u))
+	var bf := T.font("ui", 800)
+	var bp := int(round(20.0 * u))
+	draw_string(bf, Vector2(x0, y0 + bp + 8.0 * u), T.t("콤보 끊김"), HORIZONTAL_ALIGNMENT_LEFT, -1, bp, Color("ff7a70"))
+	if _broken_reason != "":
+		draw_string(bf, Vector2(x0, r.end.y - 14.0 * u), _broken_reason, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0 * u, int(round(13.0 * u)), Color("b9b2a8"))
+	# a crack across the plate
+	var pts := PackedVector2Array([Vector2(r.end.x - 70.0 * u, r.position.y), Vector2(r.end.x - 58.0 * u, r.position.y + h * 0.3), Vector2(r.end.x - 74.0 * u, r.position.y + h * 0.55), Vector2(r.end.x - 60.0 * u, r.end.y)])
+	draw_polyline(pts, Color(0.85, 0.8, 0.75, 0.55), maxf(1.0, 1.6 * u))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

@@ -754,6 +754,59 @@ func set_proposal(ev: Dictionary) -> void:
 	reset_size()
 
 
+## "거래 성사" (deal struck): a rubber stamp lands across the panel with a slap and a gavel, holds a moment, fades.
+## Shown only when the negotiation ends in a deal; it sits above the rows and never takes input.
+func play_deal_stamp() -> void:
+	if _skip() or not is_inside_tree() or not visible:
+		return
+	var s := DealStamp.new()
+	s.u = u
+	s.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(s)
+	Audio.play_pitched("card_slam", 0.9, 1.0)
+	Audio.play("gavel")
+	var tw := s.create_tween()
+	if Settings.reduce_motion:
+		s.k = 1.0
+	else:
+		tw.tween_property(s, "k", 1.0, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_panel_shake(Vector2(0, 4.0))
+	tw.tween_interval(0.75)
+	tw.tween_property(s, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(s.queue_free)
+
+
+class DealStamp extends Control:
+	const T = preload("res://ui/tokens.gd")
+	var u := 1.0
+	var k := 0.0:
+		set(v):
+			k = v
+			queue_redraw()
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		if k <= 0.001:
+			return
+		var word := T.t("거래 성사")
+		var f := T.font("stamp")
+		var px := int(round(54.0 * u))
+		var tw := f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		var box := Vector2(tw + 56.0 * u, px * 1.25 + 24.0 * u)
+		var sc := 1.0 + 1.2 * (1.0 - clampf(k, 0.0, 1.0))
+		draw_set_transform(size * 0.5, deg_to_rad(-7.0), Vector2(sc, sc))
+		var al := clampf(k * 1.6, 0.0, 1.0)
+		var col := Color(0.55, 0.9, 0.55, 0.95 * al)
+		var r := Rect2(-box / 2.0, box)
+		draw_rect(r, Color(0.05, 0.07, 0.04, 0.85 * al))
+		draw_rect(r, col, false, maxf(3.0, 5.0 * u))
+		draw_rect(r.grow(-8.0 * u), Color(col, 0.7 * al), false, maxf(1.5, 2.0 * u))
+		draw_string(f, Vector2(-tw / 2.0, r.end.y - box.y * 0.3), word, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 func set_mark(pid: String, resp: String) -> void:
 	marks[pid] = resp
 	_render_rows()
@@ -1067,14 +1120,24 @@ func _compact_screen() -> bool:
 	return ph < 640.0 or pw < 520.0
 
 
+var _shake_tw: Tween
+var _shake_home := Vector2.ZERO
+
+
+## Overlapping shakes (the duel strike and the big-pot kick can land together) must not leave the panel displaced:
+## a new shake first puts the panel back where the previous one started, and always ends there.
 func _panel_shake(off: Vector2) -> void:
 	if not Settings.screen_shake or Settings.reduce_motion or not is_inside_tree():
 		return
-	var orig := position
-	var tw := create_tween()
-	tw.tween_property(self, "position", orig + off * u, 0.04)
-	tw.tween_property(self, "position", orig - off * u * 0.6, 0.04)
-	tw.tween_property(self, "position", orig, 0.04)
+	if _shake_tw != null and _shake_tw.is_valid() and _shake_tw.is_running():
+		_shake_tw.kill()
+		position = _shake_home
+	_shake_home = position
+	var orig := _shake_home
+	_shake_tw = create_tween()
+	_shake_tw.tween_property(self, "position", orig + off * u, 0.04)
+	_shake_tw.tween_property(self, "position", orig - off * u * 0.6, 0.04)
+	_shake_tw.tween_property(self, "position", orig, 0.04)
 
 
 ## Tumbling dice: Defender lands and reveals first, then Challenger lands and reveals second.
@@ -1248,12 +1311,38 @@ func finish_duel(ev: Dictionary) -> void:
 		_enter_reaction(token)
 	# winner steps forward, loser steps back
 	if motion:
+		# v5 strike rhythm: wind-up (winner draws back) -> strike (winner surges, tilting toward the loser) -> impact
+		# (loser jolts away in a red flash, the panel kicks, a slap / boom by stake) -> short hold -> both settle.
+		# Scale and rotation only: the cards stay in their container slots, so layout never fights the motion.
+		var toward := 1.0 if win_side == "A" else -1.0          # A sits on the left, B on the right
+		var heavy := upset or big_pot or photo_finish
 		winner_card.pivot_offset = winner_card.size / 2.0
-		winner_card.scale = Vector2(1.06, 1.06)
-		create_tween().tween_property(winner_card, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		loser_card.pivot_offset = loser_card.size / 2.0
-		create_tween().tween_property(loser_card, "scale", Vector2(0.95, 0.95), 0.3).set_trans(Tween.TRANS_QUAD)
-		if upset or big_pot or photo_finish:
+		var st := create_tween()
+		st.tween_property(winner_card, "scale", Vector2(0.95, 0.95), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		st.parallel().tween_property(winner_card, "rotation", deg_to_rad(-3.0 * toward), 0.07)
+		st.tween_property(winner_card, "scale", Vector2(1.12, 1.12), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		st.parallel().tween_property(winner_card, "rotation", deg_to_rad(5.0 * toward), 0.07)
+		st.tween_callback(func():
+			if token != _duel_token or not is_instance_valid(loser_card):
+				return
+			Audio.play_pitched("card_slam", 0.85 if heavy else 1.0, 2.0 if heavy else 0.0)
+			if heavy:
+				Audio.play_pitched("door_bust", 1.15, -4.0)
+			loser_card.modulate = Color(1.7, 0.55, 0.5, 1.0)
+			loser_card.scale = Vector2(0.9, 0.9)
+			loser_card.rotation = deg_to_rad(6.0 * toward)
+			_panel_shake(Vector2(9.0, 3.0) if heavy else Vector2(5.0, 2.0))
+			var lt := create_tween()
+			lt.tween_interval(0.05)                                     # a breath of hit-stop
+			lt.tween_property(loser_card, "rotation", deg_to_rad(-2.0 * toward), 0.09)
+			lt.parallel().tween_property(loser_card, "modulate", Color(0.8, 0.8, 0.8, 1.0), 0.28)
+			lt.tween_property(loser_card, "rotation", 0.0, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			lt.parallel().tween_property(loser_card, "scale", Vector2(0.95, 0.95), 0.2).set_trans(Tween.TRANS_QUAD))
+		st.tween_interval(0.06)
+		st.tween_property(winner_card, "scale", Vector2.ONE, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		st.parallel().tween_property(winner_card, "rotation", 0.0, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		if heavy:
 			_flash = 1.0
 			create_tween().tween_property(self, "_flash", 0.0, 0.8)
 			_panel_shake(Vector2(6.0, 3.0))
@@ -1263,7 +1352,8 @@ func finish_duel(ev: Dictionary) -> void:
 		var bt := create_tween().set_parallel()
 		bt.tween_property(_duel_banner, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		bt.tween_property(_duel_banner, "modulate:a", 1.0, 0.2)
-	loser_card.modulate = Color(0.8, 0.8, 0.8, 1.0)
+	if not motion:
+		loser_card.modulate = Color(0.8, 0.8, 0.8, 1.0)
 	# in-character reactions: the winner and the loser each say one line (AI players only; the human has no scripted lines)
 	var seed_n := int(ev.get("seq", 0))
 	var win_sit := "win_upset" if upset else ("win_big" if big_pot else "win")

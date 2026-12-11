@@ -56,9 +56,9 @@ static func _get_candidates(root: String, kind: String, id: String) -> Array[Str
 				list.append("%s/cards/zocker_%s.jpg" % [root, id])
 				list.append("%s/art/cards/zocker_%s.jpg" % [root, id])
 		"razzia":
-			if id != "":
-				list.append("%s/cards/razzia_%s.jpg" % [root, id])
-				list.append("%s/art/cards/razzia_%s.jpg" % [root, id])
+			# ONE police card illustration for every venue (assets/art/cards/razzia.jpg): replacing that file changes the
+			# card everywhere. Per-venue copies (razzia_<BAR>.jpg) used to win over it, so a new illustration dropped into
+			# razzia.jpg kept showing the old art. The venue is carried by the card's colour rail, tint and name plate instead.
 			list.append("%s/cards/razzia.jpg" % root)
 			list.append("%s/art/cards/razzia.jpg" % root)
 		"back":
