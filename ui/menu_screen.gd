@@ -1003,6 +1003,7 @@ func _confirm_overwrite(info: Dictionary) -> void:
 	mf.close_requested.connect(do_cancel)
 	mf.footer_left.add_child(InputPrompt.make("close", T.t("취소"), 12))
 	var cancel := W.button(T.t("취소"), "secondary", 16, Vector2(130, 46))
+	cancel.name = "OverwriteCancel"
 	var ok := W.button(T.t("덮어쓰고 시작"), "danger", 16, Vector2(180, 46))
 	ok.name = "OverwriteOk"
 	mf.footer_right.add_child(cancel)

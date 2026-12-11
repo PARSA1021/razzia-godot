@@ -250,7 +250,7 @@ func _run() -> void:
 	_ok("E starting over a used slot asks first", main.current.has_node("OverwriteAsk"))
 	left = _korean("overwrite question")
 	_ok("E the question is in English", left.is_empty(), str(left))
-	await _press(_btn(main.current.get_node("OverwriteAsk"), "취소"))     # a button keeps its key; it shows "Cancel"
+	await _press(main.current.get_node("OverwriteAsk").find_child("OverwriteCancel", true, false))     # found by name: it reads "Cancel" in English
 	await _frames(4)
 	_ok("E cancel keeps slot 1", SaveStore.slot_info(1)["round"] == 3 and not main.current.has_node("OverwriteAsk"))
 	await _press(main.current.find_child("NewGameButton", true, false))

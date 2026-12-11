@@ -3,6 +3,8 @@ extends RefCounted
 ## Key = the Korean text in the code (ui/i18n.gd).
 
 const EN := {
+	"%s 결투 패배 · %s %s 차지": "Lost the duel at %s · %s took %s",
+	"%s 합의 분배 (%d명과 나눔) +%s": "%s deal (split with %d) +%s",
 	"가장 약한 도박꾼 카드를 경찰 단속(눈 4+)으로 위조. 그 카드로 단속에 성공하면 +$10,000": "Forge your weakest Gambler into a Police Raid (4+). Land that raid for +$10,000",
 	"매 라운드 정산 시 보유 현금의 5%를 이자로 수취합니다 (최대 $4,000).": "Earn 5% interest on your cash at round settlement (capped at $4,000).",
 	"결투 동점 시 무조건 판정승하고, 합의금 +$10,000를 챙깁니다.": "You always win duel ties and pocket a +$10,000 settlement.",

@@ -71,11 +71,11 @@ func _run() -> void:
 	_ok("first duel shows rule explanation", "카드의 눈과 더합니다" in st1, st1)
 
 	# Check 2: Tie notice is displayed before roll, with NO "RULE" code
-	var labels: Array = nego._duel_box.find_children("*", "Label", true, false)
+	var labels: Array = nego.find_children("*", "Label", true, false)    # the notice sits in the duel header now
 	var tie_found := false
 	var no_rule_code := true
 	for l in labels:
-		var txt: String = (l as Label).text
+		var txt: String = (l as Label).text.replace("\u2060", "")
 		if "동점 시 도전자" in txt:
 			tie_found = true
 			if "RULE" in txt or "034" in txt:

@@ -66,8 +66,8 @@ func _run() -> void:
 	# Set rolls
 	cd.set_rolls({"rollA": 4, "rollB": 3})
 	await _frames(2)
-	_ok("rolls calculated correctly (3 + 🎲4 = 7)", cd._a_calc_lbl.text.contains("3 + 🎲4 = 7"), cd._a_calc_lbl.text)
-	_ok("rolls calculated correctly (4 + 🎲3 = 7)", cd._b_calc_lbl.text.contains("4 + 🎲3 = 7"), cd._b_calc_lbl.text)
+	_ok("rolls calculated correctly (3 + 4 = 7)", cd._a_calc_lbl.text.contains("3 + 4 = 7"), cd._a_calc_lbl.text)
+	_ok("rolls calculated correctly (4 + 3 = 7)", cd._b_calc_lbl.text.contains("4 + 3 = 7"), cd._b_calc_lbl.text)
 
 	# Resolve with tie (7 vs 7, P3 Lola is challenger)
 	cd.resolve({"winnerId": "P3", "scoreA": 7, "scoreB": 7, "tie": true})
@@ -111,7 +111,7 @@ func _run() -> void:
 		"rollB": 3
 	})
 	await _frames(2)
-	_ok("compact duel received rolls", "2 + 🎲5 = 7" in game._compact_duel._a_calc_lbl.text)
+	_ok("compact duel received rolls", "2 + 5 = 7" in game._compact_duel._a_calc_lbl.text)
 
 	# Simulate DUEL_RESOLVED
 	await game._play_event({

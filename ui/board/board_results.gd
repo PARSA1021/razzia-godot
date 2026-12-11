@@ -50,7 +50,9 @@ func _my_round_note(ev: Dictionary) -> String:
 
 	var parts: Array = []
 	if venue_gain > 0 and bn != "":
-		if reason == "단독 도박꾼":
+		if reason == "합의 분배" and zockers + razzias >= 2:
+			parts.append(tr("%s 합의 분배 (%d명과 나눔) +%s") % [bn, zockers + razzias - 1, T.money(venue_gain)])
+		elif reason == "단독 도박꾼":
 			parts.append(tr("%s 단독 차지 +%s") % [bn, T.money(venue_gain)])
 		elif reason == "RAZZIA 단속 보상":
 			parts.append(tr("%s 단속 보상 +%s") % [bn, T.money(venue_gain)])
@@ -64,7 +66,12 @@ func _my_round_note(ev: Dictionary) -> String:
 		if str(mine.get("type", "")) == "ZOCKER" and razzias > 0:
 			parts.append(tr("%s에서 단속으로 쫓겨남 (경찰 %d장)") % [bn, razzias])
 		elif reason == "결투 결과":
-			parts.append(tr("%s 결투에서 패배") % bn)
+			# Say who took the pot: knowing why you lost is what makes "one more game" feel fair
+			var w := _bar_taker(bar)
+			if w["pid"] != "":
+				parts.append(tr("%s 결투 패배 · %s %s 차지") % [bn, T.display_name(names, w["pid"]), T.money(int(w["amount"]))])
+			else:
+				parts.append(tr("%s 결투에서 패배") % bn)
 		elif reason == "합의 분배":
 			parts.append(tr("%s 합의에서 내 몫 없음") % bn)
 		elif reason == "":
@@ -79,6 +86,21 @@ func _my_round_note(ev: Dictionary) -> String:
 	if parts.is_empty() and gained > 0:
 		parts.append(tr("이번 라운드 +%s") % T.money(gained))
 	return "  ·  ".join(parts)
+
+
+## Who took the most money at `bar` this round (another player): {"pid", "amount"}.
+func _bar_taker(bar: String) -> Dictionary:
+	var best := {"pid": "", "amount": 0}
+	for pid in _round_awards:
+		if str(pid) == human_id:
+			continue
+		var sum := 0
+		for a in _round_awards[pid]:
+			if str(a.get("bar", "")) == bar:
+				sum += int(a.get("amount", 0))
+		if sum > int(best["amount"]):
+			best = {"pid": str(pid), "amount": sum}
+	return best
 
 
 func _ev_round_ended(ev: Dictionary) -> void:
@@ -645,6 +667,10 @@ func _ev_game_ended(ev: Dictionary) -> void:
 		var ss := SummaryScreen.new()
 		ss.setup(state, human_id)
 		ss.rematch_requested.connect(func(): new_game_requested.emit())
+		# Closing the summary (B / Esc / X) must hand focus back, or a gamepad player is left with nothing selected
+		ss.tree_exited.connect(func():
+			if is_instance_valid(sum_btn) and sum_btn.is_visible_in_tree():
+				sum_btn.grab_focus.call_deferred())
 		add_child(ss))
 	again_btn.pressed.connect(func(): new_game_requested.emit())
 	menu_btn.pressed.connect(func(): exit_requested.emit())
