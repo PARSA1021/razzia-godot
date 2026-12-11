@@ -85,10 +85,27 @@ T = {
 
 "잭팟!": "JACKPOT!",
 
-"라운드 정산": "Round paid",
 "%d라운드 연속 수익!": "%d profitable rounds in a row!",
 "새 라운드 · 콤보 유지 중": "New round · combo still alive",
 "단독 차지": "All yours",
 "최고 콤보 ×%d": "Best combo ×%d",
 "신기록!": "NEW RECORD!",
+
+" · 라운드 시작 보너스": " · round-start bonus",
+"(주사위 %d→%d %s)": "(die %d→%d %s)",
+"보스 조작": "Boss rig",
+"정전": "Blackout",
+"%s에게서 %s 갈취": "%s paid %s",
+"%s에 숨김": "hid it in %s",
+"보스 금고": "the Boss's safe",
+"%s 판돈 %s 털어감": "%s robbed of %s",
+"이번 라운드 보스 결투 점수 +%d": "Boss duel score +%d this round",
+"눈 %d 동점 · 딜러에게서 더 먼 자리라 먼저 제안": "tied at %d · sits farther from the croupier, so proposes first",
+"눈 %d로 가장 높아 먼저 제안": "highest symbol (%d), so proposes first",
+"콤보": "Combo",
+"돈을 벌 때마다 콤보가 +1 쌓여요. 돈을 못 번 라운드, 결투 패배, 내 도박꾼이 단속에 걸리면 끊겨요. 숫자는 이번 라운드 수익이에요.": "Every payout adds +1 to your combo. A round with no income, a lost duel or getting busted by a raid breaks it. The figure is this round's take.",
+"추격자 특가 -%d%%": "Underdog deal -%d%%",
+"경제 2세트 할인 -%d%%": "Economy set -%d%%",
+
+"보스 판돈": "Boss stake",
 }

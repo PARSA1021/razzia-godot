@@ -198,7 +198,7 @@ func _ev_razzia(ev: Dictionary) -> void:
 	bar_views[id].z_index = 41            # the raided venue stays lit above the wash
 	_set_felt("razzia")
 	_now_live(func(): return tr("단속 · %s — 도박꾼은 쫓겨납니다") % T.bar_name(id))
-	_coach("razzia", "단속", "경찰 카드가 나오면 그 술집의 도박꾼은 모두 쫓겨나고, 경찰 카드를 낸 사람들이 그 돈을 나눠 갖습니다.", true)
+	_coach("razzia", "단속", "경찰 카드가 나오면 그 술집의 도박꾼은 모두 쫓겨나고, 경찰 카드를 낸 사람들이 그 돈을 나눠 갖습니다. 도박꾼이 아무도 없으면 단속은 허탕이고 돈은 술집에 남아요.", true)
 	await _fx_razzia(ev)
 	for pid in ev["shutOut"]:
 		if _is_me(pid):

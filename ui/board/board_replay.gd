@@ -25,7 +25,12 @@ var _compact_duel: Control = null
 var _compact_duel_ev := {}
 var _relic_combo := 0
 const JACKPOT_AT := 100000      # a payout this big to me gets the jackpot treatment
-var _combo_tag := ""             # what the next payout to me came from (duel win), for the combo meter line
+var _combo_tag := ""
+## A relic's bonus cash arrives as MONEY_AWARDED + RELIC_TRIGGERED (same player, same amount, next seq): it is shown ONCE,
+## under the relic's name. _last_award remembers the MONEY_AWARDED half.
+var _last_award := {}
+var _last_feed := {}             # the combo step in flight (see _feed_combo)
+var _between_rounds := false     # after ROUND_ENDED, before ROUND_STARTED (round-start relic income: dividends, interest)
 
 
 ## ===================================================================== event replay
@@ -46,7 +51,7 @@ func _play_event(ev: Dictionary) -> void:
 			disp["final"] = true
 			_set_felt("")
 			_update_hud()
-			_now("FINAL ROUND — 마지막 라운드입니다")
+			_now("FINAL ROUND — 머니카드가 이번 라운드로 바닥나 마지막 라운드입니다")
 			await _wait(0.7)
 			await _play_scene("final")
 		"DECK_RECYCLED":
@@ -203,20 +208,32 @@ func _play_event(ev: Dictionary) -> void:
 			var b_bonus: int = int(ev.get("bonus", 0))
 			var bt_title: String = str(ev.get("title_en" if Settings.language == "en" else "title_ko", ""))
 			var bt_name: String = _nm(b_pid) if b_pid != "" else str(ev.get("bossName", ""))
-			if v_pid != "" and b_amt > 0 and disp["money"].has(v_pid):
-				_set_player_money(v_pid, maxi(0, int(disp["money"][v_pid]) - b_amt), 0.3)
-			if b_pid != "" and b_amt > 0 and disp["money"].has(b_pid) and str(ev.get("trick", "")) == "SHAKEDOWN":
-				_set_player_money(b_pid, int(disp["money"][b_pid]) + b_amt, 0.3)
-			if b_bar != "" and b_amt > 0 and disp["bar_money"].has(b_bar):
-				_set_bar_money(b_bar, maxi(0, int(disp["bar_money"][b_bar]) - b_amt), 0.3)
+			var trick: String = str(ev.get("trick", ""))
+			# where the money went, exactly as the engine moved it (the table must never show a different figure):
+			#   SHAKEDOWN: the richest rival pays; barId = the venue the boss hid it in (already shown by MONEY_PLACED), or
+			#              "" when the boss kept it.
+			#   HEIST:     barId = the venue robbed; when the boss kept it, a MONEY_AWARDED just before already took it off
+			#              that venue, otherwise it was hidden in another venue (MONEY_PLACED) and is taken off here.
+			var kept_by_award: bool = not _last_award.is_empty() and str(_last_award.get("pid", "")) == b_pid \
+				and int(_last_award.get("amount", -1)) == b_amt and int(_last_award.get("seq", -9)) == int(ev.get("seq", -1)) - 1
+			if trick == "SHAKEDOWN" and b_amt > 0:
+				if v_pid != "" and disp["money"].has(v_pid):
+					_set_player_money(v_pid, maxi(0, int(disp["money"][v_pid]) - b_amt), 0.3)
+				if b_bar == "" and b_pid != "" and disp["money"].has(b_pid):
+					_set_player_money(b_pid, int(disp["money"][b_pid]) + b_amt, 0.3)
+			elif trick == "HEIST" and b_amt > 0 and not kept_by_award:
+				if b_bar != "" and disp["bar_money"].has(b_bar):
+					_set_bar_money(b_bar, maxi(0, int(disp["bar_money"][b_bar]) - b_amt), 0.3)
+			_last_award = {}
 			_update_hud()
 			var b_msg := "[BOSS %s · %s]" % [bt_name, bt_title]
-			if v_pid != "" and b_amt > 0:
-				b_msg += "  %s -%s" % [_nm(v_pid), T.money(b_amt)]
-			elif b_bar != "" and b_amt > 0:
-				b_msg += "  %s -%s" % [T.bar_name(b_bar), T.money(b_amt)]
+			if trick == "SHAKEDOWN" and v_pid != "" and b_amt > 0:
+				b_msg += "  " + (tr("%s에게서 %s 갈취") % [_nm(v_pid), T.money(b_amt)])
+				b_msg += " → " + (tr("%s에 숨김") % T.bar_name(b_bar) if b_bar != "" else tr("보스 금고"))
+			elif trick == "HEIST" and b_bar != "" and b_amt > 0:
+				b_msg += "  " + (tr("%s 판돈 %s 털어감") % [T.bar_name(b_bar), T.money(b_amt)])
 			elif b_bonus > 0:
-				b_msg += "  +%d" % b_bonus
+				b_msg += "  " + (tr("이번 라운드 보스 결투 점수 +%d") % b_bonus)
 			_toast(b_msg, 3.0)
 		"HEADLINE_ANNOUNCED":
 			if ev.has("round"):
@@ -255,7 +272,7 @@ func _play_event(ev: Dictionary) -> void:
 			var vic_id: String = str(ev.get("victimId", ""))
 			var tgt_id: String = str(ev.get("targetId", ""))
 			if _is_me(vic_id) or _is_me(tgt_id):
-				_toast(tr("[원한] %s → %s (제압 시 +$10,000 현상금)") % [_nm(vic_id), _nm(tgt_id)], 2.4)
+				_toast(tr("[원한] %s 님이 %s 에게 당했어요 · 2라운드 안에 결투나 단속으로 되갚으면 +$10,000") % [_nm(vic_id), _nm(tgt_id)], 2.4)
 		"RELIC_PURCHASED":
 			var b_pid: String = str(ev.get("playerId", ""))
 			var b_price: int = int(ev.get("price", 0))
@@ -274,24 +291,41 @@ func _play_event(ev: Dictionary) -> void:
 			var r_det: String = str(ev.get("detail", ""))
 			_update_relic_tray()
 			_pop(relic_tray)
-			if _is_me(r_pid) and r_det != "ASSET_LIQUIDATION" and combo_meter != null:
-				# my relic procs chain into the round combo meter (it rings the rising notes itself)
-				var cm_name: String = RelicManager.display_name(rid) if RelicManager.get_definition(rid).size() > 0 else (tr("시카고 호외") if rid == "headline" else (tr("원한 현상금") if rid == "vendetta" else (tr("보스 현상금") if rid == "boss_bounty" else tr("유물"))))
-				var cm_amt: int = r_amt if r_amt >= 1000 else 0
-				var tray_c := relic_tray.get_global_rect().get_center() if (relic_tray != null and is_instance_valid(relic_tray) and relic_tray.is_visible_in_tree()) else Vector2.INF
-				_feed_combo(tray_c, cm_amt, ("%s  +%s" % [cm_name, T.money(cm_amt)]) if cm_amt > 0 else cm_name)
+			# bonus cash already arrived as the MONEY_AWARDED just before: this event only names it
+			var paired: bool = r_amt > 0 and not _last_award.is_empty() and str(_last_award.get("pid", "")) == r_pid \
+				and int(_last_award.get("amount", -1)) == r_amt and int(_last_award.get("seq", -9)) == int(ev.get("seq", -1)) - 1
+			var r_name: String = _relic_source_name(rid, r_pid)
+			# duel score / die changes: the duel panel names them next to the numbers
+			if r_det in ["SCORE_BOOST", "HIGH_STAKES_BOOST", "BOSS_RIGGED"] and nego != null and is_instance_valid(nego):
+				nego.add_duel_note(r_pid, "bonus", r_amt, null, tr("보스 조작") if rid == "boss_rigged" else r_name)
+			elif r_det == "DIE_UPGRADED" and nego != null and is_instance_valid(nego):
+				nego.add_duel_note(r_pid, "die", r_amt, RelicManager.LOADED_DICE_FLOOR, r_name)
+			var paired_cash := paired
+			if paired:
+				var entry: Dictionary = _last_award.get("entry", {})
+				entry["relic"] = true                     # the round board lists it once, as this relic's row
+				if _is_me(r_pid) and combo_meter != null and is_instance_valid(combo_meter) and not _between_rounds:
+					# the combo step for this cash is already on its way (or landed): give it the relic's name
+					var nl := "%s  +%s" % [r_name, T.money(r_amt)]
+					if _last_feed.get("pending", false):
+						_last_feed["label"] = nl
+					combo_meter.relabel(nl)
+				_last_award = {}
 			else:
+				# not cash (a score point, a die face, a stack): it rings, it never counts as a combo step
 				Audio.play_combo("relic_chime", 0)
 			if rid != "":
 				_round_triggered_relics[rid] = true
-			if r_pid != "" and r_amt > 0 and r_det != "ASSET_LIQUIDATION":
+			# only real cash goes on the round board (paired with its MONEY_AWARDED): stack counts, die faces and score
+			# points also travel in "amount" and must never read as "+$1"
+			if r_pid != "" and r_amt > 0 and paired_cash and r_det != "ASSET_LIQUIDATION":
 				if not _round_relic_awards.has(r_pid):
 					_round_relic_awards[r_pid] = []
-				var r_disp := RelicManager.display_name(rid) if RelicManager.get_definition(rid).size() > 0 else (tr("시카고 호외") if rid == "headline" else (tr("원한 현상금") if rid == "vendetta" else (tr("보스 현상금") if rid == "boss_bounty" else _nm(r_pid))))
+				var r_disp := _relic_source_name(rid, r_pid)
 				_round_relic_awards[r_pid].append({"relic_id": rid, "name": r_disp, "amount": r_amt})
 			if r_amt >= 5000 and not _is_me(r_pid):
 				Audio.play_combo("chip_clink", 0)
-			if _is_me(r_pid) and r_amt >= 1000 and chips.has(r_pid) and is_instance_valid(chips[r_pid]):
+			if _is_me(r_pid) and r_amt >= 1000 and not paired and chips.has(r_pid) and is_instance_valid(chips[r_pid]):
 				var mc: Control = chips[r_pid]
 				var moff := Vector2(mc.size.x + 56.0 * u, mc.size.y * 0.25) if landscape else Vector2(mc.size.x * 0.5, -14.0 * u)
 				_float_text("+" + T.money(r_amt), mc.get_global_transform_with_canvas() * moff, Color("ffe28a"), 0.96)
@@ -314,11 +348,12 @@ func _play_event(ev: Dictionary) -> void:
 			elif rid == "headline" and _is_me(r_pid) and r_amt > 0:
 				_toast(tr("시카고 호외 보너스 +%s") % T.money(r_amt), 2.2, r_amt)
 			elif rid == "char_passive" and r_amt > 0:
-				_toast("%s +%s" % [_nm(r_pid), T.money(r_amt)], 1.8)
+				_toast("%s +%s" % [_relic_source_name(rid, r_pid), T.money(r_amt)], 1.8)
 			elif _is_me(r_pid):
 				var r_title: String = RelicManager.display_name(rid)
 				if r_amt >= 1000:
-					_toast("%s +%s" % [r_title, T.money(r_amt)], 2.2, r_amt)
+					# income paid before the round starts is not part of any round's result board: say so
+					_toast(("%s +%s" % [r_title, T.money(r_amt)]) + (tr(" · 라운드 시작 보너스") if _between_rounds else ""), 2.2, r_amt)
 				elif rid == "loaded_dice":
 					_toast("%s · %d → 3" % [r_title, r_amt], 1.8)
 				elif rid == "lucky_coin":
@@ -333,6 +368,8 @@ func _play_event(ev: Dictionary) -> void:
 
 func _ev_round_started(ev: Dictionary) -> void:
 	_relic_combo = 0
+	_between_rounds = false
+	_last_award = {}
 	if combo_meter != null and is_instance_valid(combo_meter):
 		combo_meter.reset_round()
 	disp["round"] = ev["round"]
@@ -657,7 +694,9 @@ func _ev_money_awarded(ev: Dictionary) -> void:
 	var bv: BarView = bar_views[id] if has_bar else null
 	if not _round_awards.has(pid):
 		_round_awards[pid] = []
-	_round_awards[pid].append({"bar": id, "amount": amount})
+	var aw_entry := {"bar": id, "amount": amount}
+	_round_awards[pid].append(aw_entry)
+	_last_award = {"pid": pid, "amount": amount, "seq": int(ev.get("seq", -1)), "entry": aw_entry}
 	if amount > 0:
 		# four tiers for MY money (small stays quick and light, only the jackpot takes the stage); the others' a quiet clink
 		if not _is_me(pid):
@@ -670,7 +709,7 @@ func _ev_money_awarded(ev: Dictionary) -> void:
 			Audio.play("cash_big")
 		if _is_me(pid) and amount >= JACKPOT_AT and not skip:
 			_fx_jackpot(amount)
-		if _is_me(pid) and combo_meter != null and is_instance_valid(combo_meter):
+		if _is_me(pid) and combo_meter != null and is_instance_valid(combo_meter) and not _between_rounds:
 			var src: String = T.bar_name(id) if has_bar else ""
 			if _combo_tag != "":
 				src = _combo_tag
@@ -681,6 +720,7 @@ func _ev_money_awarded(ev: Dictionary) -> void:
 			elif has_bar and str(_round_reason.get(id, "")) == "단독 도박꾼":
 				src = tr("단독 차지") + " · " + T.bar_name(id)
 			_combo_tag = ""
+			_coach("combo", "콤보", "돈을 벌 때마다 콤보가 +1 쌓여요. 돈을 못 번 라운드, 결투 패배, 내 도박꾼이 단속에 걸리면 끊겨요. 숫자는 이번 라운드 수익이에요.")
 			# my money flies from the venue INTO the combo meter (one motion: payout -> combo step), then the HUD below it
 			_feed_combo(bv.global_center() if (bv != null and is_instance_valid(bv)) else Vector2.INF, amount, ("%s  +%s" % [src, T.money(amount)]) if src != "" else "+" + T.money(amount))
 	if bv != null and is_instance_valid(bv):
@@ -833,6 +873,31 @@ func _feed_combo(from_global: Vector2, amount: int, label: String) -> void:
 	var n := 2 if amount <= 0 else clampi(amount / 10000, 3, 12 if amount >= JACKPOT_AT else 8)
 	_spawn_chip_cascade(from_global, dst, n)
 	var cm: Control = combo_meter
+	var feed := {"label": label, "pending": true}       # a relic may rename it before it lands
+	_last_feed = feed
 	get_tree().create_timer(Settings.dur(0.42) + 0.03).timeout.connect(func():
+		feed["pending"] = false
 		if is_instance_valid(cm):
-			cm.add(amount, label, false, false))
+			cm.add(amount, str(feed["label"]), false, false))
+
+
+## The name a player should see for a bonus source: the relic's name, the headline, the vendetta / boss bounty, or a
+## rival's signature passive ("Vito · 대부의 위엄"), never a bare player name or a generic "유물".
+func _relic_source_name(rid: String, pid: String) -> String:
+	if RelicManager.get_definition(rid).size() > 0:
+		return RelicManager.display_name(rid)
+	match rid:
+		"headline":
+			return tr("시카고 호외")
+		"vendetta":
+			return tr("원한 현상금")
+		"boss_bounty":
+			return tr("보스 현상금")
+		"boss":
+			return tr("보스 판돈")
+		"char_passive":
+			var nm := _nm(pid)
+			var cp: Dictionary = RelicManager.CHAR_PASSIVES.get(str(names.get(pid, nm)), RelicManager.CHAR_PASSIVES.get(nm, {}))
+			var pn: String = tr(str(cp.get("name_ko", "")))
+			return ("%s · %s" % [nm, pn]) if pn != "" else nm
+	return tr("유물")

@@ -366,6 +366,9 @@ func _present(show_it: bool) -> void:
 
 var personalities := {}      # playerId -> personality (AI only; display label only)
 var state_relics := {}       # playerId -> [relicId, ...] when in Relic Mode
+## Why a duel score is not just "symbol + die": per player, the named sources of every bonus this duel
+## ({"bonus": [["행운의 동전", 1], ...], "die": [from, to, name]}), filled from RELIC_TRIGGERED by the board.
+var duel_notes := {}
 var state_headline_id := ""  # active Chicago Headline ID in Relic Mode
 var state_blood_pact := {}   # playerId -> blood_pact stacks in Relic Mode
 var state_boss := {}         # active Run Boss dict ({id, name, duelBonus}) in Relic Mode
@@ -750,7 +753,17 @@ func set_proposal(ev: Dictionary) -> void:
 	_render_rows()
 	_draw_split(proposal)
 	set_stage(1)
-	set_status(T.t("%s 님의 제안이에요. 나머지는 수락하거나 결투를 선언할 수 있습니다.") % _nm(ev["proposerId"]))
+	# say WHY this player proposes: highest die symbol first (a tie goes to the one sitting farther from the croupier)
+	var syms: Dictionary = neg.get("symbols", {}) if (neg.get("symbols", null) is Dictionary) else {}
+	var why := ""
+	var my_sym := int(syms.get(str(ev["proposerId"]), 0))
+	if my_sym > 0:
+		var tied := false
+		for k in syms:
+			if str(k) != str(ev["proposerId"]) and int(syms[k]) == my_sym:
+				tied = true
+		why = (T.t("눈 %d 동점 · 딜러에게서 더 먼 자리라 먼저 제안") % my_sym) if tied else (T.t("눈 %d로 가장 높아 먼저 제안") % my_sym)
+	set_status(T.t("%s 님의 제안이에요. 나머지는 수락하거나 결투를 선언할 수 있습니다.") % _nm(ev["proposerId"]) + ("  (" + why + ")" if why != "" else ""))
 	reset_size()
 
 
@@ -837,6 +850,7 @@ func begin_duel(ev: Dictionary) -> void:
 		_present(true)
 	_duel_ev = ev
 	_duel_token += 1
+	duel_notes = {}
 	duel_phase = DuelPhase.INTRO
 	_flash = 0.0
 	_clear(_duel_box)
@@ -1227,8 +1241,40 @@ func set_rolls(ev: Dictionary) -> void:
 	duel_phase = DuelPhase.REVEAL
 
 
+## "+1 행운의 동전 +2 하이 롤러": every point of a score bonus with its source. Falls back to "+N" if a source is unknown.
+func _bonus_text(pid: String, total: int) -> String:
+	var parts: Array = []
+	var named := 0
+	var dn = duel_notes.get(pid, null)
+	if dn is Dictionary:
+		for b in dn.get("bonus", []):
+			parts.append("+%d %s" % [int(b[1]), str(b[0])])
+			named += int(b[1])
+	if named < total:
+		parts.append("+%d" % (total - named))
+	return " ".join(parts)
+
+
+func add_duel_note(pid: String, kind: String, a, b = null, name: String = "") -> void:
+	if not duel_notes.has(pid):
+		duel_notes[pid] = {"bonus": [], "die": []}
+	if kind == "die":
+		duel_notes[pid]["die"] = [int(a), int(b), name]
+	else:
+		duel_notes[pid]["bonus"].append([name, int(a)])
+
+
 func _land_text(lbl: Label, sym: int, roll: int) -> void:
 	lbl.text = T.t("눈 %d + %d") % [sym, roll]
+	# a relic changed the die: say from what, and which relic (never a silent number swap)
+	var side_pid := ""
+	if _sum_a != null and lbl == _sum_a:
+		side_pid = str(_duel_ev.get("playerA", ""))
+	elif _sum_b != null and lbl == _sum_b:
+		side_pid = str(_duel_ev.get("playerB", ""))
+	var dn: Array = (duel_notes.get(side_pid, {}) as Dictionary).get("die", []) if duel_notes.get(side_pid, null) is Dictionary else []
+	if dn.size() == 3:
+		lbl.text += "  " + T.t("(주사위 %d→%d %s)") % [int(dn[0]), int(dn[1]), str(dn[2])]
 	if Settings.reduce_motion or not lbl.is_inside_tree():
 		return
 	lbl.scale = Vector2(1.25, 1.25)
@@ -1251,8 +1297,8 @@ func finish_duel(ev: Dictionary) -> void:
 	var score_b := int(ev.get("scoreB", sym_b + roll_b))
 	var bonus_a := score_a - (sym_a + roll_a)
 	var bonus_b := score_b - (sym_b + roll_b)
-	_sum_a.text = (T.t("눈 %d + %d") % [sym_a, roll_a] + " (+%d) = %d" % [bonus_a, score_a]) if bonus_a > 0 else (T.t("눈 %d + %d = %d") % [sym_a, roll_a, score_a])
-	_sum_b.text = (T.t("눈 %d + %d") % [sym_b, roll_b] + " (+%d) = %d" % [bonus_b, score_b]) if bonus_b > 0 else (T.t("눈 %d + %d = %d") % [sym_b, roll_b, score_b])
+	_sum_a.text = (T.t("눈 %d + %d") % [sym_a, roll_a] + " (%s) = %d" % [_bonus_text(str(ev["playerA"]), bonus_a), score_a]) if bonus_a > 0 else (T.t("눈 %d + %d = %d") % [sym_a, roll_a, score_a])
+	_sum_b.text = (T.t("눈 %d + %d") % [sym_b, roll_b] + " (%s) = %d" % [_bonus_text(str(ev["playerB"]), bonus_b), score_b]) if bonus_b > 0 else (T.t("눈 %d + %d = %d") % [sym_b, roll_b, score_b])
 	_die_a.glow = ev["winnerId"] == ev["playerA"]
 	_die_b.glow = ev["winnerId"] == ev["playerB"]
 	_die_a.dim = not _die_a.glow

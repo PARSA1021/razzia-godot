@@ -293,7 +293,8 @@ func _build_relic_card(item: Dictionary) -> Control:
 	badge_row.add_child(UIBadge.make_rarity(rarity, u * 0.9))
 	badge_row.add_child(UIBadge.make_category(str(item.get("type", "ECONOMY")), u * 0.9))
 	if not is_owned and disc_pct > 0:
-		var dtxt := (tr("특가 -%d%%") % disc_pct) if disc_reason == "UNDERDOG" else (tr("할인 -%d%%") % disc_pct)
+		# the badge names the reason (who gets it and why), not just the percent
+		var dtxt := (tr("추격자 특가 -%d%%") % disc_pct) if disc_reason == "UNDERDOG" else ((tr("경제 2세트 할인 -%d%%") % disc_pct) if disc_reason == "SET_ECONOMY" else (tr("할인 -%d%%") % disc_pct))
 		badge_row.add_child(UIBadge.make_status(dtxt, "", Color("2b1510"), Color("ff9e66"), Color("ffd4a8"), u * 0.86))
 	elif completes_set:
 		badge_row.add_child(UIBadge.make_status(tr("2세트 완성!"), "cat_synergy", Color("261d0e"), T.GOLD, T.GOLD, u * 0.86))

@@ -289,7 +289,7 @@ T = {
 "협상 합의 성사 시 중개료 +$5,000": "Collects +$5,000 brokerage fee on peaceful negotiation deals",
 "도박사의 기세": "Gambler's Momentum",
 "결투 승리 시 연승 팁 +$5,000": "Collects a +$5,000 streak tip on every duel victory",
-"[원한] %s → %s (제압 시 +$10,000 현상금)": "[Vendetta] %s → %s (+$10,000 bounty)",
+"[원한] %s 님이 %s 에게 당했어요 · 2라운드 안에 결투나 단속으로 되갚으면 +$10,000": "[Vendetta] %s was hit by %s · pay it back in a duel or raid within 2 rounds for +$10,000",
 "[암시장] %s이(가) [%s]을(를) 손에 넣었습니다!": "[Black Market] %s acquired [%s]!",
 "아슬아슬한 1점 차 극적 승부!": "Razor-thin 1-point photo finish!",
 "결투! [대정전 호외] 주사위 눈이 역전됩니다 (1↔6, 2↔5, 3↔4)!": "Duel! [BLACKOUT EXTRA] Dice are inverted (1↔6, 2↔5, 3↔4)!",

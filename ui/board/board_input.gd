@@ -167,7 +167,7 @@ func _coach(key: String, title: String, body: String, at_top: bool = false) -> v
 	var head := W.label(tr("처음 안내 · %s") % tr(title), int(15 * u), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(head)
-	var text := W.label(body, int(16 * u), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
+	var text := W.label(tr(body), int(16 * u), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var body_w := minf(size.x - 80.0 * u, 440.0 * u)
 	text.custom_minimum_size = Vector2(body_w, 0)

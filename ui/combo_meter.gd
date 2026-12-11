@@ -117,6 +117,12 @@ func add(amount: int, label: String, quiet := false, do_credit := true) -> void:
 	queue_redraw()
 
 
+## The step that just landed turned out to be a relic's bonus: show it under the relic's name (no new step).
+func relabel(label: String) -> void:
+	last_label = label
+	queue_redraw()
+
+
 ## Round over. `gained` is the engine's own figure for my round (the round board shows the same number): the meter
 ## lands on it exactly. Income keeps the streak alive (and counts a round; 3 / 5 / 7 rounds ring a milestone),
 ## a dry round breaks it.

@@ -19,7 +19,7 @@ func _my_round_note(ev: Dictionary) -> String:
 	var venue_bar := ""
 	for a in _round_awards.get(human_id, []):
 		var b := str(a.get("bar", ""))
-		if b != "":
+		if b != "" and not bool(a.get("relic", false)):        # relic bonus cash is named separately (no double count)
 			venue_gain += int(a["amount"])
 			venue_bar = b
 	var relic_list: Array = _round_relic_awards.get(human_id, [])
@@ -96,7 +96,7 @@ func _bar_taker(bar: String) -> Dictionary:
 			continue
 		var sum := 0
 		for a in _round_awards[pid]:
-			if str(a.get("bar", "")) == bar:
+			if str(a.get("bar", "")) == bar and not bool(a.get("relic", false)):
 				sum += int(a.get("amount", 0))
 		if sum > int(best["amount"]):
 			best = {"pid": str(pid), "amount": sum}
@@ -105,6 +105,7 @@ func _bar_taker(bar: String) -> Dictionary:
 
 func _ev_round_ended(ev: Dictionary) -> void:
 	Audio.play("round_end")
+	_between_rounds = true
 	if combo_meter != null and is_instance_valid(combo_meter):
 		combo_meter.end_round(int(ev.get("gained", {}).get(human_id, 0)))
 	_clear_highlights()
@@ -284,7 +285,7 @@ func _show_round_result(ev: Dictionary) -> void:
 			var pid := str(r["playerId"])
 			var bar_sum := 0
 			for a in _round_awards.get(pid, []):
-				if str(a.get("bar", "")) == id:
+				if str(a.get("bar", "")) == id and not bool(a.get("relic", false)):     # relic bonus cash has its own row below
 					bar_sum += int(a["amount"])
 			if bar_sum > 0:
 				any_income = true

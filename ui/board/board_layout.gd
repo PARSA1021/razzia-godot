@@ -575,6 +575,20 @@ func _hand_target(i: int, n: int) -> Dictionary:
 	return {"pos": Vector2(x0 + i * (cw + gap), float(_hand_metrics["y"]) + dy + up), "rot": rot, "scale": sc, "front": front, "rise": ((dy_rest - dy) - up) if front else 0.0}
 
 
+## Hand cards show what they are worth THIS round (Blackout / Phantom Badge), with the reason on the card.
+func _apply_effective_symbol(cv: Control) -> void:
+	if not ("eff_symbol" in cv) or not (cv.card is Dictionary) or cv.card.is_empty() or not RelicManager.is_relic_mode(state):
+		return
+	var printed := int(cv.card.get("dieSymbol", 0))
+	var eff := RelicManager.effective_play_symbol(state, human_id, str(cv.card.get("type", "")), printed)
+	if eff == printed:
+		cv.eff_symbol = 0
+		return
+	var blackout := RelicManager.active_headline_id(state) == "BLACKOUT_REVERSE"
+	cv.eff_reason = tr("정전") if blackout else RelicManager.display_name("phantom_badge")
+	cv.eff_symbol = eff
+
+
 func _layout_hand(animate: bool = true) -> void:
 	if _hand_metrics.is_empty():
 		return
@@ -587,6 +601,7 @@ func _layout_hand(animate: bool = true) -> void:
 			continue                # still flying in from the deck; re-laid out when it lands
 		cv.size = Vector2(cw, ch)
 		cv.pivot_offset = Vector2(cw * 0.5, ch * 0.85)
+		_apply_effective_symbol(cv)
 		var tg := _hand_target(i, n)
 		cv.z_index = 10 if tg["front"] else 0
 		cv.hit_extend = (float(tg["rise"]) + 8.0 * u) if tg["front"] else 0.0       # how far the lifted card left its resting footprint (+ a little for the straightening)

@@ -30,6 +30,10 @@ var _hover_uv := Vector2(0.5, 0.5)
 var lift := 0.0: set = _set_lift                # 0..1 shadow depth, tweened by the hand fan
 var focused := false: set = _set_focused    # keyboard / gamepad focus (distinct from `selected`)
 var _raid_flash := 0.0
+## What the card is worth THIS round when a rule changes it (Chicago Blackout flips 1<->6, Phantom Badge +2 on raids):
+## the die corner shows this value and a "6→1 정전" tag says why. 0 = printed value applies.
+var eff_symbol := 0: set = _set_eff_symbol
+var eff_reason := ""
 var _info_corner: _CounterRotatedDieCorner = null
 
 
@@ -104,7 +108,7 @@ func _sync_info_corner() -> void:
 	_info_corner.size = Vector2(dsz, dsz)
 	_info_corner.pivot_offset = _info_corner.size * 0.5
 	_info_corner.rotation = -rotation             # counter-rotation: die stays strictly horizontal in hand fan!
-	_info_corner.die_val = int(card.get("dieSymbol", 1))
+	_info_corner.die_val = eff_symbol if eff_symbol > 0 else int(card.get("dieSymbol", 1))
 	_info_corner.is_raid = is_razzia()
 	_info_corner.queue_redraw()
 
@@ -121,6 +125,14 @@ func play_raid_entrance() -> void:
 	sh.tween_property(self, "position:x", orig_x + 4.5, 0.05)
 	sh.tween_property(self, "position:x", orig_x - 2.5, 0.04)
 	sh.tween_property(self, "position:x", orig_x, 0.05)
+
+
+func _set_eff_symbol(v: int) -> void:
+	if v == eff_symbol:
+		return
+	eff_symbol = v
+	_sync_info_corner()
+	queue_redraw()
 
 
 func _set_face_up(v: bool) -> void:
@@ -440,6 +452,18 @@ func _draw_face(w: float, h: float) -> void:
 	if not razzia:
 		var rim_col2 := T.GOLD if selected else (Color(T.GOLD, 0.80) if (hovering or focused) else T.FRAME_MUTED)
 		_sb(Color(0, 0, 0, 0), rim_col2, maxf(1.8, 2.2 * k), rad).draw(get_canvas_item(), Rect2(0, 0, w, h))
+
+	# the round's rule changed this card's value: printed -> now, and the rule's name, right beside the die
+	if eff_symbol > 0 and eff_symbol != int(card.get("dieSymbol", 0)):
+		var tf := T.font("ui", 800)
+		var tp := int(round(maxf(T.MIN_FLOOR_PX, 11.0 * k)))
+		var tag := "%d→%d %s" % [int(card.get("dieSymbol", 0)), eff_symbol, eff_reason]
+		var tw2 := tf.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, tp).x + 10.0 * k
+		var dsz := clampf(w * 0.28, 30.0, 58.0)
+		var tr2 := Rect2(Vector2(minf(dsz + 10.0 * k, w - tw2 - 4.0 * k), 6.0 * k + dsz * 0.5 - (tp + 6.0 * k) * 0.5), Vector2(tw2, tp + 6.0 * k))
+		draw_rect(tr2, Color("2a1747f0"))
+		draw_rect(tr2, Color("c9a6ff"), false, 1.0)
+		draw_string(tf, Vector2(tr2.position.x, tr2.position.y + tr2.size.y * 0.5 + tp * 0.36), tag, HORIZONTAL_ALIGNMENT_CENTER, tr2.size.x, tp, Color("f1e6ff"))
 
 	# Warning flash overlay when a Police Raid enters hand
 	if razzia and _raid_flash > 0.01:
