@@ -345,9 +345,36 @@ func _draw_face(w: float, h: float) -> void:
 		else:
 			_draw_police_star(br.get_center(), badge_sz * 0.34, Color("ff5c66"))
 
+	# v3: a thin venue-colour inner rim and gold Art-Deco corner ticks frame the illustration, so every gambler reads as
+	# "belongs to that club" at a glance (the name and icon still carry it: never colour-only)
+	if not razzia:
+		draw_rect(art_slot, Color(col, 0.75), false, maxf(1.2, 1.6 * k))
+		var tl := 9.0 * k
+		var gi := Color(T.GOLD, 0.85)
+		var a0 := art_slot.grow(-3.0 * k)
+		for cx in [a0.position.x, a0.end.x]:
+			for cy in [a0.position.y + (0.0 if true else 0.0), a0.end.y]:
+				var sx2: float = 1.0 if cx == a0.position.x else -1.0
+				var sy2: float = 1.0 if cy == a0.position.y else -1.0
+				if sx2 > 0 and sy2 > 0:
+					continue          # top-left holds the die corner
+				draw_line(Vector2(cx, cy), Vector2(cx + sx2 * tl, cy), gi, maxf(1.0, 1.4 * k))
+				draw_line(Vector2(cx, cy), Vector2(cx, cy + sy2 * tl), gi, maxf(1.0, 1.4 * k))
 	# 3. NameBand slot: Venue 24px monochrome icon + Venue Name ONLY (no decorative "Gambler" clutter)
-	var band_bg := Color("14090b") if razzia else Color("11100e")
+	var band_bg := Color("14090b") if razzia else Color("11100e").lerp(col, 0.16)
 	draw_rect(band_slot, band_bg)
+	if not razzia:
+		# soft vertical shade: the band reads as a lacquered plate, not a flat strip
+		draw_rect(Rect2(band_slot.position.x, band_slot.end.y - band_slot.size.y * 0.45, band_slot.size.x, band_slot.size.y * 0.45), Color(0, 0, 0, 0.28))
+	else:
+		# police light bar: red lamp left, blue lamp right, a red header plate for the warning text
+		var hdr := Rect2(band_slot.position.x, band_slot.position.y, band_slot.size.x, 17.0 * k)
+		draw_rect(hdr, Color("6e0f15"))
+		var lamp := Vector2(9.0 * k, 5.0 * k)
+		draw_rect(Rect2(hdr.position.x + 4.0 * k, hdr.get_center().y - lamp.y * 0.5, lamp.x, lamp.y), Color("ff4a3d"))
+		draw_rect(Rect2(hdr.end.x - 4.0 * k - lamp.x, hdr.get_center().y - lamp.y * 0.5, lamp.x, lamp.y), Color("4a86ff"))
+		draw_circle(Vector2(hdr.position.x + 4.0 * k + lamp.x * 0.5, hdr.get_center().y), 7.0 * k, Color(1.0, 0.3, 0.24, 0.22))
+		draw_circle(Vector2(hdr.end.x - 4.0 * k - lamp.x * 0.5, hdr.get_center().y), 7.0 * k, Color(0.3, 0.5, 1.0, 0.22))
 	# Crisp CVD-safe venue color accent rail across top of NameBand
 	draw_rect(Rect2(band_slot.position.x, band_slot.position.y, band_slot.size.x, 3.0 * k), col)
 
@@ -357,12 +384,12 @@ func _draw_face(w: float, h: float) -> void:
 	if razzia:
 		# Explicit danger header + target venue ("→ SNITCH GARDEN") so raid target is unmistakable
 		var r_tag := T.t("경찰 단속")
-		var r_px := int(round(maxf(T.MIN_FLOOR_PX, T.fs(10.5 * k, 1.3))))
-		var r_f := T.font("ui", 700)
-		while r_px > int(T.MIN_FLOOR_PX) and r_f.get_string_size(r_tag, HORIZONTAL_ALIGNMENT_LEFT, -1, r_px).x > band_slot.size.x - 10.0 * k:
+		var r_px := int(round(maxf(T.MIN_FLOOR_PX, T.fs(11.0 * k, 1.3))))
+		var r_f := T.font("ui", 800)
+		while r_px > int(T.MIN_FLOOR_PX) and r_f.get_string_size(r_tag, HORIZONTAL_ALIGNMENT_LEFT, -1, r_px).x > band_slot.size.x - 34.0 * k:
 			r_px -= 1
 		T.note_text(self, r_px, r_tag)
-		draw_string(r_f, Vector2(band_slot.position.x + 4.0 * k, band_slot.position.y + 14.5 * k), r_tag, HORIZONTAL_ALIGNMENT_CENTER, band_slot.size.x - 8.0 * k, r_px, Color("ff6b72"))
+		draw_string(r_f, Vector2(band_slot.position.x + 4.0 * k, band_slot.position.y + 13.5 * k), r_tag, HORIZONTAL_ALIGNMENT_CENTER, band_slot.size.x - 8.0 * k, r_px, Color("fff1ea"))
 		var target_txt := "→ " + T.bar_name(str(card["barId"]))
 		var short_txt := "→ " + str(T.BAR_SHORT.get(str(card["barId"]), T.bar_name(str(card["barId"]))))
 		var avail_w := band_slot.size.x - (ico_sz + 14.0 * k if v_icon != null else 10.0 * k)
@@ -565,7 +592,7 @@ func _draw_mini_face(w: float, h: float) -> void:
 		_draw_die_police(Rect2(w - 4.0 * k - d, y1, d, d), int(card["dieSymbol"]), k * 0.9, col)
 	else:
 		_draw_die(Rect2(w - 4.0 * k - d, y1, d, d), int(card["dieSymbol"]), k * 0.9)
-	var label: String = "RAZZIA" if razzia else str(T.BAR_SHORT.get(str(card.get("barId", "")), ""))
+	var label: String = T.t("단속!") if razzia else str(T.BAR_SHORT.get(str(card.get("barId", "")), ""))
 	var lf := T.font("stamp" if razzia else "title", 800)
 	var lpx := int(round(T.fs(9.5 * k, 1.5)))
 	var room := w - 8.0 * k - d - 4.0 * k

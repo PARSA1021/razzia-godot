@@ -54,4 +54,9 @@ T = {
 "추가 %s": "Pay %s",
 "거스름 %s": "Get %s",
 "현금 부족": "Not enough cash",
+
+"단속!": "RAID!",
+"일망타진!": "MEGA BUST!",
+"2명 검거!": "DOUBLE BUST!",
+"검거": "Busted",
 }

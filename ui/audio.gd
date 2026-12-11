@@ -85,11 +85,16 @@ const SFX := {
 	"police_whistle": ["res://assets/audio/police_whistle.wav", -3.0, 0.5, "sfx", 0.0],
 	"tutorial_bell": ["res://assets/audio/tutorial_bell.wav", -6.0, 0.3, "ui", 0.0],
 	"relic_chime": ["res://assets/audio/relic_chime.wav", -4.0, 0.5, "sfx", 0.0],
+	# v3 impact set (tools/generate_sfx_v3.py)
+	"door_bust": ["res://assets/audio/door_bust.wav", -2.0, 0.4, "sfx", 0.0],
+	"cuffs": ["res://assets/audio/cuffs.wav", -6.0, 0.08, "sfx", 0.03],
+	"card_slam": ["res://assets/audio/card_slam.wav", -5.0, 0.04, "sfx", 0.05],
+	"seize": ["res://assets/audio/seize.wav", -6.0, 0.4, "sfx", 0.02],
 }
 ## `play("coin")` picks one of these at random (never the same one twice in a row)
 const VARIANTS := {"coin": ["coin", "coin2", "coin3", "coin4"]}
 ## these duck the music for a moment so they are heard in full
-const STINGERS := ["achieve", "round_end", "game_end", "win", "duel_win", "duel_lose", "final_round", "game_start", "cash_big", "tie", "police_whistle", "relic_chime"]
+const STINGERS := ["achieve", "round_end", "game_end", "win", "duel_win", "duel_lose", "final_round", "game_start", "cash_big", "tie", "police_whistle", "relic_chime", "door_bust"]
 ## Cues that were more distracting than useful (constant UI chatter) are switched off here; the SFX table stays so they can be re-enabled by deleting an entry.
 const MUTED := ["hover", "tick", "toggle_on", "toggle_off", "panel_open", "panel_close", "page", "stage", "drumroll", "your_turn", "pick", "nego_open", "game_start"]
 const SIREN_PATH := "res://assets/audio/police_siren.mp3"

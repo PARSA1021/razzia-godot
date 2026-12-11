@@ -234,8 +234,9 @@ func _ev_razzia(ev: Dictionary) -> void:
 			await _mid_scene("raid", {"actor": actor, "me_raided_them": me_police, "ctx": {"bar": T.bar_name(id), "pot": T.money(pot)}})
 
 
-## RAZZIA shot (Phase 26, ui/raid_fx.gd): dark street, red + blue searchlights settling on the venue, the police card
-## slamming down (the table jolts), the rubber stamp and one line on what the raid means. Timing contract unchanged:
+## RAZZIA shot (Phase 26, v3 punch-up, ui/raid_fx.gd): dark street, rotating red + blue siren lamps, the police card flying
+## up and slamming onto the venue (boom, one flash, splinters, the table jolts), the rubber stamp, the busted names with a
+## handcuff click each, and the pot counting up. Timing contract unchanged:
 ## NORMAL ~2.25 s, one red and one blue swell that never strobe (their length is fixed at every speed), SKIP ends it at once,
 ## nothing (layer, tween, shake offset) is left behind.
 func _fx_razzia(ev: Dictionary = {}) -> void:
@@ -264,36 +265,59 @@ func _fx_razzia(ev: Dictionary = {}) -> void:
 		fx.bust_count = outs_arr.size()
 		fx.pot_amount = int(ev.get("money", 0))
 		fx.mood = "win" if (human_id in cops_arr) else ("lose" if (human_id in outs_arr) else "neutral")
+		for oid in outs_arr:
+			fx.busted_names.append(_nm(str(oid)))
 	layer.add_child(fx)
 	var siren_end := 0.18 + 0.12 * 4.0
 	Audio.siren_start()
 	Audio.play("police_whistle")
-	var stamp_at := maxf(Settings.dur(0.72), siren_end)
+	# v3 timeline (NORMAL): street goes dark -> siren lamps rotate in -> the police card flies up from below the table and
+	# SLAMS onto the venue (door-bust boom, one white flash, shockwave, splinters, heavy jolt) -> short beat -> stamp + gavel
+	# -> one handcuff click per busted gambler -> the pot counts up into the cops' hands.
+	var land_at := maxf(Settings.dur(0.40), 0.40) + Settings.dur(0.26)
+	var stamp_at := maxf(land_at + Settings.dur(0.14), siren_end)
+	var hold_len := maxf(Settings.dur(2.0), stamp_at + Settings.dur(0.22) + 0.5)
 	var tws: Array = []
 	var tw := create_tween().set_parallel(true)
 	tws.append(tw)
 	tw.tween_property(fx, "dark", 1.0, Settings.dur(0.18))
 	tw.tween_property(fx, "beams", 1.0, siren_end).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(fx, "sweep", 1.0, hold_len)
 	# one red swell, then one blue swell (fixed length at every speed: never a flicker)
 	tw.tween_property(fx, "red", 1.0, 0.12).set_delay(0.18)
 	tw.tween_property(fx, "red", 0.25, 0.12).set_delay(0.30)
 	tw.tween_property(fx, "blue", 1.0, 0.12).set_delay(0.42)
 	tw.tween_property(fx, "blue", 0.25, 0.12).set_delay(0.54)
-	tw.tween_property(fx, "card", 1.0, Settings.dur(0.2)).set_delay(maxf(Settings.dur(0.45), 0.42)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(fx, "card", 1.0, Settings.dur(0.26)).set_delay(land_at - Settings.dur(0.26))
+	tw.tween_callback(func():
+		Audio.play("door_bust")
+		Audio.play_pitched("card_slam", 0.8)).set_delay(land_at)
+	tw.tween_property(fx, "flash", 1.0, 0.03).set_delay(land_at)
+	tw.tween_property(fx, "flash", 0.0, 0.22).set_delay(land_at + 0.03).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(fx, "impact", 1.0, Settings.dur(0.75)).set_delay(land_at)
 	tw.tween_property(fx, "stamp", 1.0, Settings.dur(0.22)).set_delay(stamp_at)
 	tw.tween_property(fx, "ink", 1.0, Settings.dur(0.45)).set_delay(stamp_at + Settings.dur(0.18))
+	tw.tween_property(fx, "tally", 1.0, Settings.dur(0.6)).set_delay(stamp_at + Settings.dur(0.2))
 	tw.tween_callback(func():
 		Audio.play("stamp")
 		Audio.play("gavel")).set_delay(stamp_at)
-	# the table jolts when the stamp hits (a few pixels, settles in ~0.2 s)
+	if fx.pot_amount > 0:
+		tw.tween_callback(func(): Audio.play("seize")).set_delay(stamp_at + Settings.dur(0.2))
+	for ci in range(mini(fx.busted_names.size(), 4)):
+		var pitch := 1.0 + 0.07 * float(ci)
+		tw.tween_callback(func(): Audio.play_pitched("cuffs", pitch)).set_delay(stamp_at + Settings.dur(0.3) + Settings.dur(0.17) * float(ci))
+	# the table jolts: hard when the card lands, a smaller knock when the stamp hits
 	var base_pos := position
 	if not Settings.reduce_motion and Settings.screen_shake:
 		var shake := create_tween()
 		tws.append(shake)
-		shake.tween_interval(stamp_at + Settings.dur(0.12))
-		for off in [Vector2(0, 7), Vector2(-5, -4), Vector2(3, 2), Vector2.ZERO]:
+		shake.tween_interval(land_at)
+		for off in [Vector2(0, 13), Vector2(-10, -7), Vector2(7, 5), Vector2(-4, -2), Vector2(2, 1), Vector2.ZERO]:
+			shake.tween_property(self, "position", base_pos + off * u, 0.04)
+		shake.tween_interval(maxf(0.0, stamp_at + Settings.dur(0.12) - land_at - 0.24))
+		for off in [Vector2(0, 6), Vector2(-4, -3), Vector2(2, 1), Vector2.ZERO]:
 			shake.tween_property(self, "position", base_pos + off * u, 0.05)
-	var hold := get_tree().create_timer(maxf(Settings.dur(2.0), stamp_at + Settings.dur(0.22) + 0.5))
+	var hold := get_tree().create_timer(hold_len)
 	while hold.time_left > 0.0 and not skip and _alive:           # SKIP never has to wait for it
 		await get_tree().process_frame
 	var cut := skip

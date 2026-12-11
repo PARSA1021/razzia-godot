@@ -406,7 +406,7 @@ func _ev_card_selected(ev: Dictionary) -> void:
 			hv.face_up = false
 			var tw3 := create_tween()
 			tw3.tween_property(hv, "scale:x", 1.0, Settings.dur(0.07) + 0.001)
-			tw3.tween_callback(func(): Audio.play_pitched("card_snap", 0.92))
+			tw3.tween_callback(func(): Audio.play_pitched("card_slam", 1.0))    # v3: a weightier slap on the felt
 			tw3.tween_property(hv, "scale", Vector2(1.12, 0.92), Settings.dur(0.06) + 0.001)    # tactile squash-and-stretch landing snap
 			tw3.tween_property(hv, "scale", Vector2.ONE, Settings.dur(0.11) + 0.001).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			await tw3.finished
@@ -492,6 +492,8 @@ func _ev_cards_revealed(ev: Dictionary) -> void:
 		fl[2].pulse(Settings.dur(0.5))    # the venue reacts when a card lands on it (follows the speed setting; none with reduced motion)
 		if not skip:
 			Audio.play_pitched("card_snap", pow(1.045, float(mini(snap_i, 7))))
+			if snap_i == 0:
+				Audio.play_pitched("card_slam", 1.12)       # the first card to land gets the weight, the rest ripple up in pitch
 		snap_i += 1
 	for pid in strip_views:
 		if is_instance_valid(strip_views[pid]):
