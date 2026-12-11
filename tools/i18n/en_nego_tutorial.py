@@ -1,7 +1,7 @@
 T = {
 "결투": "Duel",
 "도박꾼들이 이 술집의 돈을 두고 다툽니다": "The gamblers fight over this venue's money",
-"RAZZIA — 도박꾼은 쫓겨나고, 경찰 카드를 낸 사람들이 돈을 나눕니다": "RAZZIA — the gamblers are out; the players who sent the police split the money",
+"단속 — 도박꾼은 쫓겨나고, 경찰 카드를 낸 사람들이 돈을 나눕니다": "RAID — the gamblers are out; the players who sent the police split the money",
 "%s 님이 먼저 제안합니다 (가장 높은 눈).": "%s makes the first offer (highest pip).",
 "제안": "Offer",
 "응답": "Reply",

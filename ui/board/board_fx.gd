@@ -197,7 +197,7 @@ func _ev_razzia(ev: Dictionary) -> void:
 	bar_views[id].highlight = true
 	bar_views[id].z_index = 41            # the raided venue stays lit above the wash
 	_set_felt("razzia")
-	_now_live(func(): return tr("RAZZIA · %s — 도박꾼은 쫓겨납니다") % T.bar_name(id))
+	_now_live(func(): return tr("단속 · %s — 도박꾼은 쫓겨납니다") % T.bar_name(id))
 	_coach("razzia", "단속", "경찰 카드가 나오면 그 술집의 도박꾼은 모두 쫓겨나고, 경찰 카드를 낸 사람들이 그 돈을 나눠 갖습니다.", true)
 	await _fx_razzia(ev)
 	for pid in ev["shutOut"]:
@@ -348,7 +348,7 @@ func _raid_caption(ev: Dictionary) -> String:
 	if human_id in outs:
 		line = tr("[경찰 단속] 내 도박꾼이 쫓겨났습니다!") + "  ·  " + line
 	elif human_id in cops:
-		line = tr("[단속 성공!] 도박꾼 일망타진!") + "  ·  " + line
+		line = tr("내 단속 성공") + "  ·  " + line          # the stamp tab already shouts the multi-bust
 	return line
 
 

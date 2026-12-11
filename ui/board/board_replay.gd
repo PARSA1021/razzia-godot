@@ -261,15 +261,19 @@ func _play_event(ev: Dictionary) -> void:
 				_toast(tr("[암시장] %s이(가) [%s]을(를) 손에 넣었습니다!") % [_nm(b_pid), rtitle], 2.2)
 		"RELIC_TRIGGERED":
 			_relic_combo += 1
-			Audio.play_combo("relic_chime", _relic_combo - 1)
-			_update_relic_tray()
-			_pop(relic_tray)
-			if _relic_combo >= 2:
-				_fx_relic_combo_badge(_relic_combo)
 			var rid: String = str(ev.get("relicId", ""))
 			var r_pid: String = str(ev.get("playerId", ""))
 			var r_amt: int = int(ev.get("amount", 0))
 			var r_det: String = str(ev.get("detail", ""))
+			_update_relic_tray()
+			_pop(relic_tray)
+			if _is_me(r_pid) and r_det != "ASSET_LIQUIDATION" and combo_meter != null:
+				# my relic procs chain into the round combo meter (it rings the rising notes itself)
+				var cm_name: String = RelicManager.display_name(rid) if RelicManager.get_definition(rid).size() > 0 else (tr("시카고 호외") if rid == "headline" else (tr("원한 현상금") if rid == "vendetta" else (tr("보스 현상금") if rid == "boss_bounty" else tr("유물"))))
+				var cm_amt: int = r_amt if r_amt >= 1000 else 0
+				combo_meter.add(cm_amt, ("%s  +%s" % [cm_name, T.money(cm_amt)]) if cm_amt > 0 else cm_name, skip)
+			else:
+				Audio.play_combo("relic_chime", 0)
 			if rid != "":
 				_round_triggered_relics[rid] = true
 			if r_pid != "" and r_amt > 0 and r_det != "ASSET_LIQUIDATION":
@@ -277,8 +281,8 @@ func _play_event(ev: Dictionary) -> void:
 					_round_relic_awards[r_pid] = []
 				var r_disp := RelicManager.display_name(rid) if RelicManager.get_definition(rid).size() > 0 else (tr("시카고 호외") if rid == "headline" else (tr("원한 현상금") if rid == "vendetta" else (tr("보스 현상금") if rid == "boss_bounty" else _nm(r_pid))))
 				_round_relic_awards[r_pid].append({"relic_id": rid, "name": r_disp, "amount": r_amt})
-			if r_amt >= 5000:
-				Audio.play_combo("chip_clink", _relic_combo - 1)
+			if r_amt >= 5000 and not _is_me(r_pid):
+				Audio.play_combo("chip_clink", 0)
 			if _is_me(r_pid) and r_amt >= 1000 and chips.has(r_pid) and is_instance_valid(chips[r_pid]):
 				var mc: Control = chips[r_pid]
 				var moff := Vector2(mc.size.x + 56.0 * u, mc.size.y * 0.25) if landscape else Vector2(mc.size.x * 0.5, -14.0 * u)
@@ -321,6 +325,8 @@ func _play_event(ev: Dictionary) -> void:
 
 func _ev_round_started(ev: Dictionary) -> void:
 	_relic_combo = 0
+	if combo_meter != null and is_instance_valid(combo_meter):
+		combo_meter.reset_round()
 	disp["round"] = ev["round"]
 	disp["croupier"] = ev["croupierId"]
 	for pid in disp["ready"]:
@@ -510,7 +516,7 @@ func _ev_bar_resolved(ev: Dictionary) -> void:
 		"SINGLE_ZOCKER":
 			_round_reason[id] = "단독 도박꾼"          # a key: compared in board_results, translated where shown
 		"RAZZIA_SOLE_CLAIMANT":
-			_round_reason[id] = "RAZZIA 단속 보상"
+			_round_reason[id] = "단속 보상"
 		"ZOCKER", "RAZZIA":
 			_round_reason[id] = "합의 분배" if str(ev.get("outcome", "")) == "DEAL" else "결투 결과"
 	match kind:
@@ -543,7 +549,7 @@ func _ev_bar_resolved(ev: Dictionary) -> void:
 			await _wait(TIMINGS.SOLO_RESOLVE)
 		"RAZZIA_SOLE_CLAIMANT":
 			bar_views[id].highlight = true
-			_now_live(func(): return tr("RAZZIA · %s — %s 가 단속 보상으로 %s 를 가져갑니다") % [T.bar_name(id), _nm(ev["winnerId"]), T.money(int(ev["money"]))])
+			_now_live(func(): return tr("단속 · %s — %s 가 단속 보상으로 %s 를 가져갑니다") % [T.bar_name(id), _nm(ev["winnerId"]), T.money(int(ev["money"]))])
 			await _wait(TIMINGS.RAZZIA_SOLE)
 			_set_felt("")
 		_:
@@ -643,7 +649,9 @@ func _ev_money_awarded(ev: Dictionary) -> void:
 		_round_awards[pid] = []
 	_round_awards[pid].append({"bar": id, "amount": amount})
 	if amount > 0:
-		Audio.play(("cash_big" if amount >= 45000 else "ching") if _is_me(pid) else "coin")          # my own payout is the big cash register, the others' a quiet clink
+		Audio.play(("cash_big" if amount >= 45000 else "ching") if _is_me(pid) else "coin")
+		if _is_me(pid) and combo_meter != null and is_instance_valid(combo_meter):
+			combo_meter.add(amount, ("%s  +%s" % [T.bar_name(id), T.money(amount)]) if has_bar else "+" + T.money(amount), skip)          # my own payout is the big cash register, the others' a quiet clink
 	if bv != null and is_instance_valid(bv):
 		_float_text("+" + T.money(amount), bv.global_center(), T.OK if _is_me(pid) else T.GOLD)
 		if amount >= 40000 and chips.has(pid) and is_instance_valid(chips[pid]) and chips[pid].is_visible_in_tree():

@@ -162,6 +162,10 @@ func _build_ui() -> void:
 		add_child(_overflow_checker)
 	fx_layer.z_index = 30
 	add_child(fx_layer)
+	combo_meter = ComboMeter.new()
+	combo_meter.name = "ComboMeter"     # my round take: payouts and relic procs chain into a combo (ui/combo_meter.gd)
+	combo_meter.z_index = 31
+	add_child(combo_meter)
 	toast_label = W.label("", 18, Color("fff8e8"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
 	toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	toast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -285,6 +289,12 @@ func _relayout() -> void:
 	nego.wide_width = minf(_land_x1 - _land_x0, 760.0 * u)
 	nego._queue_fit()
 	now_label.add_theme_font_size_override("font_size", int(round(maxf(T.MIN_SCREEN_PX, (14.5 if landscape else 16.0) * u))))
+	if combo_meter != null and is_instance_valid(combo_meter) and me_chip != null:
+		combo_meter.u = u
+		var cm_sz: Vector2 = Vector2(maxf(me_chip.size.x, 180.0 * u), 104.0 * u)
+		var cm_pos: Vector2 = me_chip.position + Vector2(me_chip.size.x - cm_sz.x, -cm_sz.y - 14.0 * u)
+		combo_meter.position = Vector2(clampf(cm_pos.x, m, W_ - m - cm_sz.x), maxf(m, cm_pos.y))
+		combo_meter.size = cm_sz
 	_layout_hand()
 	_layout_opp()          # before the strip: in the phone layout the played cards sit next to the rail chips
 	_layout_strip()
@@ -614,9 +624,9 @@ func _on_hand_hover(_cv: Control) -> void:
 func _card_hint(card: Dictionary) -> String:
 	var bn := T.bar_name(str(card.get("barId", "")))
 	if card.get("type", "") == "RAZZIA":
-		return tr("RAZZIA %s · 도박꾼을 쫓아내고 이 바의 돈을 차지 · 도박꾼 없으면 돈 유지") % bn
-	# "RAZZIA에" would wrap between the Latin word and the Korean particle on a narrow screen: keep a real space there
-	return tr("%s 도박꾼 · 혼자면 전부 · 여럿이면 협상 · RAZZIA 단속 시 쫓겨남") % bn
+		return tr("단속 %s · 도박꾼을 쫓아내고 이 바의 돈을 차지 · 도박꾼 없으면 돈 유지") % bn
+	# (keep a real space between the raid word and the Korean particle so it never wraps mid-word)
+	return tr("%s 도박꾼 · 혼자면 전부 · 여럿이면 협상 · 단속 시 쫓겨남") % bn
 
 
 func _venue_census(_bar_id: String) -> Dictionary:

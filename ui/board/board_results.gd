@@ -54,7 +54,7 @@ func _my_round_note(ev: Dictionary) -> String:
 			parts.append(tr("%s 합의 분배 (%d명과 나눔) +%s") % [bn, zockers + razzias - 1, T.money(venue_gain)])
 		elif reason == "단독 도박꾼":
 			parts.append(tr("%s 단독 차지 +%s") % [bn, T.money(venue_gain)])
-		elif reason == "RAZZIA 단속 보상":
+		elif reason == "단속 보상":
 			parts.append(tr("%s 단속 보상 +%s") % [bn, T.money(venue_gain)])
 		elif reason == "결투 결과":
 			parts.append(tr("%s 결투 승리 +%s") % [bn, T.money(venue_gain)])
@@ -105,6 +105,11 @@ func _bar_taker(bar: String) -> Dictionary:
 
 func _ev_round_ended(ev: Dictionary) -> void:
 	Audio.play("round_end")
+	if combo_meter != null and is_instance_valid(combo_meter):
+		var cm_c: int = combo_meter.combo
+		combo_meter.end_round()
+		if cm_c >= 3 and not bot.is_valid():
+			_toast(tr("이번 라운드 콤보 ×%d · +%s") % [cm_c, T.money(combo_meter.total)], 2.2, combo_meter.total)
 	_clear_highlights()
 	_set_felt("")
 	dim.visible = false
@@ -269,7 +274,7 @@ func _show_round_result(ev: Dictionary) -> void:
 	for id in bar_order:
 		var rsn := str(_round_reason.get(id, ""))
 		var src_icon := "src_solo"
-		if rsn == "RAZZIA 단속 보상":
+		if rsn == "단속 보상":
 			src_icon = "src_raid"
 		elif rsn == "결투 결과":
 			src_icon = "src_duel"

@@ -62,7 +62,7 @@ func _run() -> void:
 	_ok("every line fits the box (<= 48 characters)", long.is_empty(), str(long))
 	_ok("a line that needs a venue is never picked without one", not ("{" in Characters.scene_text("duel_win", "X", "CONSERVATIVE", 0, {})) and Characters.scene_text("duel_win", "X", "CONSERVATIVE", 0, {}) != "")
 	_ok("per-name voice wins over the personality", Characters.scene_text("intro", "Dutch", "CONSERVATIVE", 0, ctx).begins_with("허허"))
-	_ok("titles carry the stakes", Characters.scene_title("duel", ctx) == "결투 · THE RAINCHECK · $45,000" and Characters.scene_title("raid", {}) == "RAZZIA")
+	_ok("titles carry the stakes", Characters.scene_title("duel", ctx) == "결투 · THE RAINCHECK · $45,000" and Characters.scene_title("raid", {}) == "단속")
 	# English (ui/i18n.gd): every line is drawn in the same box, so it must be no wider than the widest Korean line that
 	# passes the 48-character rule (measured in pixels with the dialogue font), and keep its blanks filled
 	var I18n = load("res://ui/i18n.gd")
@@ -152,7 +152,7 @@ func _run() -> void:
 	for c in g.get_children():
 		if c is DS and not c.is_queued_for_deletion():
 			sc = c
-	_ok("a raid scene shows the venue and the money at stake", sc != null and sc.title == "RAZZIA · THE RAINCHECK · $60,000", str(sc.title) if sc != null else "")
+	_ok("a raid scene shows the venue and the money at stake", sc != null and sc.title == "단속 · THE RAINCHECK · $60,000", str(sc.title) if sc != null else "")
 	if sc != null:
 		sc._leave(true)
 	Settings.dialogue_on = saved[0]

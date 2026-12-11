@@ -1,0 +1,228 @@
+extends Control
+## Round "take" combo meter (v4): every payout and relic proc that lands in MY pocket this round chains into a combo.
+## The roguelike feel comes from presentation only, so the economy stays exactly as the engine computes it:
+##   COMBO x3 · 뜨겁다!     (tier word and colour climb: gold -> orange -> red -> violet)
+##   +$62,000 this round     (counts up)
+##   [Dirty Cop +$5,000]     (what just added to it)
+##   five heat pips          (fill with the combo)
+## Each step punches harder and rings a higher note; reaching a new tier adds a shockwave and a sting.
+## Cross-round: rounds in a row with income build a "hot streak" flame next to the title.
+## No idle cost: it only animates while something changes. Reduced motion: values update with no punch or sparks.
+
+const T = preload("res://ui/tokens.gd")
+const Settings = preload("res://ui/settings.gd")
+const Audio = preload("res://ui/audio.gd")
+
+const TIERS := [
+	{"at": 1, "ko": "", "col": Color("e8c262")},
+	{"at": 2, "ko": "좋아!", "col": Color("f2c94c")},
+	{"at": 3, "ko": "뜨겁다!", "col": Color("ff9a3c")},
+	{"at": 4, "ko": "불붙었다!", "col": Color("ff5a3c")},
+	{"at": 6, "ko": "잭팟 러시!", "col": Color("c77dff")},
+]
+
+var u := 1.0
+var combo := 0
+var best := 0
+var total := 0
+var shown_total := 0.0
+var last_label := ""
+var streak := 0                     # rounds in a row with income (shown from 2)
+var _round_had_income := false
+var _punch := 1.0
+var _ring := 0.0
+var _sparks: Array = []             # [pos, vel, life, col]
+var _alpha := 0.0
+var _hide_at := 0.0
+var _tw: Tween
+
+
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	modulate.a = 0.0
+	visible = false
+	set_process(false)
+
+
+func tier_index(c: int = -1) -> int:
+	var n := combo if c < 0 else c
+	var idx := 0
+	for i in range(TIERS.size()):
+		if n >= int(TIERS[i]["at"]):
+			idx = i
+	return idx
+
+
+func tier_color() -> Color:
+	return TIERS[tier_index()]["col"]
+
+
+func tier_word() -> String:
+	var w: String = TIERS[tier_index()]["ko"]
+	return T.t(w) if w != "" else ""
+
+
+## One more hit for me this round. amount may be 0 (a relic that bends a rule instead of paying).
+func add(amount: int, label: String, quiet := false) -> void:
+	var prev_tier := tier_index()
+	combo += 1
+	best = maxi(best, combo)
+	total += maxi(0, amount)
+	if amount > 0:
+		_round_had_income = true
+	last_label = label
+	visible = true
+	_hide_at = 0.0
+	var motion := not Settings.reduce_motion and not quiet
+	if not quiet:
+		Audio.play_combo("chip_clink", combo - 1)
+		if combo >= 2:
+			Audio.play_combo("relic_chime", mini(combo + 2, 12))
+	var tier_up := tier_index() > prev_tier and combo >= 2
+	if tier_up and not quiet:
+		Audio.play_pitched("cash_big" if tier_index() >= 3 else "achieve", 1.0 + 0.05 * float(tier_index()), 0.5)
+	if _tw != null and _tw.is_valid():
+		_tw.kill()
+	_tw = create_tween().set_parallel(true)
+	_tw.tween_property(self, "modulate:a", 1.0, 0.12)
+	var dur := Settings.dur(0.55) if motion else 0.0
+	if dur > 0.0:
+		_tw.tween_property(self, "shown_total", float(total), dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	else:
+		shown_total = float(total)
+	if motion:
+		_punch = 1.0 + minf(0.35, 0.08 * float(combo))
+		if tier_up:
+			_ring = 1.0
+		_burst(6 + mini(combo * 2, 14))
+	set_process(true)
+	queue_redraw()
+
+
+## Round over: settle the streak, keep the meter up a moment with the final line, then fade.
+func end_round() -> void:
+	if _round_had_income:
+		streak += 1
+	else:
+		streak = 0
+	_round_had_income = false
+	if combo > 0:
+		_hide_at = 2.4
+		set_process(true)
+
+
+func reset_round() -> void:
+	combo = 0
+	total = 0
+	shown_total = 0.0
+	last_label = ""
+	_round_had_income = false
+	if _tw != null and _tw.is_valid():
+		_tw.kill()
+	modulate.a = 0.0
+	visible = false
+	set_process(false)
+
+
+func _burst(n: int) -> void:
+	var c := Vector2(size.x * 0.24, size.y * 0.28)
+	for i in range(n):
+		var ang := randf_range(-PI * 0.95, -PI * 0.05)
+		var spd := randf_range(90.0, 230.0) * u
+		_sparks.append([c + Vector2(randf_range(-20.0, 20.0) * u, 0), Vector2(cos(ang), sin(ang)) * spd, randf_range(0.45, 0.8), tier_color().lightened(randf_range(0.0, 0.5))])
+
+
+func _process(delta: float) -> void:
+	var busy := false
+	if _punch > 1.0:
+		_punch = maxf(1.0, _punch - delta * 1.6)
+		busy = true
+	if _ring > 0.0:
+		_ring = maxf(0.0, _ring - delta * 1.8)
+		busy = true
+	for s in _sparks:
+		s[0] += s[1] * delta
+		s[1] += Vector2(0, 420.0 * u) * delta
+		s[2] -= delta
+	_sparks = _sparks.filter(func(s): return s[2] > 0.0)
+	if not _sparks.is_empty():
+		busy = true
+	if _hide_at > 0.0:
+		_hide_at -= delta
+		busy = true
+		if _hide_at <= 0.0:
+			var tw := create_tween()
+			tw.tween_property(self, "modulate:a", 0.0, 0.35)
+			tw.tween_callback(func():
+				visible = false
+				combo = 0
+				total = 0
+				shown_total = 0.0)
+	if _tw != null and _tw.is_valid() and _tw.is_running():
+		busy = true
+	queue_redraw()
+	if not busy:
+		set_process(false)
+
+
+func _draw() -> void:
+	if combo <= 0:
+		return
+	var w := size.x
+	var h := size.y
+	var col := tier_color()
+	var k := maxf(1.0, _punch)
+	draw_set_transform(Vector2(w * 0.5, h * 0.5), deg_to_rad(-2.0 * (k - 1.0) * 10.0), Vector2(k, k))
+	var r := Rect2(-w * 0.5, -h * 0.5, w, h)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("120c07f2")
+	sb.border_color = col
+	sb.set_border_width_all(maxi(2, int(2.5 * u)))
+	sb.set_corner_radius_all(int(10.0 * u))
+	sb.shadow_color = Color(col, 0.35 if combo >= 3 else 0.0)
+	sb.shadow_size = int((6.0 + 3.0 * float(tier_index())) * u)
+	sb.draw(get_canvas_item(), r)
+	var x0 := r.position.x + 12.0 * u
+	# title: COMBO xN + tier word (+ streak flame)
+	var tf := T.font("title", 800)
+	var tp := int(round(22.0 * u))
+	var title := "COMBO ×%d" % combo if combo >= 2 else T.t("이번 라운드")
+	draw_string(tf, Vector2(x0, r.position.y + 10.0 * u + tp * 0.82), title, HORIZONTAL_ALIGNMENT_LEFT, -1, tp, col)
+	var tx := x0 + tf.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, tp).x + 8.0 * u
+	var word := tier_word()
+	var wf := T.font("ui", 800)
+	var wp := int(round(14.0 * u))
+	if word != "" and combo >= 2:
+		draw_string(wf, Vector2(tx, r.position.y + 10.0 * u + tp * 0.78), word, HORIZONTAL_ALIGNMENT_LEFT, r.end.x - tx - 8.0 * u, wp, Color("fff1d6"))
+	# running total for the round
+	var mf := T.font("money", 800)
+	var mp := int(round(26.0 * u))
+	var money_txt := "+" + T.money(int(round(shown_total / 1000.0)) * 1000)
+	draw_string(mf, Vector2(x0, r.position.y + 10.0 * u + tp + 6.0 * u + mp * 0.85), money_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, mp, Color("fff4d4"))
+	# what just landed
+	if last_label != "":
+		var lp := int(round(13.0 * u))
+		draw_string(wf, Vector2(x0, r.end.y - 22.0 * u), last_label, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0 * u, lp, Color("d8c8a8"))
+	# heat pips
+	var pips := 5
+	var pw := (w - 24.0 * u - 4.0 * u * float(pips - 1)) / float(pips)
+	for i in range(pips):
+		var pr := Rect2(x0 + float(i) * (pw + 4.0 * u), r.end.y - 11.0 * u, pw, 5.0 * u)
+		var lit := i < mini(combo, pips)
+		draw_rect(pr, Color(col, 0.95) if lit else Color(1, 1, 1, 0.12))
+	# hot streak flame (rounds in a row with income)
+	if streak >= 2:
+		var sp := int(round(13.0 * u))
+		var stxt := T.t("연속 %d라운드") % streak
+		var sw := wf.get_string_size(stxt, HORIZONTAL_ALIGNMENT_LEFT, -1, sp).x + 14.0 * u
+		var srect := Rect2(r.end.x - sw - 8.0 * u, r.position.y - 11.0 * u, sw, sp + 8.0 * u)
+		draw_rect(srect, Color("a3361b"))
+		draw_rect(srect, Color("ffd27a"), false, 1.0)
+		draw_string(wf, Vector2(srect.position.x, srect.position.y + sp + 1.0 * u), stxt, HORIZONTAL_ALIGNMENT_CENTER, srect.size.x, sp, Color.WHITE)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# tier-up shockwave
+	if _ring > 0.0:
+		var rr := lerpf(w * 0.3, w * 0.95, 1.0 - _ring)
+		draw_arc(Vector2(w * 0.5, h * 0.5), rr, 0.0, TAU, 40, Color(col, _ring * 0.9), maxf(2.0, 5.0 * u * _ring), true)
+	for s in _sparks:
+		draw_circle(s[0], maxf(1.5, 3.0 * u * clampf(s[2] / 0.6, 0.0, 1.0)), Color(s[3], clampf(s[2] * 1.8, 0.0, 1.0)))

@@ -501,7 +501,7 @@ func open(ev: Dictionary) -> void:
 		_header.add_child(prize_pill)
 	var kind_text := "도박꾼들이 이 술집의 돈을 두고 다툽니다"
 	if ev["kind"] == "RAZZIA":
-		kind_text = "RAZZIA — 도박꾼은 쫓겨나고, 경찰 카드를 낸 사람들이 돈을 나눕니다"
+		kind_text = "단속 — 도박꾼은 쫓겨나고, 경찰 카드를 낸 사람들이 돈을 나눕니다"
 	var kl := W.label(KoreanWrap.wrap_text(T.t(kind_text)), _fs(14), Color("ff7a6b") if ev["kind"] == "RAZZIA" else Color("e0d4be"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
 	kl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	kl.add_theme_constant_override("outline_size", 4)

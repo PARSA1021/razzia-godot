@@ -22,6 +22,7 @@ const CardView = preload("res://ui/card_view.gd")
 const BarView = preload("res://ui/bar_view.gd")
 const MoneyCard = preload("res://ui/money_card_view.gd")
 const RaidFX = preload("res://ui/raid_fx.gd")
+const ComboMeter = preload("res://ui/combo_meter.gd")
 const NegoPanel = preload("res://ui/nego_panel.gd")
 const Eng = preload("res://engine/engine.gd")
 const RelicManager = preload("res://engine/relic_manager.gd")
@@ -85,6 +86,7 @@ var skip_btn: Button
 var dim: ColorRect
 var nego
 var fx_layer: Control
+var combo_meter: Control = null
 var modal_layer: Control
 var toast_label: Label
 var toast_mgr: ToastManager = null

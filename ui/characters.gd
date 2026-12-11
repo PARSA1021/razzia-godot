@@ -206,7 +206,7 @@ const SCENES_BY_NAME := {
 ## a short title over each scene: where we are, what is at stake
 const SCENE_TITLES := {
 	"intro": "ROUND 1 · 오늘 밤의 테이블", "final": "FINAL ROUND · 마지막 라운드", "duel": "결투 · {bar} · {pot}",
-	"raid": "RAZZIA · {bar} · {pot}", "lead": "선두 교체", "end": "게임 종료",
+	"raid": "단속 · {bar} · {pot}", "lead": "선두 교체", "end": "게임 종료",
 }
 
 

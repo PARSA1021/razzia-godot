@@ -77,7 +77,7 @@ func _run() -> void:
 	_ok("lost duel: names who took the pot and how much", "Vito" in n3 and "$40,000" in n3, n3)
 
 	# 4) thrown out by a police card
-	var n4 := _note([["P1", "COLIBRI", "ZOCKER", 3], ["P2", "COLIBRI", "RAZZIA", 4]], {"COLIBRI": "RAZZIA 단속 보상"},
+	var n4 := _note([["P1", "COLIBRI", "ZOCKER", 3], ["P2", "COLIBRI", "RAZZIA", 4]], {"COLIBRI": "단속 보상"},
 		{"P2": [["COLIBRI", 25000]]}, {"P1": 0, "P2": 25000})
 	_ok("raided: says the player was thrown out and how many police cards", "쫓겨" in n4 and "경찰 1장" in n4, n4)
 
@@ -86,7 +86,7 @@ func _run() -> void:
 	_ok("not resolved: says the money is still piling up", "이월" in n5 and "SMOKE & BRASS" in n5, n5)
 
 	# 6) police reward for me
-	var n6 := _note([["P1", "COLIBRI", "RAZZIA", 4], ["P2", "COLIBRI", "ZOCKER", 3]], {"COLIBRI": "RAZZIA 단속 보상"},
+	var n6 := _note([["P1", "COLIBRI", "RAZZIA", 4], ["P2", "COLIBRI", "ZOCKER", 3]], {"COLIBRI": "단속 보상"},
 		{"P1": [["COLIBRI", 25000]]}, {"P1": 25000})
 	_ok("police reward: named as such", "단속 보상" in n6 and "+$25,000" in n6, n6)
 

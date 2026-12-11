@@ -59,4 +59,17 @@ T = {
 "일망타진!": "MEGA BUST!",
 "2명 검거!": "DOUBLE BUST!",
 "검거": "Busted",
+
+"단속 · {bar} · {pot}": "RAID · {bar} · {pot}",
+
+"좋아!": "NICE!",
+"뜨겁다!": "HOT!",
+"불붙었다!": "ON FIRE!",
+"잭팟 러시!": "JACKPOT RUSH!",
+"이번 라운드": "This round",
+"연속 %d라운드": "%d-round streak",
+"유물": "Relic",
+"이번 라운드 콤보 ×%d · +%s": "Round combo ×%d · +%s",
+
+"내 단속 성공": "My raid landed",
 }
