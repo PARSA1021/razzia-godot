@@ -3,6 +3,14 @@ extends RefCounted
 ## Key = the Korean text in the code (ui/i18n.gd).
 
 const EN := {
+	"단속 %d · 큰 판 %d / %d판": "Raids %d · big pots %d / %d plays",
+	"아직 탐색 중": "Still reading",
+	"단속 자주": "Raids often",
+	"큰 판 노림": "Goes for big pots",
+	"결투 좋아함": "Loves a duel",
+	"합의 잘 받음": "Takes deals",
+	"고르게 흩어짐": "Spreads out",
+	"라이벌 성향 · 최근 4라운드 공개 기록": "Rival tendencies · public record, last 4 rounds",
 	"%s 결투 패배 · %s %s 차지": "Lost the duel at %s · %s took %s",
 	"%s 합의 분배 (%d명과 나눔) +%s": "%s deal (split with %d) +%s",
 	"가장 약한 도박꾼 카드를 경찰 단속(눈 4+)으로 위조. 그 카드로 단속에 성공하면 +$10,000": "Forge your weakest Gambler into a Police Raid (4+). Land that raid for +$10,000",

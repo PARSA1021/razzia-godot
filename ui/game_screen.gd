@@ -275,6 +275,7 @@ func _ask_human(pending: Dictionary) -> Dictionary:
 			confirm_btn.disabled = selected_view == null
 			_awaiting_select = true
 			_update_hint()
+			_show_rival_read(true)
 			_coach("card", "카드 고르기", tr("카드 한 장을 골라 그 술집에 놓습니다. 돈이 많은 술집일수록 경쟁도 치열해요. 술집을 누르면(또는 %s) 아직 안 나온 카드를 볼 수 있습니다.") % IMM.prompt_for(get_tree(), "venue_info"))
 			Audio.thinking(true)
 			Audio.play("your_turn")
@@ -287,6 +288,7 @@ func _ask_human(pending: Dictionary) -> Dictionary:
 				tutorial.prompt_done(pending)
 			_awaiting_select = false
 			_active_intel = {}
+			_show_rival_read(false)
 			_coach_hide()
 			_hide_toast()
 			Audio.play("card_snap")
@@ -312,3 +314,23 @@ func _ask_human(pending: Dictionary) -> Dictionary:
 			_coach_hide()
 			return {"type": "RESPOND", "playerId": human_id, "response": resp}
 	return {}
+
+
+## Public rival tendencies in the empty centre of the table, only while you are choosing (see ui/board/rival_read.gd).
+var _rival_read: Control = null
+
+func _show_rival_read(on: bool) -> void:
+	if not on:
+		if _rival_read != null and is_instance_valid(_rival_read):
+			_rival_read.visible = false
+		return
+	if _table_rect.size.x < 200.0 or human_id == "" or tutorial != null:
+		return
+	if _rival_read == null or not is_instance_valid(_rival_read):
+		_rival_read = preload("res://ui/board/rival_read.gd").new()
+		_rival_read.name = "RivalRead"
+		_rival_read.z_index = 5
+		add_child(_rival_read)
+	var stage := Rect2(_table_rect.position, Vector2(maxf(0.0, pile.position.x - _table_rect.position.x - 8.0 * u), _table_rect.size.y))
+	_rival_read.show_for(state, human_id, stage, u)
+
