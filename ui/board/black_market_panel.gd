@@ -155,7 +155,7 @@ func _build_ui() -> void:
 
 	# --- Footer: Info note (left) + Secondary Skip button & single Primary CTA button (right) ---
 	var hint_lbl := W.label(
-		KoreanWrap.wrap_text(tr("보유 유물 가치는 게임 종료 시 100% 자산으로 자동 정산됩니다.")),
+		KoreanWrap.wrap_text(tr("보유 유물 가치는 게임 종료 시 50% 자산으로 정산됩니다.")),
 		int(round(maxf(12.0, 13.0 * u))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500
 	)
 	hint_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -357,6 +357,11 @@ func _build_relic_card(item: Dictionary) -> Control:
 	elif can_afford:
 		btn = W.button(tr("구매"), "secondary", int(round(maxf(14.0, 14.0 * u))), Vector2(0, 44.0))
 		btn.pressed.connect(func(): _on_buy_pressed(rid))
+	elif bool(item.get("slotsFull", false)):
+		# All relic slots taken: offer a trade (sell one, buy this) instead of a dead "not enough cash" button
+		btn = W.button(tr("교체하기"), "secondary", int(round(maxf(13.0, 13.0 * u))), Vector2(0, 44.0))
+		btn.tooltip_text = RelicManager.reason_text("SLOTS_FULL", "", RelicManager.max_slots(state))
+		btn.pressed.connect(func(): _open_swap(rid))
 	else:
 		var deficit := price - cur_m
 		btn = W.button(tr("자금 부족 −%s") % T.money(deficit), "secondary", int(round(maxf(12.0, 12.0 * u))), Vector2(0, 44.0))
@@ -504,6 +509,23 @@ func _on_buy_pressed(relic_id: String) -> void:
 	Audio.play("chip_clink")
 	relic_bought.emit(relic_id, int(res.get("price", 0)))
 	_refresh_views()
+
+
+func _open_swap(relic_id: String) -> void:
+	# ModalFrame draws on its own CanvasLayer (layer 10): the dialog needs a layer above it to be seen
+	var layer := CanvasLayer.new()
+	layer.layer = 11
+	add_child(layer)
+	var dlg = preload("res://ui/relic_swap_dialog.gd").new()
+	layer.add_child(dlg)
+	dlg.tree_exited.connect(layer.queue_free)
+	dlg.swapped.connect(func(res: Dictionary):
+		_pending_sell_id = ""
+		Audio.play("relic_chime")
+		Audio.play("chip_clink")
+		relic_bought.emit(relic_id, int(res.get("price", 0)))
+		_refresh_views())
+	dlg.open(state, human_id, relic_id)
 
 
 func _on_reroll_pressed() -> void:
