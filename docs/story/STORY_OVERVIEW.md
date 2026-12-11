@@ -16,7 +16,7 @@
 
 ## 2. 메인 시놉시스 (Main Synopsis)
 
-시카고의 밤을 지배하는 6개의 전설적인 비밀 주점—**Colibri, Cotton Club, Havana Bar, The Jungle, Lincoln's, Jazz House**.  
+시카고의 밤을 지배하는 6개의 전설적인 비밀 주점—**The Raincheck, Scarlet Alibi, Greased Palm, Snitch Garden, Violet Bluff, Smoke & Brass**.  
 이곳 지하 밀실의 도박판에는 매일 밤 정재계 거물들과 갱스터들이 쏟아부은 수만 달러의 검은 돈이 쌓여갑니다.
 
 플레이어는 시카고 뒷골목에 막 이름을 알리기 시작한 겁 없는 야심가이자 베테랑 도박꾼입니다. 당신의 목표는 단 하나, 경쟁 마피아 패밀리의 도박꾼들을 속이고, 부패한 연방 수사관들과 시카고 경찰국(CPD)의 단속망을 피해 가장 많은 부를 축적하여 **시카고 최고의 거물(Kingpin)**로 등극하는 것입니다.

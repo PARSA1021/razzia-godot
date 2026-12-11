@@ -35,14 +35,14 @@ const BAR_COLORS := {
 }
 const BAR_ORDER := ["COLIBRI", "COTTON_CLUB", "HAVANA_BAR", "THE_JUNGLE", "LINCOLNS", "JAZZ_HOUSE"]
 const BAR_NAMES := {
-	"COLIBRI": "COLIBRI", "COTTON_CLUB": "COTTON CLUB", "HAVANA_BAR": "HAVANA BAR",
-	"THE_JUNGLE": "THE JUNGLE", "LINCOLNS": "LINCOLN'S", "JAZZ_HOUSE": "JAZZ HOUSE",
+	"COLIBRI": "THE RAINCHECK", "COTTON_CLUB": "SCARLET ALIBI", "HAVANA_BAR": "GREASED PALM",
+	"THE_JUNGLE": "SNITCH GARDEN", "LINCOLNS": "VIOLET BLUFF", "JAZZ_HOUSE": "SMOKE & BRASS",
 }
 ## Short venue names for small cards (Phase 28): when the full name would have to shrink below what can be read, the short
 ## one is drawn larger instead. The colour frame and the poster art carry the same identity, so nothing is lost.
 const BAR_SHORT := {
-	"COLIBRI": "COLIBRI", "COTTON_CLUB": "COTTON", "HAVANA_BAR": "HAVANA",
-	"THE_JUNGLE": "JUNGLE", "LINCOLNS": "LINCOLN'S", "JAZZ_HOUSE": "JAZZ",
+	"COLIBRI": "RAIN", "COTTON_CLUB": "ALIBI", "HAVANA_BAR": "PALM",
+	"THE_JUNGLE": "SNITCH", "LINCOLNS": "VIOLET", "JAZZ_HOUSE": "BRASS",
 }
 const AI_NAMES := ["Vito", "Lola", "Mack", "Dutch", "Rosie", "Sal", "Nico"]
 
@@ -136,7 +136,7 @@ static func me_tag(names_map: Dictionary, pid: String, human_id: String) -> Stri
 	return "  " + t("(나)")
 
 
-## Fits a venue name in `width` px without silently truncating words ("COTTON CLUB" stays "COTTON CLUB").
+## Fits a venue name in `width` px without silently truncating words ("SCARLET ALIBI" stays "SCARLET ALIBI").
 ## Only tries BAR_SHORT when `allow_short == true` (narrow mini-cards / compact chips).
 static func fit_bar_name(bar_id: String, font: Font, want_px: int, min_px: int, width: float, allow_short: bool = false) -> Dictionary:
 	var full_nm := bar_name(bar_id)

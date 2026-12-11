@@ -311,7 +311,7 @@ static func _card_values(view: Dictionary, cfg: Dictionary, extra_bar_id, extra_
 			var solo_k := (10.0 if hl_id == "SOLO_RUSH" else 0.0) + (5.0 if has_prot else 0.0)
 			var raid_k := (15.0 if hl_id == "PROHIBITION_CRACKDOWN" else 0.0) + (10.0 if has_corrupt else 0.0)
 			var raid_per_b := 5.0 if has_corrupt else 0.0
-			var fail_k := minf(50.0, mk * 0.15) if has_dirty else 0.0
+			var fail_k := float(RelicManager.dirty_cop_cut(int(mk * 1000.0))) / 1000.0 if has_dirty else 0.0
 			var duel_k := (15.0 if hl_id == "HIGH_STAKES_NIGHT" else 0.0) + (8.0 if (has_high and mk >= 50.0) else 0.0) + (6.0 if has_blood else 0.0)
 			var raid_m := float(cfg["raidBias"])
 			var solo_m := float(cfg["soloBias"])
@@ -328,7 +328,7 @@ static func _card_values(view: Dictionary, cfg: Dictionary, extra_bar_id, extra_
 					duel_k += boss_bounty_k * 0.25
 			mods = {
 				"w": w,
-				"reverseDice": hl_id == "BLACKOUT_REVERSE",
+				"reverseDice": hl_id == "BLACKOUT_REVERSE",    # card symbols really are inverted this round
 				"phantomBadge": has_phantom,
 				"soloBonusK": solo_k,
 				"raidBonusK": raid_k,
@@ -339,7 +339,7 @@ static func _card_values(view: Dictionary, cfg: Dictionary, extra_bar_id, extra_
 				"soloMultAdd": solo_m,
 			}
 		var r := _evaluate_card(card, mk, bar_p, bar_q, n_others, mods)
-		var eff_hold_sym: float = float(7 - int(card["dieSymbol"])) if (w > 0.0 and hl_id == "BLACKOUT_REVERSE") else float(card["dieSymbol"])
+		var eff_hold_sym: float = float(card["dieSymbol"])
 		out.append({
 			"card": card,
 			"value": r["ev"] - cfg["risk"] * r["sd"] - HOLD_COST * float(cfg["holdMul"]) * eff_hold_sym * avg,
@@ -399,10 +399,8 @@ static func _duel_win_prob(view: Dictionary, a_id: String, sym_a: int, b_id: Str
 				eff_b += b_bon
 	if view.has("relics") and (view["relics"] is Dictionary):
 		var neg = view.get("negotiation", null)
-		var hl = view.get("activeHeadline", null)
 		var opts := {
 			"prize": int(neg.get("prize", 0)) if (neg is Dictionary) else 0,
-			"headlineId": str(hl.get("id", "")) if (hl is Dictionary) else "",
 			"bloodPactStacks": view.get("bloodPactStacks", {}),
 		}
 		return RelicManager.duel_win_probability(view["relics"], a_id, eff_a, b_id, eff_b, a_is_challenger, opts)
@@ -489,6 +487,21 @@ static func respond_to_proposal(view: Dictionary, rng: Dictionary) -> String:
 	var boss_dict = view.get("boss", null)
 	if w > 0.0 and boss_dict is Dictionary and prop_id == str(boss_dict.get("id", "")) and str(neg.get("barId", "")) == str(boss_dict.get("targetBarId", "")):
 		eff_pot += float(int(boss_dict.get("bounty", 20000))) * 0.65 * w
+	# Cash this rival really collects on a duel win or on a deal (own relics, public headline, own grudge)
+	var deal_bonus := 0.0
+	if w > 0.0 and view.get("relics", null) is Dictionary:
+		var hl_now = view.get("activeHeadline", null)
+		var win_bonus := 0.0
+		if _has_relic(view, me, "double_down"):
+			win_bonus += minf(float(RelicManager.DOUBLE_DOWN_CAP), float(neg["prize"]) * RelicManager.DOUBLE_DOWN_RATE)
+		if hl_now is Dictionary and str(hl_now.get("id", "")) == "HIGH_STAKES_NIGHT":
+			win_bonus += 15000.0
+		var grudge = view.get("vendettas", null)
+		if grudge is Dictionary and grudge.get(me, null) is Dictionary and str(grudge[me].get("target", "")) == prop_id:
+			win_bonus += float(RelicManager.VENDETTA_BOUNTY) + (float(RelicManager.VENDETTA_CONTRACT_CASH) if _has_relic(view, me, "vendetta_contract") else 0.0)
+		eff_pot += win_bonus * w
+		if _has_relic(view, me, "black_ledger"):
+			deal_bonus = float(RelicManager.LEDGER_CASH) * w
 	var duel_ev := p_duel_win * eff_pot
 	# Vendetta: rivals holding a grudge against the proposer are fiercer and more likely to call DUEL
 	var vmap = view.get("vendettas", null)
@@ -505,4 +518,4 @@ static func respond_to_proposal(view: Dictionary, rng: Dictionary) -> String:
 	var jitter := 0.0
 	if cfg["noise"] > 0.3:
 		jitter = (Rng.rng_float(rng) - 0.5) * 0.3 * float(neg["prize"])
-	return "ACCEPT" if float(offer) + jitter >= duel_ev * cfg["accept"] else "DUEL"
+	return "ACCEPT" if float(offer) + deal_bonus + jitter >= duel_ev * cfg["accept"] else "DUEL"

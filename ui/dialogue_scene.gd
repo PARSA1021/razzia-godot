@@ -20,7 +20,7 @@ const ThemeAssets = preload("res://ui/theme_assets.gd")
 signal finished(skipped: bool)
 
 var lines: Array = []
-var title := ""                      # e.g. "결투 · COLIBRI · $45,000" (optional)
+var title := ""                      # e.g. "결투 · THE RAINCHECK · $45,000" (optional)
 var _i := 0
 var _chars: Array = []              # [{who, personality}] left, right
 var _faces: Array = []              # Dossier cards

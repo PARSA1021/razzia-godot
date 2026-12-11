@@ -76,8 +76,8 @@ func test_purchase_success_and_ledger() -> void:
 	# Buy Informant for $10,000
 	var res = RelicManager.buy_relic(s, "P1", "informant")
 	assert_true(res["ok"], "Purchase succeeds")
-	assert_eq(p1["money"], 50000, "P1 money deducted correctly ($60k - $10k = $50k)")
-	assert_eq(int(s["blackMarketVault"]), 10000, "Black Market Vault holds $10,000")
+	assert_eq(p1["money"], 60000 - _price("informant"), "P1 money deducted by the Informant price")
+	assert_eq(int(s["blackMarketVault"]), _price("informant"), "Black Market Vault holds the Informant price")
 	assert_true(RelicManager.has_relic(s, "P1", "informant"), "P1 now owns informant relic")
 
 	# Verify transaction event was appended
@@ -86,7 +86,7 @@ func test_purchase_success_and_ledger() -> void:
 	assert_eq(last_ev["type"], "RELIC_PURCHASED", "Event type is RELIC_PURCHASED")
 	assert_eq(last_ev["playerId"], "P1", "Event playerId is P1")
 	assert_eq(last_ev["relicId"], "informant", "Event relicId is informant")
-	assert_eq(last_ev["price"], 10000, "Event price is 10000")
+	assert_eq(last_ev["price"], _price("informant"), "Event price is the Informant price")
 
 
 func test_insufficient_funds_rejection() -> void:
@@ -111,13 +111,13 @@ func test_duplicate_purchase_prevention() -> void:
 	# First purchase: success
 	var r1 = RelicManager.buy_relic(s, "P1", "bribed_judge")
 	assert_true(r1["ok"], "First purchase succeeded")
-	assert_eq(p1["money"], 85000, "P1 money is $85,000 ($100k - $15k)")
+	assert_eq(p1["money"], 100000 - _price("bribed_judge"), "P1 money is $100k minus the Bribed Judge price")
 
 	# Second purchase of same relic: rejected
 	var r2 = RelicManager.buy_relic(s, "P1", "bribed_judge")
 	assert_eq(r2["ok"], false, "Second purchase rejected")
 	assert_eq(r2["reason"], "ALREADY_OWNED", "Reason is ALREADY_OWNED")
-	assert_eq(p1["money"], 85000, "Money not deducted twice")
+	assert_eq(p1["money"], 100000 - _price("bribed_judge"), "Money not deducted twice")
 	assert_eq(RelicManager.get_player_relics(s, "P1").size(), 1, "Player holds exactly 1 copy")
 
 
@@ -141,8 +141,8 @@ func test_black_market_vault_inv002_conservation() -> void:
 	RelicManager.buy_relic(s, "P1", "bribed_judge")
 	RelicManager.buy_relic(s, "P1", "informant")
 
-	assert_eq(p1["money"], 45000, "P1 remaining money is $45,000 ($70k - $25k)")
-	assert_eq(int(s["blackMarketVault"]), 25000, "Vault holds $25,000")
+	assert_eq(p1["money"], 70000 - _price("bribed_judge") - _price("informant"), "P1 paid both relic prices")
+	assert_eq(int(s["blackMarketVault"]), _price("bribed_judge") + _price("informant"), "Vault holds both relic prices")
 
 	# Invariant check strictly satisfied with vault
 	var errs = Eng.check_invariants(s)
@@ -221,3 +221,8 @@ func test_ui_panel_instantiation() -> void:
 	assert_eq(panel._card_containers.size(), 4, "4 relic offering cards rendered")
 	assert_true(panel._reroll_btn != null, "Reroll button rendered")
 	panel.queue_free()
+
+
+## Catalog price of a relic, so these checks follow balance changes instead of hard-coding old numbers.
+func _price(relic_id: String) -> int:
+	return int(RelicManager.get_definition(relic_id)["price"])

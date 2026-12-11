@@ -29,7 +29,7 @@ def make_felt_sheet():
     # Top Banner
     draw.rectangle([0, 0, sheet_w, 60], fill=(18, 24, 20))
     draw.text((36, 14), "CIRCUS THEME: PHASE 3 FELT COLOR COMPARISON (base_color)", fill=(212, 175, 55))
-    draw.text((36, 36), "Testing card readability (Cotton Club & RAID) across 3 felt candidates", fill=(170, 180, 175))
+    draw.text((36, 36), "Testing card readability (Scarlet Alibi & RAID) across 3 felt candidates", fill=(170, 180, 175))
 
     # Top Row: Scaled full board overviews (3 columns)
     # Each image scaled to 380 x 238
@@ -38,7 +38,7 @@ def make_felt_sheet():
     start_x = (sheet_w - (3 * ov_w + 2 * gap_x)) // 2
     top_y = 85
 
-    # Bottom Row: 1:1 hand crop area (focusing on RAID + Cotton Club cards)
+    # Bottom Row: 1:1 hand crop area (focusing on RAID + Scarlet Alibi cards)
     # Hand card crop from 1280x800: x=250..650, y=470..790 (width=400, height=320)
     crop_box = (240, 480, 640, 780) # 400x300
     crop_w, crop_h = 380, 285

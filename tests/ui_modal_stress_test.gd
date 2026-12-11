@@ -210,7 +210,7 @@ func _run() -> void:
 	afl.preferred_px = 16
 	afl.min_px = 12
 	pm.body_box.add_child(afl)
-	afl.set_fit_text("COTTON CLUB ULTRA LONG PSEUDO LOCALIZED NAME")
+	afl.set_fit_text("SCARLET ALIBI ULTRA LONG PSEUDO LOCALIZED NAME")
 	await _frames(3)
 	var pwarns := checker.run_check(pm, 16.0)
 	var pout := pwarns.filter(func(w): return w["kind"] == "OUT_OF_VIEWPORT")

@@ -63,7 +63,7 @@ func _run() -> void:
 
 	# 1) alone at a venue
 	var n1 := _note([["P1", "COLIBRI", "ZOCKER", 4]], {"COLIBRI": "단독 도박꾼"}, {"P1": [["COLIBRI", 30000]]}, {"P1": 30000})
-	_ok("alone: names the venue and the money", "COLIBRI" in n1 and "혼자" in n1 and "+$30,000" in n1, n1)
+	_ok("alone: names the venue and the money", "THE RAINCHECK" in n1 and "혼자" in n1 and "+$30,000" in n1, n1)
 
 	# 2) shared by agreement
 	var n2 := _note([["P1", "COLIBRI", "ZOCKER", 4], ["P2", "COLIBRI", "ZOCKER", 5]], {"COLIBRI": "합의 분배"},
@@ -73,7 +73,7 @@ func _run() -> void:
 	# 3) lost a duel
 	var n3 := _note([["P1", "COLIBRI", "ZOCKER", 2], ["P2", "COLIBRI", "ZOCKER", 6]], {"COLIBRI": "결투 결과"},
 		{"P2": [["COLIBRI", 40000]]}, {"P1": 0, "P2": 40000})
-	_ok("lost duel: says it was a duel and that nothing was paid", "결투" in n3 and "COLIBRI" in n3, n3)
+	_ok("lost duel: says it was a duel and that nothing was paid", "결투" in n3 and "THE RAINCHECK" in n3, n3)
 	_ok("lost duel: the round's best payout is named", "Vito" in n3 and "$40,000" in n3, n3)
 
 	# 4) thrown out by a police card
@@ -83,7 +83,7 @@ func _run() -> void:
 
 	# 5) my venue did not resolve at all
 	var n5 := _note([["P1", "JAZZ_HOUSE", "ZOCKER", 1]], {"COLIBRI": "단독 도박꾼"}, {"P2": [["COLIBRI", 15000]]}, {"P1": 0, "P2": 15000})
-	_ok("not resolved: says the money is still piling up", "정리되지 않" in n5 and "JAZZ HOUSE" in n5, n5)
+	_ok("not resolved: says the money is still piling up", "정리되지 않" in n5 and "SMOKE & BRASS" in n5, n5)
 
 	# 6) police reward for me
 	var n6 := _note([["P1", "COLIBRI", "RAZZIA", 4], ["P2", "COLIBRI", "ZOCKER", 3]], {"COLIBRI": "RAZZIA 단속 보상"},

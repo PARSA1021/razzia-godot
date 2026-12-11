@@ -19,12 +19,12 @@ const HAND_SIZE := 5                 # RULE-006
 const MONEY_STEP := 5000             # ASSUMPTION-STEP: proposals use multiples of the smallest money card
 
 const BAR_DEFS := [                  # RULE-004
-	{"id": "COLIBRI", "name": "Colibri", "order": 1},
-	{"id": "COTTON_CLUB", "name": "Cotton Club", "order": 2},
-	{"id": "HAVANA_BAR", "name": "Havana Bar", "order": 3},
-	{"id": "THE_JUNGLE", "name": "The Jungle", "order": 4},
-	{"id": "LINCOLNS", "name": "Lincoln's", "order": 5},
-	{"id": "JAZZ_HOUSE", "name": "Jazz House", "order": 6},
+	{"id": "COLIBRI", "name": "The Raincheck", "order": 1},
+	{"id": "COTTON_CLUB", "name": "Scarlet Alibi", "order": 2},
+	{"id": "HAVANA_BAR", "name": "Greased Palm", "order": 3},
+	{"id": "THE_JUNGLE", "name": "Snitch Garden", "order": 4},
+	{"id": "LINCOLNS", "name": "Violet Bluff", "order": 5},
+	{"id": "JAZZ_HOUSE", "name": "Smoke & Brass", "order": 6},
 ]
 
 # RULE-003 (84 cards). Keys are listed in ascending order on purpose: the JS engine iterates integer keys
@@ -612,7 +612,10 @@ static func _validate_proposal(neg: Dictionary, allocations) -> Dictionary:
 		var v = allocations[pid]
 		if not (v is int or v is float) or v < 0 or v != floor(v):
 			return rule_err("proposal amounts must be non-negative whole numbers")
-		if int(v) % MONEY_STEP != 0:
+		# Relic effects could leave an uneven pot (e.g. old saves). The proposer may then keep the odd remainder,
+		# otherwise no legal proposal would exist and the game would lock up.
+		var odd_remainder_ok: bool = int(neg["prize"]) % MONEY_STEP != 0 and pid == neg["proposerId"]
+		if int(v) % MONEY_STEP != 0 and not odd_remainder_ok:
 			return rule_err("ASSUMPTION-STEP: amounts must be multiples of %d" % MONEY_STEP)
 		total += int(v)
 	# ASSUMPTION-019: RULE-019 allows paying from already-won money, 03_GAME_FLOW §15 caps the total at the prize.
@@ -913,11 +916,7 @@ static func _compute_table_memory(s: Dictionary, window_rounds: int = 4) -> Dict
 		var et: String = str(e.get("type", ""))
 		var er: int = int(e.get("round", 0))
 		match et:
-			"MONEY_DEALT":
-				for d in e.get("dealt", []):
-					var bid := str(d.get("barId", ""))
-					bar_money[bid] = int(bar_money.get(bid, 0)) + int(d.get("value", 0))
-			"EXTRA_MONEY_PLACED":
+			"MONEY_PLACED":
 				var bid2 := str(e.get("barId", ""))
 				bar_money[bid2] = int(bar_money.get(bid2, 0)) + int(e.get("value", 0))
 			"CARDS_REVEALED":
@@ -925,7 +924,7 @@ static func _compute_table_memory(s: Dictionary, window_rounds: int = 4) -> Dict
 					var top_pot := -1
 					for k in bar_money:
 						top_pot = maxi(top_pot, int(bar_money[k]))
-					for pc in e.get("plays", []):
+					for pc in e.get("cards", []):
 						var pid := str(pc.get("playerId", ""))
 						if not mem.has(pid):
 							continue
@@ -951,7 +950,7 @@ static func _compute_table_memory(s: Dictionary, window_rounds: int = 4) -> Dict
 						mem[pid]["duelCalls"] = int(mem[pid]["duelCalls"]) + 1
 			"BAR_RESOLVED":
 				var bid4 := str(e.get("barId", ""))
-				if str(e.get("kind", "")) != "CARRYOVER":
+				if not (str(e.get("kind", "")) in ["RAZZIA_NO_ZOCKER", "EMPTY"]):    # that money stays at the bar
 					bar_money[bid4] = 0
 	for pid in mem:
 		var m: Dictionary = mem[pid]

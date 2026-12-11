@@ -194,7 +194,7 @@ T = {
 "판돈 {pot}, 주인이 바뀌었군. 판세가 바뀌겠어.": "{pot} changed hands. The table will shift.",
 "단속이라니… {bar} 판돈 {pot}, 통째로 뺏기다니.": "A raid… {pot} at {bar}, gone in one go.",
 "경찰 카드를 그렇게 쓰는군. 기억해 두겠소.": "So that's how you use a police card. I'll remember.",
-"경찰을 불러? {bar}에서 이렇게 나온다 이거지!": "You called the cops? At {bar}? So that's how it is!",
+"경찰을 불러? {bar}에서 이렇게 나온다 이거지!": "Cops? At {bar}? So that's how it is!",
 "다음엔 각오해. 나도 경찰 카드는 있어.": "Next time, watch out. I have police cards too.",
 "경찰 카드라… 판돈 {pot}짜리 한 수 배웠군.": "A police card… that's a {pot} lesson.",
 "{bar} 판을 키운 건 나였는데. 계산 착오야.": "I'm the one who built {bar} up. Miscalculated.",

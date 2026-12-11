@@ -165,8 +165,8 @@ func test_lucky_coin_relic() -> void:
 func test_loaded_dice_relic() -> void:
 	print("\n[Group 7: Relic 05 — Loaded Dice]")
 	var s: Dictionary = Eng.create_game({"playerCount": 3, "seed": 404, "relics": ["loaded_dice"], "humanPlayerId": "P1"})
-	assert_eq(RelicManager.apply_duel_die_bonus(s, "P1", 1), 3, "Roll of 1 upgraded to 3")
-	assert_eq(RelicManager.apply_duel_die_bonus(s, "P1", 2), 3, "Roll of 2 upgraded to 3")
+	assert_eq(RelicManager.apply_duel_die_bonus(s, "P1", 1), RelicManager.LOADED_DICE_FLOOR, "Roll of 1 upgraded to the Loaded Dice floor")
+	assert_eq(RelicManager.apply_duel_die_bonus(s, "P1", 2), RelicManager.LOADED_DICE_FLOOR, "Roll of 2 upgraded to the Loaded Dice floor")
 	assert_eq(RelicManager.apply_duel_die_bonus(s, "P1", 4), 4, "Roll of 4 unchanged")
 	assert_eq(RelicManager.apply_duel_die_bonus(s, "P1", 6), 6, "Roll of 6 unchanged")
 
@@ -198,13 +198,13 @@ func test_swiss_account_relic() -> void:
 	p1["money"] = 50000
 	var evs = RelicManager.handle_round_cleanup(s)
 	assert_eq(evs.size(), 1, "Interest event generated")
-	assert_eq(p1["money"], 55000, "10% interest awarded ($5,000 on $50,000)")
+	assert_eq(p1["money"], 50000 + mini(RelicManager.SWISS_CAP, int(50000 * RelicManager.SWISS_RATE)), "interest awarded on $50,000")
 
 	# Check cap at $12,000
-	s["totalMoney"] += (200000 - 55000)
+	s["totalMoney"] += (200000 - int(p1["money"]))
 	p1["money"] = 200000 # 10% would be $20k, capped at $12k
 	RelicManager.handle_round_cleanup(s)
-	assert_eq(p1["money"], 212000, "Interest capped at $12,000")
+	assert_eq(p1["money"], 200000 + RelicManager.SWISS_CAP, "Interest capped at SWISS_CAP")
 
 	var inv_errs = Eng.check_invariants(s)
 	assert_eq(inv_errs.size(), 0, "INV-002 strictly preserved across interest")
@@ -223,7 +223,7 @@ func test_syndicate_crest_relic() -> void:
 	# 3 relics owned -> 3 * $3,000 = $9,000 dividend
 	var evs = RelicManager.handle_round_start(s)
 	assert_eq(evs.size(), 1, "Dividend event generated")
-	assert_eq(p1["money"], initial_p1_money + 9000, "Received $9,000 dividend for 3 owned relics")
+	assert_eq(p1["money"], initial_p1_money + 3 * RelicManager.CREST_PER_RELIC, "Received CREST_PER_RELIC x3 dividend for 3 owned relics")
 
 	var inv_errs = Eng.check_invariants(s)
 	assert_eq(inv_errs.size(), 0, "INV-002 strictly preserved across dividend")
@@ -288,10 +288,10 @@ func test_duel_win_probability_and_stats() -> void:
 	# Even when P2 (an AI) fails a raid at the table, P1 holding dirty_cop collects the 15% protection bribe
 	var awarded: Array = RelicManager.handle_failed_raid(s, bar, ["P2"])
 	assert_eq(awarded.size(), 1, "Dirty Cop triggers when any raid fails at the table")
-	assert_eq(int(awarded[0]["amount"]), 9000, "P1 collected $9,000 (15% of $60,000)")
+	assert_eq(int(awarded[0]["amount"]), RelicManager.dirty_cop_cut(60000), "P1 collected the Dirty Cop cut of $60,000 (5,000 steps)")
 	var stats: Dictionary = RelicManager.get_relic_stats(s, "P1", "dirty_cop")
 	assert_eq(int(stats["triggers"]), 1, "get_relic_stats tracks trigger count")
-	assert_eq(int(stats["amount"]), 9000, "get_relic_stats tracks cumulative money earned")
+	assert_eq(int(stats["amount"]), RelicManager.dirty_cop_cut(60000), "get_relic_stats tracks cumulative money earned")
 
 
 func _check_inv002(s: Dictionary, label: String) -> void:
@@ -349,13 +349,14 @@ func test_new_relics_sell_liquidation_headlines_and_vendettas() -> void:
 		s["roundStartMoney"][p["id"]] = int(p["money"])
 	var p1_before_truck: int = int(s["players"][0]["money"])
 	RelicManager.handle_round_cleanup(s)
-	assert_true(int(s["players"][0]["money"]) >= p1_before_truck + 6000, "Bootleg Truck salvages +$6,000 on $0 round")
+	assert_true(int(s["players"][0]["money"]) >= p1_before_truck + RelicManager.BOOTLEG_CASH, "Bootleg Truck salvages BOOTLEG_CASH on $0 round")
 	_check_inv002(s, "after bootleg truck")
 
 	# 5. Chicago Headline: BLACKOUT_REVERSE die inversion
 	s["activeHeadline"] = RelicManager.HEADLINES["BLACKOUT_REVERSE"].duplicate(true)
-	assert_eq(RelicManager.apply_duel_die_bonus(s, "P2", 1), 6, "BLACKOUT_REVERSE inverts die 1 -> 6")
-	assert_eq(RelicManager.apply_duel_die_bonus(s, "P2", 6), 1, "BLACKOUT_REVERSE inverts die 6 -> 1")
+	# Blackout now inverts the printed card symbol (a real swing), not the uniform die roll
+	assert_eq(RelicManager.effective_play_symbol(s, "P2", "ZOCKER", 1), 6, "BLACKOUT_REVERSE inverts card symbol 1 -> 6")
+	assert_eq(RelicManager.effective_play_symbol(s, "P2", "ZOCKER", 6), 1, "BLACKOUT_REVERSE inverts card symbol 6 -> 1")
 	s["activeHeadline"] = null
 
 	# 6. Sell Relic (70% refund) & 100% Asset Liquidation at Game End
@@ -368,12 +369,12 @@ func test_new_relics_sell_liquidation_headlines_and_vendettas() -> void:
 	_check_inv002(s2, "after buying 2 relics")
 	var sell_res: Dictionary = RelicManager.sell_relic(s2, "P1", "lucky_coin")
 	assert_true(bool(sell_res["ok"]), "sell_relic succeeds")
-	assert_eq(int(sell_res["refund"]), RelicManager.sell_price("lucky_coin"), "sell_relic refunds 70% rounded to $1,000")
+	assert_eq(int(sell_res["refund"]), RelicManager.sell_price("lucky_coin"), "sell_relic refunds the resale ratio rounded to $1,000")
 	assert_true(not RelicManager.has_relic(s2, "P1", "lucky_coin"), "Sold relic removed from player")
 	_check_inv002(s2, "after selling relic")
 
 	var p1_pre_liq: int = int(s2["players"][0]["money"])
 	var liq_evs: Array = RelicManager.liquidate_relics_at_game_end(s2)
 	assert_true(liq_evs.size() >= 1, "End-of-game liquidation triggers for remaining relics")
-	assert_eq(int(s2["players"][0]["money"]), p1_pre_liq + int(RelicManager.get_definition("high_roller")["price"]), "100% relic value added to final player money")
+	assert_eq(int(s2["players"][0]["money"]), p1_pre_liq + RelicManager.sell_price("high_roller"), "relic resale value added to final player money")
 	_check_inv002(s2, "after end-of-game liquidation")

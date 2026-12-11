@@ -59,7 +59,7 @@ func _run() -> void:
 	cd.setup(duel_ev, pnames, 1.0)
 	await _frames(2)
 
-	_ok("compact duel header shows bar and duel label", "COLIBRI" in cd._head_lbl.text and "결투" in cd._head_lbl.text, cd._head_lbl.text)
+	_ok("compact duel header shows bar and duel label", "THE RAINCHECK" in cd._head_lbl.text and "결투" in cd._head_lbl.text, cd._head_lbl.text)
 	_ok("compact duel prize shows $30,000", "$30,000" in cd._prize_lbl.text, cd._prize_lbl.text)
 	_ok("initial dice show '?' (hidden before roll)", "?" in cd._a_calc_lbl.text and "?" in cd._b_calc_lbl.text)
 

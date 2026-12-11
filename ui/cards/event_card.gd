@@ -2,7 +2,7 @@ extends BaseCard
 class_name EventCard
 ## Hazard/Event card (Police Raid) inheriting Card.tscn:
 ## - Distinct silhouette: chamfered (cut-corner) octagonal frame + diagonal crimson/black hazard stripes.
-## - Deep crimson + pitch black palette (distinct from Cotton Club orange and every other venue).
+## - Deep crimson + pitch black palette (distinct from Scarlet Alibi orange and every other venue).
 ## - Explicitly targets its venue with "→ VENUE NAME" + venue icon.
 ## - Short entrance shake + warning flash when dealt into hand (skipped if Settings.reduce_motion).
 

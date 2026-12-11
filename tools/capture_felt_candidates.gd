@@ -81,7 +81,7 @@ func _run() -> void:
 			var sm: ShaderMaterial = board_game.felt.material
 			sm.set_shader_parameter("base_color", c_col)
 
-		# Inject RAID and Cotton Club cards in hand
+		# Inject RAID and Scarlet Alibi cards in hand
 		if board_game.hand_views.size() >= 2:
 			board_game.hand_views[0].card = {"barId": "COLIBRI", "type": "RAZZIA", "dieSymbol": 3}
 			board_game.hand_views[0].queue_redraw()

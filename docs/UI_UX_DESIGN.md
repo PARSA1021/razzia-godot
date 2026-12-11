@@ -12,10 +12,10 @@
 - **카드 바탕 (Old Paper):** `#e7e0cc` (수십 년 된 양피지 느낌)
 - **포인트 텍스트 (Noir Black):** `#1a120e`
 - **클럽 테마 컬러:**
-  - Colibri (Blue): `#2b5c8c`
-  - Cotton Club (Red): `#8c2b2b`
-  - Havana Bar (Yellow): `#a68b2a`
-  - The Jungle (Green): `#2b8c45`
+  - The Raincheck (Blue): `#2b5c8c`
+  - Scarlet Alibi (Red): `#8c2b2b`
+  - Greased Palm (Yellow): `#a68b2a`
+  - Snitch Garden (Green): `#2b8c45`
 
 ### 1-2. 타이포그래피 (Typography)
 - **Cinzel (Serif):** 장소 카드 헤더, 협상(Deal) 타이틀, 게임 시스템 텍스트. (위압감과 클래식함)

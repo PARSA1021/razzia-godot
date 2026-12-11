@@ -355,7 +355,7 @@ func _draw_face(w: float, h: float) -> void:
 	var v_icon: Texture2D = T.venue_icon(str(card.get("barId", "")))
 	var ico_sz := 16.0 * k
 	if razzia:
-		# Explicit danger header + target venue ("→ THE JUNGLE") so raid target is unmistakable
+		# Explicit danger header + target venue ("→ SNITCH GARDEN") so raid target is unmistakable
 		var r_tag := T.t("경찰 단속")
 		var r_px := int(round(maxf(T.MIN_FLOOR_PX, T.fs(10.5 * k, 1.3))))
 		var r_f := T.font("ui", 700)
@@ -630,7 +630,7 @@ func _draw_compact(w: float, h: float) -> void:
 		_draw_die(Rect2((w - d) / 2.0, 17 * k, d, d), int(card["dieSymbol"]), k * 0.9)
 	if h > 56.0 * k and words_ok:
 		var cf := T.font("title", 600)
-		var fit := T.fit_bar_name(str(card["barId"]), cf, int(round(T.fs(6.4 * k, 1.6))), int(round(5.0 * k)), w - 4 * k)
+		var fit := T.fit_bar_name(str(card["barId"]), cf, int(round(T.fs(6.4 * k, 1.6))), int(round(5.0 * k)), w - 4 * k, true)
 		T.note_text(self, fit["px"], fit["text"])
 		draw_string(cf, Vector2(2 * k, h - (22.0 * k if caption != "" else 5 * k)), fit["text"], HORIZONTAL_ALIGNMENT_CENTER, w - 4 * k, int(fit["px"]), Color(T.TEXT_DIM, 0.9))
 	_caption_band(w, h, k)

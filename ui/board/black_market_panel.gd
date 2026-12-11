@@ -5,7 +5,7 @@ extends Control
 ## - Section 1 (Relics): Responsive GridContainer (4 -> 3 -> 2 cols) + Reroll Secondary button alongside.
 ##   Every card has Grade Badge + Category Badge, MoneyLabel price, "구매 후 $X", Secondary/Disabled button with deficit reason.
 ##   Descriptions use AUTOWRAP_WORD_SMART with dynamic height (ZERO clipped text).
-## - Section 2 (Hand Forgery / Contraband): Shows targeted hand card with localized venue name & die pips (e.g. "THE JUNGLE ⚀ → ⚂").
+## - Section 2 (Hand Forgery / Contraband): Shows targeted hand card with localized venue name & die pips (e.g. "SNITCH GARDEN ⚀ → ⚂").
 ## - Section 3 (Owned Relics): Collapsible HFlowContainer with Danger Sell buttons + 2-step confirmation ("정말 매각?").
 ## - Footer: Info note + "건너뛰기" shortcut prompt + single Primary "다음 라운드로 ▸" CTA.
 

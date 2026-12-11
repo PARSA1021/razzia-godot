@@ -23,7 +23,7 @@ CARDS = [
     },
     {
         "id": "zocker_COTTON_CLUB",
-        "title": "2. COTTON CLUB (zocker_COTTON_CLUB.jpg)",
+        "title": "2. SCARLET ALIBI (zocker_COTTON_CLUB.jpg)",
         "accent": (210, 50, 70),
         "corner_symbol": "2",
         "corner_border": (184, 143, 70),

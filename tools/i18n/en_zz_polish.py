@@ -166,7 +166,7 @@ T = {
 "선택": "Select",
 "카드는 종류(도박꾼 / 경찰)와 주사위 눈(1~6)이 있어요.": "Cards have a type (Gambler / Police) and a die pip (1–6).",
 "나머지는 각자 수락하거나 결투를 선언해요.": "Everyone else chooses to accept or declare a duel.",
-"3a. 상대가 수락 → 나 +$20,000, 상대 +$10,000. 정글은 $0.": "3a. Rival accepts → you +$20,000, rival +$10,000. The Jungle is at $0.",
+"3a. 상대가 수락 → 나 +$20,000, 상대 +$10,000. 스니치 가든은 $0.": "3a. Rival accepts → you +$20,000, rival +$10,000. Snitch Garden is at $0.",
 "3b. 상대가 결투 선언 → 눈 5 + 주사위 대 눈 2 + 주사위. 높은 쪽이 $30,000 전부를 가져가요(동점이면 결투를 선언한 상대 승).": "3b. Rival calls duel → pip 5 + die vs pip 2 + die. Higher score takes all $30,000 (tie goes to whoever called duel).",
 "5. 머니 덱이 바닥나는 마지막 라운드까지 끝났을 때 가장 부자가 승리!": "5. When the money deck runs out on the final round, the richest player wins!",
 "건너뛰기는?": "What does Skip do?",

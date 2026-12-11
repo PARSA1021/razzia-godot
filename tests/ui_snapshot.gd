@@ -136,7 +136,7 @@ func _build_settlement_modal(st: Dictionary, u: float) -> ModalFrame:
 	var sc := u * Settings.ui_scale
 	var mf := ModalFrame.create(ModalFrame.SizePreset.LARGE, false, false)
 	_host.add_child(mf)
-	mf.configure("%s · %s" % [tr("라운드 정산"), T.round_label(1)], tr("HAVANA BAR 단속 보상 +$50,000"), u)
+	mf.configure("%s · %s" % [tr("라운드 정산"), T.round_label(1)], tr("GREASED PALM 단속 보상 +$50,000"), u)
 	var bal_line := HBoxContainer.new()
 	bal_line.add_theme_constant_override("separation", 8)
 	bal_line.add_child(W.label(tr("내 잔액"), int(round(maxf(13.0, 14.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700))
@@ -157,7 +157,7 @@ func _build_settlement_modal(st: Dictionary, u: float) -> ModalFrame:
 	lvb.size_flags_stretch_ratio = 5.0
 	lvb.add_theme_constant_override("separation", 6)
 	lvb.add_child(W.label(tr("수입 내역"), 15, T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 800))
-	for row_d in [["HAVANA BAR · 단속 보상", "parsa (나)", "+$50,000"], ["COLIBRI · 단독 도박꾼", "Vito", "+$30,000"]]:
+	for row_d in [["GREASED PALM · 단속 보상", "parsa (나)", "+$50,000"], ["COLIBRI · 단독 도박꾼", "Vito", "+$30,000"]]:
 		var hb := HBoxContainer.new()
 		hb.add_theme_constant_override("separation", 8)
 		var l1 := AutoFitLabel.new()

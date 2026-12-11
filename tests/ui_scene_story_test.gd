@@ -34,7 +34,7 @@ func _frames(n: int) -> void:
 
 
 func _run() -> void:
-	var ctx := {"total": "$290,000", "bar": "COLIBRI", "pot": "$45,000", "gap": "$20,000", "leader": "Vito"}
+	var ctx := {"total": "$290,000", "bar": "THE RAINCHECK", "pot": "$45,000", "gap": "$20,000", "leader": "Vito"}
 	var kinds: Array = Characters.SCENES.keys()
 	var bad := []
 	var glued := []
@@ -62,7 +62,7 @@ func _run() -> void:
 	_ok("every line fits the box (<= 48 characters)", long.is_empty(), str(long))
 	_ok("a line that needs a venue is never picked without one", not ("{" in Characters.scene_text("duel_win", "X", "CONSERVATIVE", 0, {})) and Characters.scene_text("duel_win", "X", "CONSERVATIVE", 0, {}) != "")
 	_ok("per-name voice wins over the personality", Characters.scene_text("intro", "Dutch", "CONSERVATIVE", 0, ctx).begins_with("허허"))
-	_ok("titles carry the stakes", Characters.scene_title("duel", ctx) == "결투 · COLIBRI · $45,000" and Characters.scene_title("raid", {}) == "RAZZIA")
+	_ok("titles carry the stakes", Characters.scene_title("duel", ctx) == "결투 · THE RAINCHECK · $45,000" and Characters.scene_title("raid", {}) == "RAZZIA")
 	# English (ui/i18n.gd): every line is drawn in the same box, so it must be no wider than the widest Korean line that
 	# passes the 48-character rule (measured in pixels with the dialogue font), and keep its blanks filled
 	var I18n = load("res://ui/i18n.gd")
@@ -86,7 +86,7 @@ func _run() -> void:
 			en_long.append(t)
 	_ok("English: every scene line is translated with its blanks filled", en_bad.is_empty(), str(en_bad))
 	_ok("English: no line is wider than the widest Korean line (%.0f px)" % widest_ko, en_long.is_empty(), str(en_long))
-	_ok("English: titles translated and filled", Characters.scene_title("duel", ctx) == "DUEL · COLIBRI · $45,000")
+	_ok("English: titles translated and filled", Characters.scene_title("duel", ctx) == "DUEL · THE RAINCHECK · $45,000")
 	I18n.apply("ko")
 	var seen := {}
 	for sd in range(20):
@@ -146,13 +146,13 @@ func _run() -> void:
 	g._scene_last_round = -9
 	# a raid scene knows the venue and the pot
 	var actor: Dictionary = g._ai_players()[0]
-	g._play_scene("raid", {"actor": actor, "me_raided_them": true, "ctx": {"bar": "COLIBRI", "pot": "$60,000"}})
+	g._play_scene("raid", {"actor": actor, "me_raided_them": true, "ctx": {"bar": "THE RAINCHECK", "pot": "$60,000"}})
 	await _frames(5)
 	sc = null
 	for c in g.get_children():
 		if c is DS and not c.is_queued_for_deletion():
 			sc = c
-	_ok("a raid scene shows the venue and the money at stake", sc != null and sc.title == "RAZZIA · COLIBRI · $60,000", str(sc.title) if sc != null else "")
+	_ok("a raid scene shows the venue and the money at stake", sc != null and sc.title == "RAZZIA · THE RAINCHECK · $60,000", str(sc.title) if sc != null else "")
 	if sc != null:
 		sc._leave(true)
 	Settings.dialogue_on = saved[0]

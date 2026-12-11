@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generates Cotton Club v3.1 Style Comparison Sheet (170x235 in-game hand scale)
+Generates Scarlet Alibi v3.1 Style Comparison Sheet (170x235 in-game hand scale)
 Compares v3.1 Candidate #1, Candidate #2, and previous v3 rejected version for style evolution contrast.
 """
 
@@ -22,7 +22,7 @@ def make_sheet():
 
     # Top Banner
     draw.rectangle([0, 0, sheet_w, 64], fill=(22, 28, 24))
-    draw.text((36, 14), "CIRCUS THEME v3.1: COTTON CLUB STYLE VERIFICATION SHEET", fill=(212, 175, 55))
+    draw.text((36, 14), "CIRCUS THEME v3.1: SCARLET ALIBI STYLE VERIFICATION SHEET", fill=(212, 175, 55))
     draw.text((36, 38), "Vintage 1920s colorful stone lithograph print style (170x235px hand scale with die pip slot overlay)", fill=(170, 180, 175))
 
     card_w = 170
@@ -105,7 +105,7 @@ def make_sheet():
         draw.text((56, info_y + 38 + idx * 20), el, fill=(210, 220, 215))
 
     sheet.save(OUT_FILE)
-    print(f"Saved v3.1 Cotton Club comparison sheet to: {OUT_FILE}")
+    print(f"Saved v3.1 Scarlet Alibi comparison sheet to: {OUT_FILE}")
 
 if __name__ == "__main__":
     make_sheet()
