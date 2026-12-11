@@ -5,7 +5,8 @@ extends Control
 ## Chain: venue payouts, deals ("거래 성사"), duel wins ("결투 승리"), raid rewards ("단속 성공"), my relic procs.
 ## The roguelike feel comes from presentation only, so the economy stays exactly as the engine computes it:
 ##   COMBO x3 · 뜨겁다!     (tier word and colour climb: gold -> orange -> red -> violet)
-##   +$62,000 this round     (counts up)
+##   +$62,000 this round     (counts up; at round end it is set to the engine's own figure for the round, so it is
+##                           always the same number the round result board shows)
 ##   [Dirty Cop +$5,000]     (what just added to it)
 ##   five heat pips          (fill with the combo)
 ## Each step punches harder and rings a higher note; reaching a new tier adds a shockwave and a sting.
@@ -27,7 +28,7 @@ const TIERS := [
 var u := 1.0
 var combo := 0
 var best := 0
-var total := 0
+var total := 0                      # THIS round's take for me (reset each round, reconciled with the engine at round end)
 var shown_total := 0.0
 var last_label := ""
 var streak := 0                     # rounds in a row with income (shown from 2)
@@ -41,6 +42,8 @@ var _tw: Tween
 var broken := 0.0                   # 1 -> 0 while the "streak broken" beat plays
 var _broken_from := 0
 var _broken_reason := ""
+var milestone := ""                 # "3라운드 연속 수익!" for one round after the milestone
+var game_best := 0                  # best combo this game (kept for the result screen and the records)
 
 
 func _init() -> void:
@@ -69,13 +72,21 @@ func tier_word() -> String:
 
 
 ## One more hit for me this round. amount may be 0 (a relic that bends a rule instead of paying).
-func add(amount: int, label: String, quiet := false) -> void:
-	var prev_tier := tier_index()
-	combo += 1
-	best = maxi(best, combo)
+## Book money into this round's take at once (no show): the money is mine the moment the engine says so, even while
+## the chips are still flying to the meter. add(..., credit = false) then plays the step when they land.
+func credit(amount: int) -> void:
 	total += maxi(0, amount)
 	if amount > 0:
 		_round_had_income = true
+
+
+func add(amount: int, label: String, quiet := false, do_credit := true) -> void:
+	var prev_tier := tier_index()
+	combo += 1
+	best = maxi(best, combo)
+	game_best = maxi(game_best, combo)
+	if do_credit:
+		credit(amount)
 	last_label = label
 	visible = true
 	_hide_at = 0.0
@@ -106,19 +117,54 @@ func add(amount: int, label: String, quiet := false) -> void:
 	queue_redraw()
 
 
-## Round over: a round with income keeps the streak alive (and counts a round), a dry round breaks it.
-func end_round() -> void:
+## Round over. `gained` is the engine's own figure for my round (the round board shows the same number): the meter
+## lands on it exactly. Income keeps the streak alive (and counts a round; 3 / 5 / 7 rounds ring a milestone),
+## a dry round breaks it.
+func end_round(gained: int = -1) -> void:
+	if gained >= 0:
+		if gained > 0:
+			_round_had_income = true
+		if gained != total or combo > 0:
+			total = gained
+			if combo > 0:
+				last_label = T.t("라운드 정산") + "  +" + T.money(gained)
+				if _tw != null and _tw.is_valid():
+					_tw.kill()
+				_tw = create_tween()
+				var d := Settings.dur(0.4) if not Settings.reduce_motion else 0.0
+				if d > 0.0:
+					_tw.tween_property(self, "shown_total", float(total), d)
+				else:
+					shown_total = float(total)
+				set_process(true)
+				queue_redraw()
+			else:
+				shown_total = float(total)
 	if _round_had_income:
 		streak += 1
+		if combo > 0 and streak in [3, 5, 7, 10]:
+			milestone = T.t("%d라운드 연속 수익!") % streak
+			Audio.play_pitched("achieve", 1.0 + 0.04 * float(streak), 0.0)
+			_ring = 1.0
+			if not Settings.reduce_motion:
+				_punch = 1.25
+				_burst(18)
+			set_process(true)
 	elif combo > 0:
 		break_combo(T.t("수익 없는 라운드"))
 		streak = 0
 	_round_had_income = false
 
 
-## New round: nothing resets; the meter simply stays up while the streak is alive.
+## New round: the combo and the streak carry on; only this round's take starts again from $0.
 func reset_round() -> void:
 	_round_had_income = false
+	total = 0
+	shown_total = 0.0
+	milestone = ""
+	if combo > 0:
+		last_label = T.t("새 라운드 · 콤보 유지 중")
+	queue_redraw()
 
 
 ## The streak ends: a clear, short "broken" beat (crack, grey, falling note), then the meter slides away.
@@ -129,10 +175,9 @@ func break_combo(reason: String, quiet := false) -> void:
 	_broken_reason = reason
 	var was_big := combo >= 2
 	combo = 0
-	total = 0
 	streak = 0
+	milestone = ""
 	if not was_big or quiet:
-		shown_total = 0.0
 		modulate.a = 0.0
 		visible = false
 		broken = 0.0
@@ -149,8 +194,7 @@ func break_combo(reason: String, quiet := false) -> void:
 	_tw.tween_property(self, "modulate:a", 0.0, 0.3)
 	_tw.tween_callback(func():
 		visible = false
-		broken = 0.0
-		shown_total = 0.0)
+		broken = 0.0)
 	if not Settings.reduce_motion:
 		_punch = 1.12
 	set_process(true)
@@ -186,11 +230,7 @@ func _process(delta: float) -> void:
 		if _hide_at <= 0.0:
 			var tw := create_tween()
 			tw.tween_property(self, "modulate:a", 0.0, 0.35)
-			tw.tween_callback(func():
-				visible = false
-				combo = 0
-				total = 0
-				shown_total = 0.0)
+			tw.tween_callback(func(): visible = false)
 	if _tw != null and _tw.is_valid() and _tw.is_running():
 		busy = true
 	queue_redraw()
@@ -222,23 +262,32 @@ func _draw() -> void:
 	# title: COMBO xN + tier word (+ streak flame)
 	var tf := T.font("title", 800)
 	var tp := int(round(22.0 * u))
-	var title := "COMBO ×%d" % combo if combo >= 2 else T.t("연속 수익")
+	var title := "COMBO ×%d" % combo
 	draw_string(tf, Vector2(x0, r.position.y + 10.0 * u + tp * 0.82), title, HORIZONTAL_ALIGNMENT_LEFT, -1, tp, col)
 	var tx := x0 + tf.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, tp).x + 8.0 * u
 	var word := tier_word()
 	var wf := T.font("ui", 800)
-	var wp := int(round(14.0 * u))
+	var wp := int(round(13.0 * u))
 	if word != "" and combo >= 2:
 		draw_string(wf, Vector2(tx, r.position.y + 10.0 * u + tp * 0.78), word, HORIZONTAL_ALIGNMENT_LEFT, r.end.x - tx - 8.0 * u, wp, Color("fff1d6"))
 	# running total for the round
 	var mf := T.font("money", 800)
-	var mp := int(round(26.0 * u))
+	var mp := int(round(24.0 * u))
 	var money_txt := "+" + T.money(int(round(shown_total / 1000.0)) * 1000)
-	draw_string(mf, Vector2(x0, r.position.y + 10.0 * u + tp + 6.0 * u + mp * 0.85), money_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, mp, Color("fff4d4"))
+	var my := r.position.y + 10.0 * u + tp + 6.0 * u + mp * 0.85
+	draw_string(mf, Vector2(x0, my), money_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, mp, Color("fff4d4"))
+	# the money row is THIS round's take (the same figure the round result board shows)
+	var cap := T.t("이번 라운드")
+	var cp2 := int(round(11.0 * u))
+	var cap_w := wf.get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, cp2).x
+	var mw := mf.get_string_size(money_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, mp).x
+	if x0 + mw + 10.0 * u + cap_w <= r.end.x - 10.0 * u:        # only when it fits beside the figure (never overlaps it)
+		draw_string(wf, Vector2(r.end.x - 10.0 * u - cap_w, my - 2.0 * u), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, cp2, Color("a89878"))
 	# what just landed
-	if last_label != "":
+	var line := milestone if milestone != "" else last_label
+	if line != "":
 		var lp := int(round(13.0 * u))
-		draw_string(wf, Vector2(x0, r.end.y - 22.0 * u), last_label, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0 * u, lp, Color("d8c8a8"))
+		draw_string(wf, Vector2(x0, r.end.y - 22.0 * u), line, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0 * u, lp, col.lightened(0.3) if milestone != "" else Color("d8c8a8"))
 	# heat pips
 	var pips := 5
 	var pw := (w - 24.0 * u - 4.0 * u * float(pips - 1)) / float(pips)

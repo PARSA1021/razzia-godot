@@ -84,4 +84,11 @@ T = {
 "%d라운드 유지": "%d rounds alive",
 
 "잭팟!": "JACKPOT!",
+
+"라운드 정산": "Round paid",
+"%d라운드 연속 수익!": "%d profitable rounds in a row!",
+"새 라운드 · 콤보 유지 중": "New round · combo still alive",
+"단독 차지": "All yours",
+"최고 콤보 ×%d": "Best combo ×%d",
+"신기록!": "NEW RECORD!",
 }

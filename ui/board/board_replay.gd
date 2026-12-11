@@ -278,7 +278,8 @@ func _play_event(ev: Dictionary) -> void:
 				# my relic procs chain into the round combo meter (it rings the rising notes itself)
 				var cm_name: String = RelicManager.display_name(rid) if RelicManager.get_definition(rid).size() > 0 else (tr("시카고 호외") if rid == "headline" else (tr("원한 현상금") if rid == "vendetta" else (tr("보스 현상금") if rid == "boss_bounty" else tr("유물"))))
 				var cm_amt: int = r_amt if r_amt >= 1000 else 0
-				combo_meter.add(cm_amt, ("%s  +%s" % [cm_name, T.money(cm_amt)]) if cm_amt > 0 else cm_name, skip)
+				var tray_c := relic_tray.get_global_rect().get_center() if (relic_tray != null and is_instance_valid(relic_tray) and relic_tray.is_visible_in_tree()) else Vector2.INF
+				_feed_combo(tray_c, cm_amt, ("%s  +%s" % [cm_name, T.money(cm_amt)]) if cm_amt > 0 else cm_name)
 			else:
 				Audio.play_combo("relic_chime", 0)
 			if rid != "":
@@ -677,12 +678,15 @@ func _ev_money_awarded(ev: Dictionary) -> void:
 				src = tr("거래 성사")
 			elif has_bar and str(_round_reason.get(id, "")) == "단속 보상":
 				src = tr("단속 성공")
+			elif has_bar and str(_round_reason.get(id, "")) == "단독 도박꾼":
+				src = tr("단독 차지") + " · " + T.bar_name(id)
 			_combo_tag = ""
-			combo_meter.add(amount, ("%s  +%s" % [src, T.money(amount)]) if src != "" else "+" + T.money(amount), skip)          # my own payout is the big cash register, the others' a quiet clink
+			# my money flies from the venue INTO the combo meter (one motion: payout -> combo step), then the HUD below it
+			_feed_combo(bv.global_center() if (bv != null and is_instance_valid(bv)) else Vector2.INF, amount, ("%s  +%s" % [src, T.money(amount)]) if src != "" else "+" + T.money(amount))
 	if bv != null and is_instance_valid(bv):
 		_float_text("+" + T.money(amount), bv.global_center(), T.OK if _is_me(pid) else T.GOLD)
-		var cascade_min := 15000 if _is_me(pid) else 40000     # my normal wins get a few chips flying home too
-		if amount >= cascade_min and chips.has(pid) and is_instance_valid(chips[pid]) and chips[pid].is_visible_in_tree():
+		var cascade_min := 40000     # (my own payouts fly into the combo meter instead: _feed_combo)
+		if not _is_me(pid) and amount >= cascade_min and chips.has(pid) and is_instance_valid(chips[pid]) and chips[pid].is_visible_in_tree():
 			var dst_ch: Control = chips[pid]
 			var dst_pos := dst_ch.get_global_transform_with_canvas() * (dst_ch.size * 0.5)
 			_spawn_chip_cascade(bv.global_center(), dst_pos, clampi(amount / 12000, 3 if amount < 40000 else 4, 12 if amount >= JACKPOT_AT else 9))
@@ -690,7 +694,8 @@ func _ev_money_awarded(ev: Dictionary) -> void:
 		var ch: Control = chips[pid]
 		# Float outside the right edge of the chip so it NEVER covers adjacent rivals' portraits or balances
 		var float_off := Vector2(ch.size.x + 54.0 * u, ch.size.y * 0.35) if landscape else Vector2(ch.size.x * 0.5, -8.0 * u)
-		_float_text("+" + T.money(amount), ch.get_global_transform_with_canvas() * float_off, T.OK if _is_me(pid) else T.GOLD, 0.88)
+		if not (_is_me(pid) and amount > 0 and _combo_feeds_visible()):       # mine is shown by the meter right above
+			_float_text("+" + T.money(amount), ch.get_global_transform_with_canvas() * float_off, T.OK if _is_me(pid) else T.GOLD, 0.88)
 	var negotiated: bool = nego.visible and not nego.neg.is_empty()
 	if negotiated:
 		nego.set_stage(3)
@@ -807,3 +812,27 @@ class JackpotGlow extends Control:
 		for i in range(6):
 			var d := float(i) * 9.0 * u
 			draw_rect(Rect2(d, d, w - 2.0 * d, h - 2.0 * d), Color(T.GOLD, 0.30 * k * (1.0 - float(i) / 6.0)), false, 10.0 * u)
+
+
+## The meter is on screen next to my money (landscape) and the chips can fly to it.
+func _combo_feeds_visible() -> bool:
+	return combo_meter != null and is_instance_valid(combo_meter) and landscape and not skip and not Settings.reduce_motion and is_inside_tree()
+
+
+## One continuous motion for anything that lands in my pocket: chips leave the source (a venue, the relic tray), fly
+## into the combo meter, and the combo steps up as they arrive (rising chip notes on the way). The money itself is
+## booked at once, so the meter, the HUD and the round board always agree; only the show waits for the chips.
+func _feed_combo(from_global: Vector2, amount: int, label: String) -> void:
+	if combo_meter == null or not is_instance_valid(combo_meter):
+		return
+	if not _combo_feeds_visible() or from_global == Vector2.INF:
+		combo_meter.add(amount, label, skip)
+		return
+	combo_meter.credit(amount)
+	var dst := combo_meter.get_global_rect().get_center()
+	var n := 2 if amount <= 0 else clampi(amount / 10000, 3, 12 if amount >= JACKPOT_AT else 8)
+	_spawn_chip_cascade(from_global, dst, n)
+	var cm: Control = combo_meter
+	get_tree().create_timer(Settings.dur(0.42) + 0.03).timeout.connect(func():
+		if is_instance_valid(cm):
+			cm.add(amount, label, false, false))

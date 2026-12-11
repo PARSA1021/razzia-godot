@@ -196,7 +196,8 @@ static func game_achievements(summary: Dictionary, state: Dictionary, human_id: 
 
 
 ## Records one finished game. Returns {"recorded": bool, "new": [achievement ids unlocked now]}.
-static func record_game(state: Dictionary, human_id: String) -> Dictionary:
+## best_combo: the longest combo the combo meter saw this game (presentation-side, so the board passes it in).
+static func record_game(state: Dictionary, human_id: String, best_combo: int = 0) -> Dictionary:
 	if human_id == "":
 		return {"recorded": false, "new": []}
 	var r := load_records()
@@ -291,9 +292,15 @@ static func record_game(state: Dictionary, human_id: String) -> Dictionary:
 			r["daily_best"][dkey] = {"money": final_money, "rank": rank, "won": won}
 			is_daily_pb = true
 
+	var prev_combo := int(r["best"].get("combo", 0))
+	var combo_record := best_combo >= 3 and best_combo > prev_combo
+	r["best"]["combo"] = maxi(prev_combo, best_combo)
+
 	save_records(r)
 	return {
 		"recorded": true,
+		"best_combo": int(r["best"]["combo"]),
+		"combo_record": combo_record,
 		"new": newly,
 		"xp_gain": xp_gain,
 		"rank_up": new_tier > old_tier,

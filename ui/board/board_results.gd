@@ -106,7 +106,7 @@ func _bar_taker(bar: String) -> Dictionary:
 func _ev_round_ended(ev: Dictionary) -> void:
 	Audio.play("round_end")
 	if combo_meter != null and is_instance_valid(combo_meter):
-		combo_meter.end_round()
+		combo_meter.end_round(int(ev.get("gained", {}).get(human_id, 0)))
 	_clear_highlights()
 	_set_felt("")
 	dim.visible = false
@@ -219,6 +219,11 @@ func _show_round_result(ev: Dictionary) -> void:
 		bal_line.add_child(hero_counter)
 		if my_gain > 0:
 			bal_line.add_child(W.label("(%s)" % T.money_signed(my_gain), int(round(maxf(14.0, 16.0 * sc))), T.OK, "money", HORIZONTAL_ALIGNMENT_LEFT, 700))
+		# the same combo the meter shows: this round's (+$X) above is the very number the meter landed on
+		if combo_meter != null and is_instance_valid(combo_meter) and int(combo_meter.combo) >= 1:
+			var cb := W.label("COMBO ×%d" % int(combo_meter.combo), int(round(maxf(14.0, 16.0 * sc))), combo_meter.tier_color(), "title", HORIZONTAL_ALIGNMENT_LEFT, 800)
+			cb.tooltip_text = tr("%d라운드 유지") % int(combo_meter.streak)
+			bal_line.add_child(cb)
 		frame.title_col.add_child(bal_line)
 
 		var rank_col := VBoxContainer.new()
@@ -489,7 +494,7 @@ func _ev_game_ended(ev: Dictionary) -> void:
 	new_achievements = []
 	var meta_res: Dictionary = {}
 	if autosave_enabled:
-		meta_res = Records.record_game(state, human_id)
+		meta_res = Records.record_game(state, human_id, combo_meter.game_best if (combo_meter != null and is_instance_valid(combo_meter)) else 0)
 		new_achievements = meta_res.get("new", [])
 	_set_felt("end")
 	_now("")
@@ -525,6 +530,13 @@ func _ev_game_ended(ev: Dictionary) -> void:
 	var sub_txt := tr("%d라운드 · 최종 정산") % int(state["round"])
 	if gap_text != "":
 		sub_txt += "  ·  " + gap_text
+	# the game's best combo, and a record line when it beats every earlier game (classic and relic runs alike)
+	var g_best: int = combo_meter.game_best if (combo_meter != null and is_instance_valid(combo_meter)) else 0
+	if g_best >= 2:
+		sub_txt += "  ·  " + (tr("최고 콤보 ×%d") % g_best)
+		if bool(meta_res.get("combo_record", false)):
+			sub_txt += " " + tr("신기록!")
+			Audio.play_pitched("achieve", 1.12, 0.0)
 	frame.configure(title_txt, sub_txt, u)
 
 	if i_won:
