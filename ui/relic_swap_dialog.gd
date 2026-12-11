@@ -16,6 +16,7 @@ signal cancelled
 
 const RelicManager = preload("res://engine/relic_manager.gd")
 const Settings = preload("res://ui/settings.gd")
+const T = preload("res://ui/tokens.gd")
 
 const INK := Color("17120e")
 const ROW := Color("261d16")
@@ -29,7 +30,6 @@ var _state: Dictionary
 var _pid := ""
 var _buy_id := ""
 var _panel: PanelContainer
-var _scroll: ScrollContainer
 var _list: VBoxContainer
 var _error: Label
 
@@ -40,16 +40,6 @@ func open(state: Dictionary, pid: String, buy_id: String) -> void:
 	_buy_id = buy_id
 	_build()
 	_layout.call_deferred()
-
-
-func _t(ko: String, en: String) -> String:
-	return en if Settings.language == "en" else ko
-
-
-## 을/를, chosen by whether the last Hangul syllable has a final consonant.
-static func _object_particle(word: String) -> String:
-	var code := word.unicode_at(word.length() - 1) if word != "" else 0
-	return "을" if code >= 0xAC00 and code <= 0xD7A3 and (code - 0xAC00) % 28 != 0 else "를"
 
 
 static func money(v: int) -> String:
@@ -107,18 +97,17 @@ func _build() -> void:
 	_panel.add_child(col)
 
 	var buying: Dictionary = RelicManager.get_definition(_buy_id)
-	col.add_child(_label(_t("유물 칸이 가득 찼습니다", "Relic slots are full"), 24, BRASS))
-	col.add_child(_label(_t("%s" + _object_particle(RelicManager.display_name(_buy_id, "ko")) + " 사려면 하나를 팔아야 합니다. 팔 유물을 고르세요.", "Sell one relic to buy %s. Which one goes?") % RelicManager.display_name(_buy_id), 16, PAPER))
-	col.add_child(_label(_desc(buying), 14, MUTED))
+	col.add_child(_label(T.t("유물 칸이 가득 찼습니다"), 24, BRASS))
+	col.add_child(_label(T.t("새 유물: %s. 하나를 팔아야 살 수 있습니다. 팔 유물을 고르세요.") % RelicManager.display_name(_buy_id), 16, PAPER))
+	var buy_desc := _label(_desc(buying), 14, MUTED)
+	buy_desc.name = "BuyDesc"
+	col.add_child(buy_desc)
 
-	_scroll = ScrollContainer.new()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.follow_focus = true
-	col.add_child(_scroll)
+	# No scroll area (project rule): at most 5 rows; on a short screen the descriptions fold away instead
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 8)
-	_scroll.add_child(_list)
+	col.add_child(_list)
 	var first: Button = null
 	for opt in RelicManager.get_swap_options(_state, _pid, _buy_id):
 		var b := _row(opt)
@@ -131,7 +120,7 @@ func _build() -> void:
 	col.add_child(_error)
 
 	var cancel := Button.new()
-	cancel.text = _t("그대로 두기", "Keep my relics")
+	cancel.text = T.t("그대로 두기")
 	cancel.custom_minimum_size.y = 48
 	cancel.add_theme_font_size_override("font_size", 16)
 	cancel.pressed.connect(_cancel)
@@ -159,15 +148,19 @@ func _row(opt: Dictionary) -> Button:
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(m)
 	var h := HBoxContainer.new()
+	h.name = "HBox"
 	h.add_theme_constant_override("separation", 14)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	m.add_child(h)
 	var left := VBoxContainer.new()
+	left.name = "Left"
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(left)
 	left.add_child(_label(RelicManager.display_name(rid), 18, PAPER if ok else MUTED))
-	left.add_child(_label(_desc(RelicManager.get_definition(rid)), 14, MUTED))
+	var d := _label(_desc(RelicManager.get_definition(rid)), 14, MUTED)
+	d.name = "Desc"
+	left.add_child(d)
 
 	var net: int = int(opt["netCost"])
 	var right := VBoxContainer.new()
@@ -175,36 +168,41 @@ func _row(opt: Dictionary) -> Button:
 	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(right)
 	var lines := [
-		_label(_t("판매 %s", "Sells %s") % money(int(opt["refund"])), 14, GAIN),
-		_label((_t("추가 %s", "Pay %s") if net >= 0 else _t("거스름 %s", "Get %s")) % money(absi(net)), 16, PAPER if ok else COST),
+		_label(T.t("판매 %s") % money(int(opt["refund"])), 14, GAIN),
+		_label((T.t("추가 %s") if net >= 0 else T.t("거스름 %s")) % money(absi(net)), 16, PAPER if ok else COST),
 	]
 	if not ok:
-		lines.append(_label(_t("현금 부족", "Not enough cash"), 14, COST))
+		lines.append(_label(T.t("현금 부족"), 14, COST))
 	for l in lines:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		right.add_child(l)
 	return b
 
 
-## Fits phones (portrait/landscape), Steam Deck and desktop: the list scrolls, title and cancel stay visible.
+## Fits phones (portrait/landscape), Steam Deck and desktop without scrolling: when the rows do not fit the screen,
+## the relic descriptions fold away (names and prices stay), then the rows shrink to their minimum.
 func _layout() -> void:
 	if _panel == null or not is_inside_tree():
 		return
-	var vp := size
+	var vp := get_viewport_rect().size
 	var w := minf(vp.x - 24.0, 600.0)
 	_panel.custom_minimum_size.x = w
-	_scroll.custom_minimum_size.y = 0
-	_panel.size = Vector2(w, 0)
-	for pass_i in range(2):
-		await get_tree().process_frame
-		if not is_instance_valid(_panel):
-			return
+	for fold in [false, true]:
 		for b in _list.get_children():
-			b.custom_minimum_size.y = maxf(64.0, b.get_node("Body").get_combined_minimum_size().y)
-	await get_tree().process_frame
-	var chrome := _panel.get_combined_minimum_size().y
-	_scroll.custom_minimum_size.y = clampf(_list.get_combined_minimum_size().y, 64.0, maxf(64.0, vp.y - 24.0 - chrome))
-	await get_tree().process_frame
+			b.get_node("Body/HBox/Left/Desc").visible = not fold
+		var buy_desc := _panel.find_child("BuyDesc", true, false)
+		if buy_desc != null:
+			buy_desc.visible = not fold
+		_panel.size = Vector2(w, 0)
+		for pass_i in range(2):
+			await get_tree().process_frame
+			if not is_instance_valid(_panel):
+				return
+			for b in _list.get_children():
+				b.custom_minimum_size.y = maxf(52.0 if fold else 64.0, b.get_node("Body").get_combined_minimum_size().y)
+		await get_tree().process_frame
+		if _panel.get_combined_minimum_size().y <= vp.y - 24.0:
+			break
 	_panel.size = Vector2(w, 0)
 	_panel.position = ((vp - _panel.get_combined_minimum_size()) * 0.5).floor()
 
