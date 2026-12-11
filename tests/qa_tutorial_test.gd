@@ -89,7 +89,7 @@ func _btn(from: Node, needle: String) -> Button:
 		"NEXT ROUND": ["NEXT ROUND", "다음 라운드", "Next Round"],
 		"FINAL RESULT": ["FINAL RESULT", "최종 결과", "Final Results"],
 		"결과 확인": ["결과 확인", "Check Result"],
-		"튜토리얼 하기": ["튜토리얼", "Tutorial", "시작하기", "Start"],
+		"튜토리얼 하기": ["튜토리얼", "Tutorial", "tutorial", "시작하기", "Start"],
 		"진짜 게임 시작": ["진짜 게임 시작", "Start a Real Game"],
 	}
 	var terms: Array = aliases.get(needle, [needle])
