@@ -158,6 +158,10 @@ func _overlay_open() -> bool:
 			if c.name != "Coach" and not c.is_queued_for_deletion():
 				return true          # the first-game tip does not count: it never blocks the table
 	for c in get_children():
+		# Layers that are always on screen are not overlays: the (empty) modal layer is checked above, toasts never take
+		# input, and the debug overflow checker only draws. Counting them blocked keyboard / gamepad card picks.
+		if c == modal_layer or c == toast_mgr or c == _overflow_checker:
+			continue
 		if c is Control and c.visible and c.z_index >= 60:
 			return true
 	return false
