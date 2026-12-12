@@ -84,6 +84,8 @@ func _play_event(ev: Dictionary) -> void:
 			nego.set_mark(ev["playerId"], "DUEL")
 			nego.say(ev["playerId"], "duel", int(ev.get("seq", 0)))
 			var ai_only_duel: bool = not (human_id in nego.neg.get("claimantIds", [])) and Settings.ai_duel_mode == "COMPACT" and tutorial == null
+			if human_id in nego.neg.get("claimantIds", []):
+				_coach("duel", "결투", "카드 눈 + 주사위(1~6). 높은 쪽이 남은 돈을 전부 가져가요. 동점이면 결투를 건 사람이 이겨요.", true)
 			await _wait(0.32 if ai_only_duel else TIMINGS.DUEL_CALLED)
 		"DUEL_STARTED":
 			await _ev_duel_started(ev)
@@ -610,6 +612,8 @@ func _ev_bar_resolved(ev: Dictionary) -> void:
 
 
 func _ev_negotiation_started(ev: Dictionary) -> void:
+	if human_id in ev.get("claimantIds", []):
+		_coach("nego", "협상", "눈이 가장 높은 사람이 돈을 나눠 제안해요. 나머지는 수락하거나 결투를 걸 수 있어요. 결투했을 때의 기대값보다 후하게 주면 잘 받아들여져요.", true)
 	bar_views[ev["barId"]].highlight = true
 	_set_felt("nego")
 	# the venue being negotiated stays lit above the dim, and the panel parks on the side away from it (landscape)

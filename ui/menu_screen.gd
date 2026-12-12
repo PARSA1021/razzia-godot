@@ -616,108 +616,10 @@ func _on_setup_start() -> void:
 	if m != null:
 		remove_child(m)            # gone at once (its buttons must not be found while it waits to be freed)
 		m.queue_free()
-	if Settings.is_test_run() and not Settings.tutorial_done:      # same order as the old one-press start
+	if not Settings.tutorial_done:      # a first-time player is met at the door (once; "바로 앉기" never asks again)
 		_ask_tutorial()
 		return
 	_on_start()
-
-
-## 1920s Chicago Speakeasy VIP Voucher Card (Balatro-style interactive tutorial)
-func _build_tutorial_card() -> Control:
-	var card := PanelContainer.new()
-	var bg_col := Color("140f0af6")
-	var border_col := Color(T.GOLD, 0.85) if not Settings.tutorial_done else Color(T.BRASS, 0.55)
-	card.add_theme_stylebox_override("panel", W.sb(bg_col, border_col, 2, 12, Vector4(16, 12, 16, 12)))
-	card.custom_minimum_size = Vector2(0, 114)
-	
-	# Micro-interaction: subtle hover border glow
-	card.mouse_entered.connect(func():
-		if not Settings.reduce_motion and is_instance_valid(card):
-			card.add_theme_stylebox_override("panel", W.sb(Color("1a140df8"), T.GOLD, 2, 12, Vector4(16, 12, 16, 12)))
-	)
-	card.mouse_exited.connect(func():
-		if is_instance_valid(card):
-			card.add_theme_stylebox_override("panel", W.sb(bg_col, border_col, 2, 12, Vector4(16, 12, 16, 12)))
-	)
-	
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 8)
-	card.add_child(vb)
-	
-	# Top voucher ribbon
-	var top_row := HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", 8)
-	var sticker := _chip(T.t("시카고 카드룸 VIP 바우처"), T.GOLD if not Settings.tutorial_done else T.TEXT_DIM, 11)
-	top_row.add_child(sticker)
-	if Settings.tutorial_done:
-		var done_badge := _chip(T.t("이수 완료 (복습 가능)"), T.OK, 11)
-		top_row.add_child(done_badge)
-	else:
-		var rec_badge := _chip(T.t("신입 추천 코스"), T.DANGER, 11)
-		top_row.add_child(rec_badge)
-	var time_lbl := W.label(T.t("약 5분 실전 코스"), 12, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_RIGHT, 500)
-	time_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_row.add_child(time_lbl)
-	vb.add_child(top_row)
-	
-	# Middle Section: Sal portrait + Description + Action
-	var mid_row := HBoxContainer.new()
-	mid_row.add_theme_constant_override("separation", 14)
-	mid_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	
-	# Sal Portrait in ornate brass frame
-	var face_box := PanelContainer.new()
-	face_box.add_theme_stylebox_override("panel", W.sb(Color("22180e"), T.GOLD, 2, 12, Vector4(4, 4, 4, 4)))
-	var face := Portrait.new()
-	face.character = "Sal"
-	face.personality = "OPPORTUNIST"
-	face.custom_minimum_size = Vector2(56, 56)
-	face_box.add_child(face)
-	mid_row.add_child(face_box)
-	
-	# Text Column
-	var text_col := VBoxContainer.new()
-	text_col.add_theme_constant_override("separation", 4)
-	text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var head_lbl := W.label(T.t("신입 탈출 과외 · Sal과 첫 3라운드"), 17, T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 700)
-	text_col.add_child(head_lbl)
-	var desc_lbl := W.label(T.t("Sal: '신입, 카드 선택부터 판돈 협상, 경찰 단속과 결투까지 직접 플레이하며 익혀봐.'"), 12, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
-	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text_col.add_child(desc_lbl)
-	
-	# 4 Core rule chips
-	var badges := HBoxContainer.new()
-	badges.add_theme_constant_override("separation", 6)
-	for b_text in [T.t("주사위 결투"), T.t("판돈 협상"), T.t("경찰 단속"), T.t("독점 보너스")]:
-		badges.add_child(_chip(b_text, Color(T.BRASS, 0.8), 11))
-	text_col.add_child(badges)
-	mid_row.add_child(text_col)
-	
-	# Action buttons column (Start + Rules shortcut)
-	var btn_col := VBoxContainer.new()
-	btn_col.add_theme_constant_override("separation", 6)
-	btn_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	
-	var tut_text := tr("튜토리얼 복습") if Settings.tutorial_done else tr("튜토리얼 시작")
-	var tut_btn := W.button(tut_text, "primary" if not Settings.tutorial_done else "secondary", 14, Vector2(175, 42))
-	tut_btn.name = "TutorialButton"
-	tut_btn.pressed.connect(func():
-		Audio.play("card_snap")
-		tutorial_requested.emit(_config())
-	)
-	btn_col.add_child(tut_btn)
-	
-	var rule_btn := W.button(T.t("규칙 먼저 보기"), "ghost", 12, Vector2(175, 30))
-	rule_btn.name = "TutorialRuleButton"
-	rule_btn.pressed.connect(func():
-		Audio.play("click")
-		_toggle_help()
-	)
-	btn_col.add_child(rule_btn)
-	
-	mid_row.add_child(btn_col)
-	vb.add_child(mid_row)
-	return card
 
 
 var _default_btn: Button = null
@@ -847,7 +749,7 @@ func _on_start() -> void:
 
 
 func _go_start() -> void:
-	if Settings.is_test_run() and not Settings.tutorial_done:
+	if not Settings.tutorial_done:
 		_ask_tutorial()
 		return
 	start_requested.emit(_config())
@@ -1003,23 +905,43 @@ func _confirm_overwrite(info: Dictionary) -> void:
 
 
 ## First NEW GAME ever: offer Sal's tutorial once (either answer counts; the menu keeps a button to take it later).
+## "Welcome to the Underground": the first time a player sits down, Sal meets them at the door with an invitation.
+## Three ways in, none forced: follow Sal (3 real rounds, ~5 min), skip straight to the chosen table, or read the rules
+## first. Whatever they pick, the offer never comes back (the menu keeps a Tutorial item for later).
 func _ask_tutorial() -> void:
 	if has_node("TutorialAsk"):
 		return
-	var mf := _open_modal_frame("TutorialAsk", T.t("처음이야, 신입?"), T.t("Sal과 함께하는 3라운드 입문 가이드"), ModalFrame.SizePreset.MEDIUM)
+	var mf := _open_modal_frame("TutorialAsk", T.t("지하에 오신 걸 환영합니다"), T.t("초대장 · 시카고, 1927"), ModalFrame.SizePreset.MEDIUM)
 	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 16)
+	hb.add_theme_constant_override("separation", 18)
 	mf.body_box.add_child(hb)
 	var face := Portrait.new()
 	face.character = "Sal"
 	face.personality = "OPPORTUNIST"
-	face.custom_minimum_size = Vector2(84, 84)
+	face.custom_minimum_size = Vector2(96, 96)
+	face.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	hb.add_child(face)
-	var body := W.label(KoreanWrap.wrap_text(T.t("Sal이 세 라운드 동안 옆에서 알려 줍니다. 약 5분, 언제든 건너뛸 수 있어요.")), 16, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
-	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hb.add_child(body)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_child(col)
+	var who := W.label(T.t("정보원 Sal"), 14, T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
+	col.add_child(who)
+	var line := W.label(KoreanWrap.wrap_text(T.t("처음이군. 여긴 운만으로는 못 버텨. 세 판만 옆에서 보여 줄게. 직접 해 보는 게 제일 빨라.")), 18, Color("f3ead6"), "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
+	line.add_theme_font_override("font", _serif_for(line.text, 800))
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(line)
+	# what the three rounds teach, as a row of numbered tickets
+	var lessons := HBoxContainer.new()
+	lessons.add_theme_constant_override("separation", 8)
+	for k in range(3):
+		var txt: String = [T.t("혼자 먹기"), T.t("협상과 결투"), T.t("경찰 단속")][k]
+		var tp := PanelContainer.new()
+		tp.add_theme_stylebox_override("panel", W.sb(Color("1d160c"), Color(T.GOLD, 0.6), 1, 6, Vector4(10, 5, 10, 5)))
+		tp.add_child(W.label("%d  %s" % [k + 1, txt], 14, Color("e8d6ae"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
+		lessons.add_child(tp)
+	col.add_child(lessons)
+	col.add_child(W.label(T.t("약 5분 · 언제든 건너뛸 수 있어요 · 다 마치면 업적과 XP"), 13, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600))
 
 	var cfg := _config()
 	var do_skip := func() -> void:
@@ -1027,25 +949,32 @@ func _ask_tutorial() -> void:
 		Settings.save_settings()
 		var shade := get_node_or_null("TutorialAsk")
 		if shade != null:
+			remove_child(shade)
 			shade.queue_free()
-		start_requested.emit(cfg)
+		_on_start()                    # the table they chose (overwrite question included)
 	var do_cancel := func() -> void:
 		var shade := get_node_or_null("TutorialAsk")
 		if shade != null:
+			remove_child(shade)
 			shade.queue_free()
-		var nb := find_child("NewGameButton", true, false) as Button
-		if nb != null:
-			nb.grab_focus.call_deferred()
+		var pb := find_child("PlayButton", true, false) as Button
+		if pb != null:
+			pb.grab_focus.call_deferred()
 
 	mf.close_requested.connect(do_cancel)
-	mf.footer_left.add_child(InputPrompt.make("close", T.t("닫기"), 12))
-	var skip := W.button(T.t("바로 시작"), "secondary", 16, Vector2(140, 48))
-	var go := W.button(T.t("튜토리얼 하기"), "primary", 18, Vector2(190, 48))
+	var rules := W.button(T.t("게임 방법 먼저"), "ghost", 15, Vector2(0, 48))
+	rules.pressed.connect(func():
+		do_cancel.call()
+		_toggle_help())
+	mf.footer_left.add_child(rules)
+	var skip := W.button(T.t("규칙은 알아요 · 바로 앉기"), "secondary", 16, Vector2(0, 48))
+	var go := W.button(T.t("Sal 따라 입장 · 튜토리얼"), "primary", 18, Vector2(0, 50))
 	mf.footer_right.add_child(skip)
 	mf.footer_right.add_child(go)
 	go.pressed.connect(func():
 		var shade := get_node_or_null("TutorialAsk")
 		if shade != null:
+			remove_child(shade)
 			shade.queue_free()
 		tutorial_requested.emit(cfg))
 	skip.pressed.connect(do_skip)

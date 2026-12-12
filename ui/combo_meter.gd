@@ -173,6 +173,17 @@ func reset_round() -> void:
 	queue_redraw()
 
 
+## For the rules page: the "broken" plate, still (no sound, no fade).
+func show_broken_static(from: int, reason: String) -> void:
+	_broken_from = from
+	_broken_reason = reason
+	combo = 0
+	broken = 0.6
+	visible = true
+	modulate.a = 1.0
+	queue_redraw()
+
+
 ## The streak ends: a clear, short "broken" beat (crack, grey, falling note), then the meter slides away.
 func break_combo(reason: String, quiet := false) -> void:
 	if combo <= 0:

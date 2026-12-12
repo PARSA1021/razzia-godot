@@ -22,19 +22,42 @@ var _built := false
 var _prev: Button
 var _next: Button
 var _prev_focus: Control = null
-var _titles := ["목표", "한 라운드의 흐름", "카드 고르고 내기", "주사위 눈과 결과 읽기", "혼자면 전부 · 단속", "협상", "결투", "술집에 쌓이는 돈", "예시 한 판", "헷갈리기 쉬운 점", "라이벌 소개", "신디케이트 런 (유물 · 호외)"]
-
+## page builders by id (_page_<id>); the reading order and the eight chapters below decide where each one sits
+const PAGE_TITLES := ["목표", "한 라운드의 흐름", "카드 고르고 내기", "주사위 눈과 결과 읽기", "혼자면 전부 · 단속", "협상", "결투", "술집에 쌓이는 돈", "예시 한 판", "헷갈리기 쉬운 점", "라이벌 소개", "신디케이트 런 (유물 · 호외)", "콤보와 연속 수익"]
+## v10: eight chapters, one idea per page, in the order a new player meets them at the table
+const ORDER := [0, 1, 2, 10, 3, 6, 5, 4, 7, 8, 12, 9, 11]
 const CATEGORIES := [
-	{"name": "기초 & 목표", "pages": [0, 1]},
-	{"name": "카드 & 주사위", "pages": [2, 3]},
-	{"name": "정산 & 협상", "pages": [4, 5]},
-	{"name": "결투 & 판돈", "pages": [6, 7]},
-	{"name": "실전 & 유물", "pages": [8, 9, 10, 11]},
+	{"name": "기초", "pages": [0, 1]},
+	{"name": "카드·인물", "pages": [2, 10]},
+	{"name": "주사위·결투", "pages": [3, 6]},
+	{"name": "협상", "pages": [5]},
+	{"name": "단속", "pages": [4]},
+	{"name": "돈", "pages": [7, 8]},
+	{"name": "콤보·전략", "pages": [12, 9]},
+	{"name": "암시장", "pages": [11]},
 ]
+## the one line to remember from each page (shown first, in gold): read only this and you can still play
+const KEY_LINE := {
+	0: "판이 끝날 때 돈이 가장 많은 사람이 이겨요.",
+	1: "모두 한 장씩 동시에 내고, 술집마다 따로 정산해요.",
+	2: "카드에 적힌 술집에만 낼 수 있어요.",
+	3: "카드의 눈은 협상 순서와 결투 점수가 돼요.",
+	4: "혼자면 전부, 경찰이 오면 도박꾼은 빈손.",
+	5: "눈이 가장 높은 사람이 제안, 나머지는 수락 또는 결투.",
+	6: "눈 + 주사위, 높은 쪽이 남은 돈을 전부.",
+	7: "아무도 못 가져간 돈은 술집에 남아 다음 라운드로 쌓여요.",
+	8: "한 판을 처음부터 끝까지 따라가 봐요.",
+	9: "자주 막히는 순간을 모았어요.",
+	10: "라이벌마다 성격과 고유 능력이 있어요.",
+	11: "유물로 규칙을 비틀고, 3막 보스를 넘어서요.",
+	12: "돈을 벌 때마다 콤보 +1, 못 벌면 끊겨요.",
+}
+var _titles: Array = []         # in reading order (tests and the counter read this)
 var _cat_btns: Array[Button] = []
 
 
 func _ready() -> void:
+	_titles = ORDER.map(func(id): return PAGE_TITLES[id])
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var vp := get_viewport()
@@ -98,10 +121,10 @@ func _ko(b: Button) -> void:
 
 func _step_category(delta: int) -> void:
 	for i in range(CATEGORIES.size()):
-		if CATEGORIES[i]["pages"].has(_page):
+		if CATEGORIES[i]["pages"].has(ORDER[_page]):
 			var next_cat := clampi(i + delta, 0, CATEGORIES.size() - 1)
 			if next_cat != i:
-				_go(CATEGORIES[next_cat]["pages"][0])
+				_go(ORDER.find(CATEGORIES[next_cat]["pages"][0]))
 			return
 
 
@@ -142,16 +165,20 @@ func _go(i: int, _last_part: bool = false) -> void:
 		c.queue_free()
 	_frame.body_scroll.scroll_vertical = 0
 	var cat_name := ""
-	for cat in CATEGORIES:
-		if cat["pages"].has(_page):
-			cat_name = T.t(str(cat["name"]))
+	var pid: int = ORDER[_page]
+	var chap := 0
+	for ci in range(CATEGORIES.size()):
+		if CATEGORIES[ci]["pages"].has(pid):
+			cat_name = T.t(str(CATEGORIES[ci]["name"]))
+			chap = ci + 1
 			break
-	_frame.configure(T.t(_titles[_page]), T.t("게임 방법 · %s") % cat_name)
+	_frame.configure(T.t(_titles[_page]), T.t("게임 방법 · %d장 %s") % [chap, cat_name])
 	_counter.text = "%d / %d" % [_page + 1, _titles.size()]
 	_prev.disabled = _page == 0
 	_next.text = T.t("시작하기") if _page == _titles.size() - 1 else T.t("다음  ▶")
 	(_dots as Dots).set_state(_titles.size(), _page)
-	call("_page_%d" % _page)
+	_key_line(T.t(str(KEY_LINE.get(pid, ""))))
+	call("_page_%d" % pid)
 	_update_nav()
 	_built = true
 	_frame.refresh_layout()
@@ -167,7 +194,7 @@ func _build_cat_bar() -> Control:
 		var cat: Dictionary = CATEGORIES[i]
 		var b := W.button(T.t(cat["name"]), "secondary", 13, Vector2(0, 44))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var target_page: int = cat["pages"][0]
+		var target_page: int = ORDER.find(cat["pages"][0])
 		b.pressed.connect(func():
 			Audio.play("page")
 			_go(target_page))
@@ -185,11 +212,33 @@ func _update_nav() -> void:
 	_counter.text = "%d / %d" % [_page + 1, _titles.size()]
 	for i in range(CATEGORIES.size()):
 		if i < _cat_btns.size():
-			var is_active: bool = CATEGORIES[i]["pages"].has(_page)
+			var is_active: bool = CATEGORIES[i]["pages"].has(ORDER[_page])
 			W.set_kind(_cat_btns[i], "active" if is_active else "secondary", 13)
 
 
 ## ------------------------------------------------------------------ helpers
+
+## the page's one line to remember, first and in gold (basic level); the illustration and bullets are the "more"
+func _key_line(text: String) -> void:
+	if text == "":
+		return
+	var p := PanelContainer.new()
+	p.name = "KeyLine"
+	p.add_theme_stylebox_override("panel", W.sb(Color("2a1f0e"), T.GOLD, 2, 8, Vector4(16, 8, 16, 8)))
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	var tag := W.label(T.t("핵심"), 13, Color("1a120a"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	var tp := PanelContainer.new()
+	tp.add_theme_stylebox_override("panel", W.sb(T.GOLD, T.GOLD, 0, 10, Vector4(8, 1, 8, 1)))
+	tp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tp.add_child(tag)
+	hb.add_child(tp)
+	var l := W.label(text, 19, Color("f7e3b0"), "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_child(l)
+	p.add_child(hb)
+	_body.add_child(p)
 
 func _lead(text: String) -> void:
 	var l := W.label(text, 21, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
@@ -592,3 +641,32 @@ class PosterView extends Control:
 		var band := Rect2(0, size.y - 24.0, size.x, 24.0)
 		draw_rect(band, Color(0, 0, 0, 0.62))
 		draw_string(f, Vector2(0, size.y - 7.0), name, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, T.GOLD)
+
+
+## v10: the combo meter, shown as the real widget at three moments of a streak
+func _page_12() -> void:
+	_lead("내가 돈을 받을 때마다 콤보가 한 칸씩 쌓여요. 라운드를 넘어 이어지고, 결투·협상·단속 중에도 계속 보여요.")
+	var CM = load("res://ui/combo_meter.gd")
+	var shots := []
+	for spec in [[[[55000, "THE RAINCHECK"]], 0, ""], [[[30000, "거래 성사"], [5000, "부패한 경관"], [20000, "결투 승리"]], 0, ""], [[], 0, "break"]]:
+		var m: Control = CM.new()
+		m.custom_minimum_size = Vector2(206, 104)
+		m.size = m.custom_minimum_size
+		for e in spec[0]:
+			m.add(int(e[0]), "%s  +%s" % [T.t(str(e[1])), T.money(int(e[0]))], true)
+		m.shown_total = float(m.total)
+		if str(spec[2]) == "break":
+			m.set_meta("help_break", true)
+		m.modulate.a = 1.0
+		shots.append(m)
+	shots[2].show_broken_static(4, T.t("결투 패배"))
+	_illus([shots[0], _arrow(), shots[1], _arrow(), shots[2]], 10)
+	_illus([
+		_chip("+1  돈을 받음 (술집 · 거래 · 결투 · 단속 · 유물 현금)", T.OK, 15),
+		_chip("끊김  돈 못 번 라운드 · 결투 패배 · 단속에 걸림", T.DANGER, 15),
+	], 10)
+	_bullets([
+		"미터의 큰 숫자는 이번 라운드 수익이에요. 라운드가 끝나면 라운드 결과 화면과 같은 숫자로 맞춰져요.",
+		"콤보는 보여주는 기록이에요. 돈 계산은 바뀌지 않아요. 3·5·7라운드 연속 수익이면 축하 연출이 나와요.",
+		"한 게임의 최고 콤보는 결과 화면과 기록에 남아요. 지난 기록을 넘으면 신기록!",
+	])

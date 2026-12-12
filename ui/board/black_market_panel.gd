@@ -50,6 +50,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_on_close_pressed()
 
 
+var _first_visit := -1
+
+
 func setup(p_state: Dictionary, p_human_id: String, p_scale: float = 1.0, p_landscape: bool = true) -> void:
 	state = p_state
 	human_id = p_human_id
@@ -93,6 +96,18 @@ func _build_ui() -> void:
 	_money_label.set_money_value(RelicManager.get_player_money(state, human_id), MoneyLabel.Role.ACCENT, false, false)
 	bank_row.add_child(_money_label)
 	hdr_right.add_child(bank_row)
+
+	# first visit only: what this place is, in one line (never shown again on this profile)
+	if _first_visit < 0:
+		_first_visit = 1 if Settings.first_time("black_market") else 0
+	if _first_visit == 1:
+		var tip := PanelContainer.new()
+		tip.name = "FirstVisitTip"
+		tip.add_theme_stylebox_override("panel", W.sb(Color("2a1f0e"), T.GOLD, 1, 8, Vector4(12, 6, 12, 6)))
+		var tl := W.label(tr("처음 오셨군요: 유물은 사두면 알아서 발동하는 규칙 비틀기예요. 최대 %d칸, 팔면 값의 절반을 돌려받고, 다시 뽑기로 진열을 바꿀 수 있어요.") % RelicManager.max_slots(state), int(round(maxf(13.0, 14.0 * u))), Color("f7e3b0"), "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
+		tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tip.add_child(tl)
+		body_box.add_child(tip)
 
 	# --- Section 1: Relics header + Secondary Reroll button ---
 	var rel_hdr := HBoxContainer.new()

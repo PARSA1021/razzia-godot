@@ -62,6 +62,7 @@ static var coach_on := true        # first-game hints at the moments they are ne
 static var focus_mute := true      # silence everything while the window is in the background
 ## 화면·성능 (Steam Deck 대응). "" = 자동: SteamDeckManager가 실행 환경을 보고 고릅니다.
 static var dialogue_mid := false   # mid-game blocking cutscenes OFF by default; enable via "스토리" style
+static var seen_tips: Array = []      # one-time tips already shown (e.g. the first black-market visit)
 static var tutorial_done := false   # Sal's tutorial finished or skipped once (the first NEW GAME stops offering it)
 static var display_mode := ""      # "" 자동 | "fullscreen" | "borderless" | "windowed"
 static var quality := ""           # "" 자동 | "HIGH" | "BALANCED" | "DECK_40" | "BATTERY"
@@ -109,6 +110,8 @@ static func load_settings() -> void:
 		dialogue_on = bool(cf.get_value("anim", "dialogue", false))
 		coach_on = bool(cf.get_value("anim", "coach", true))
 		tutorial_done = bool(cf.get_value("anim", "tutorial_done", false))
+		var st = cf.get_value("anim", "seen_tips", [])
+		seen_tips = st if st is Array else []
 		dialogue_mid = bool(cf.get_value("anim", "dialogue_mid", false))
 		display_mode = str(cf.get_value("display", "mode", ""))
 		if not display_mode in ["", "fullscreen", "borderless", "windowed"]:
@@ -156,6 +159,7 @@ static func save_settings() -> void:
 	cf.set_value("anim", "dialogue", dialogue_on)
 	cf.set_value("anim", "coach", coach_on)
 	cf.set_value("anim", "tutorial_done", tutorial_done)
+	cf.set_value("anim", "seen_tips", seen_tips)
 	cf.set_value("anim", "dialogue_mid", dialogue_mid)
 	cf.set_value("anim", "ai_duel_mode", ai_duel_mode)
 	cf.set_value("anim", "nonstop_tempo", nonstop_tempo)
@@ -232,3 +236,12 @@ static func set_language(code: String) -> void:
 	language = code if code in I18n.LANGS else "ko"
 	I18n.apply(language)
 	save_settings()
+
+
+## A one-time tip: true the first time it is asked for `key` (and remembers it), false ever after.
+static func first_time(key: String) -> bool:
+	if key in seen_tips:
+		return false
+	seen_tips.append(key)
+	save_settings()
+	return true

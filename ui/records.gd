@@ -27,8 +27,9 @@ const ACHIEVEMENTS := {
 	"games_10": ["단골손님", "게임 10판 완료", "total"],
 	"wins_5": ["이 구역의 주인", "누적 5승", "total"],
 	"streak_3": ["연승 행진", "3연승", "total"],
+	"graduate": ["지하 입문", "Sal의 입문 3라운드를 끝까지 마침", "total"],
 }
-const ORDER := ["first_win", "first_razzia", "duel_3", "duel_flawless", "solo_5", "big_hit", "big_round", "dealmaker", "comeback", "full_table", "relic_win", "boss_slayer", "games_10", "wins_5", "streak_3"]
+const ORDER := ["graduate", "first_win", "first_razzia", "duel_3", "duel_flawless", "solo_5", "big_hit", "big_round", "dealmaker", "comeback", "full_table", "relic_win", "boss_slayer", "games_10", "wins_5", "streak_3"]
 
 const RANKS := [
 	{"xp": 0, "ko": "길거리 초짜", "en": "Street Rookie"},
@@ -197,6 +198,19 @@ static func game_achievements(summary: Dictionary, state: Dictionary, human_id: 
 
 ## Records one finished game. Returns {"recorded": bool, "new": [achievement ids unlocked now]}.
 ## best_combo: the longest combo the combo meter saw this game (presentation-side, so the board passes it in).
+## The tutorial was played to the end: the "graduate" achievement and +50 XP, once per profile. True if granted now.
+static func grant_graduation() -> bool:
+	var r := load_records()
+	if not (r.get("achievements", null) is Dictionary):
+		r["achievements"] = {}
+	if r["achievements"].has("graduate"):
+		return false
+	r["achievements"]["graduate"] = int(r.get("games", 0))
+	r["xp"] = int(r.get("xp", 0)) + 50
+	save_records(r)
+	return true
+
+
 static func record_game(state: Dictionary, human_id: String, best_combo: int = 0) -> Dictionary:
 	if human_id == "":
 		return {"recorded": false, "new": []}
