@@ -12,6 +12,7 @@ extends RefCounted
 const Eng = preload("res://engine/engine.gd")
 const Rng = preload("res://engine/rng.gd")
 const RelicManager = preload("res://engine/relic_manager.gd")
+const NegoModel = preload("res://ai/nego_model.gd")
 
 const DIFFICULTY := {
 	"EASY": {"alpha": 0.4, "noise": 0.45, "useUnseen": false, "accept": 0.70, "greed": 0.25, "propNoise": 0.25},
@@ -408,10 +409,117 @@ static func _duel_win_prob(view: Dictionary, a_id: String, sym_a: int, b_id: Str
 
 
 ## Always returns a proposal the engine accepts: whole steps summing exactly to the prize.
+## Public standing of any seat (the money is on the table for everyone): the model's standing_shift for `pid`.
+static func standing_shift_for(view: Dictionary, pid: String, pot: int) -> float:
+	var my_m := 0
+	var top_id := ""
+	var top_m := -1
+	var second := -1
+	for p in view.get("players", []):
+		var m := int(p.get("money", 0))
+		if str(p["id"]) == pid:
+			my_m = m
+		if m > top_m:
+			second = top_m
+			top_m = m
+			top_id = str(p["id"])
+		elif m > second:
+			second = m
+	var deck_n := int(view.get("moneyDeckCount", 99))
+	var endgame := bool(view.get("finalRound", false)) or deck_n <= maxi(1, int(view.get("perRound", 5))) * 3
+	return NegoModel.standing_shift(my_m, maxi(0, top_m), top_id == pid, maxi(0, top_m - maxi(0, second)), pot, endgame)
+
+
+## Cash a duel win is really worth to `rid` beyond the pot (public: relics, headline, grudges). Shared by both sides.
+static func duel_bonus_cash(view: Dictionary, rid: String, opp_id: String, prize: int) -> float:
+	if not (view.get("relics", null) is Dictionary):
+		return 0.0
+	var bonus := 0.0
+	if _has_relic(view, rid, "double_down"):
+		bonus += minf(float(RelicManager.DOUBLE_DOWN_CAP), float(prize) * RelicManager.DOUBLE_DOWN_RATE)
+	var hl_now = view.get("activeHeadline", null)
+	if hl_now is Dictionary and str(hl_now.get("id", "")) == "HIGH_STAKES_NIGHT":
+		bonus += 15000.0
+	var grudge = view.get("vendettas", null)
+	if grudge is Dictionary and grudge.get(rid, null) is Dictionary and str(grudge[rid].get("target", "")) == opp_id:
+		bonus += float(RelicManager.VENDETTA_BOUNTY) + (float(RelicManager.VENDETTA_CONTRACT_CASH) if _has_relic(view, rid, "vendetta_contract") else 0.0)
+	return bonus
+
+
+## v13 proposer (tactical seats): for each rival, the offer that maximises the proposer's own value given an estimated
+## chance of acceptance (ai/nego_model.gd). Uses only public information about the rival.
+static func _model_proposal(view: Dictionary, rng: Dictionary, cfg: Dictionary) -> Dictionary:
+	var neg: Dictionary = view["negotiation"]
+	var me: String = view["you"]
+	var my_sym: int = neg["symbols"][me]
+	var prize: int = neg["prize"]
+	var others := []
+	for id in neg["claimantIds"]:
+		if id != me:
+			others.append(id)
+	var me_p: Dictionary = view.get("yourProfile", {})
+	var dname := str(me_p.get("aiDifficulty", "NORMAL")) if me_p.get("aiDifficulty", null) != null else "NORMAL"
+	var pname := str(me_p.get("personality", "CONSERVATIVE")) if me_p.get("personality", null) != null else "CONSERVATIVE"
+	var sigma: float = float(NegoModel.SIGMA.get(dname, 0.12))
+	var self_m: float = NegoModel.responder_m(dname, pname, 0.0, standing_shift_for(view, me, prize))
+	var tmem = view.get("tableMemory", {})
+	var n_c: int = neg["claimantIds"].size()
+	var scale: float = 1.0 if n_c == 2 else (0.8 if n_c == 3 else maxf(0.35, 2.4 / float(n_c)))
+	# start from a fair split, then improve each offer once against the others (two passes are plenty)
+	var offers := {}
+	for o in others:
+		offers[o] = 0
+	for _pass in range(2):
+		for o in others:
+			var pot := prize
+			for x in others:
+				if x != o:
+					pot -= int(offers[x])
+			pot = maxi(MONEY_STEP_I, pot)
+			var p_o := _duel_win_prob(view, o, neg["symbols"][o], me, my_sym, true)
+			var dv := p_o * (float(pot) + duel_bonus_cash(view, o, me, prize)) * scale
+			var dr := 0.0
+			var samples := 0
+			if tmem is Dictionary and tmem.has(o):
+				samples = int(tmem[o].get("duelCalls", 0)) + int(tmem[o].get("accepts", 0))
+				dr = float(tmem[o].get("duelCallRate", 0.0))
+			var m_est := NegoModel.estimate_m("", dr, samples, standing_shift_for(view, o, pot))
+			# the proposer holds the initiative: it weighs its own duel risk only half as heavily as a responder would
+			var my_dv := (1.0 - p_o) * (float(pot) + duel_bonus_cash(view, me, o, prize)) * scale * (0.5 + 0.5 * self_m)
+			var greed: float = maxf(0.0, float(cfg["greed"]) - 0.12)          # level greed is baked into the model; keep temperament
+			var best := NegoModel.best_offer(pot, dv, m_est, sigma, my_dv, greed)
+			offers[o] = int(best["offer"])
+	var total := 0
+	for o in others:
+		if float(cfg["propNoise"]) > 0.0:
+			offers[o] = maxi(0, int(offers[o]) + MONEY_STEP_I * (Rng.rng_int(rng, 0, 2) - 1) * (1 if Rng.rng_float(rng) < float(cfg["propNoise"]) * 4.0 else 0))
+		total += int(offers[o])
+	var cap := _round_to_step(float(prize) * 0.9)
+	while total > cap:
+		var big: String = others[0]
+		for o in others:
+			if offers[o] > offers[big]:
+				big = o
+		if offers[big] <= 0:
+			break
+		offers[big] -= MONEY_STEP_I
+		total -= MONEY_STEP_I
+	var alloc := {}
+	alloc[me] = prize - total
+	for o in others:
+		alloc[o] = offers[o]
+	return alloc
+
+
+const MONEY_STEP_I := 5000
+
+
 static func make_proposal(view: Dictionary, rng: Dictionary) -> Dictionary:
 	var neg: Dictionary = view["negotiation"]
 	var cfg := _cfg_for(view)
 	var w: float = float(cfg["w"])
+	if w > 0.0:
+		return _model_proposal(view, rng, cfg)
 	var ctx: Dictionary = cfg["ctx"]
 	var tmem = view.get("tableMemory", {})
 	var me: String = view["you"]
@@ -518,4 +626,16 @@ static func respond_to_proposal(view: Dictionary, rng: Dictionary) -> String:
 	var jitter := 0.0
 	if cfg["noise"] > 0.3:
 		jitter = (Rng.rng_float(rng) - 0.5) * 0.3 * float(neg["prize"])
-	return "ACCEPT" if float(offer) + deal_bonus + jitter >= duel_ev * cfg["accept"] else "DUEL"
+	if w <= 0.0:
+		return "ACCEPT" if float(offer) + deal_bonus + jitter >= duel_ev * cfg["accept"] else "DUEL"
+	# v13 tactical responder: compare the sure offer with the duel's certainty equivalent (ai/nego_model.gd)
+	var me_p: Dictionary = view.get("yourProfile", {})
+	var dname := str(me_p.get("aiDifficulty", "NORMAL")) if me_p.get("aiDifficulty", null) != null else "NORMAL"
+	var pname := str(me_p.get("personality", "CONSERVATIVE")) if me_p.get("personality", null) != null else "CONSERVATIVE"
+	var cb: Dictionary = CHARACTER_BIAS.get(_my_name(view), {})
+	var m := NegoModel.responder_m(dname, pname, float(cb.get("accept", 0.0)) * w, standing_shift_for(view, me, prize))
+	var n_c: int = neg["claimantIds"].size()
+	duel_ev *= 1.0 if n_c == 2 else (0.8 if n_c == 3 else maxf(0.35, 2.4 / float(n_c)))      # same view of a crowded duel as the proposer
+	if dname != "HARD":
+		jitter = (Rng.rng_float(rng) - 0.5) * 0.08 * duel_ev          # a little human doubt; HARD is exact
+	return "ACCEPT" if float(offer) + deal_bonus + jitter >= duel_ev * m else "DUEL"

@@ -3,6 +3,13 @@
 > **상위 포털:** [`docs/README.md`](README.md)  
 > **상세 개발 이력 (Phases 1 ~ 29+):** [`docs/development/CHANGELOG.md`](development/CHANGELOG.md)
 
+## [v13: Phase 1 — 협상 재설계] — 2026-12-12
+- 원인: 제안자(EV×0.88)와 응답자(EV×0.95 이상)의 기준이 맞지 않아 협상할 여지가 없었음. 보고서: `docs/NEGOTIATION_V13.md`.
+- `ai/nego_model.gd`: 응답자는 결투의 확실성 등가와 비교, 제안자는 공개 정보로 수락 확률을 추정해 기대값을 최대화. AI와 플레이어 화면이 같은 모델을 씀.
+- 수락률(AI 대 AI, 4인): 39.7% → 58.5%. NORMAL만 있는 테이블은 64%. 제안 금액에 따라 수락률이 뚜렷하게 달라짐. 골든 52판은 그대로 일치.
+- 제안 화면: 4단계 판단 문구(매우 불리한 제안 ~ 매력적인 제안), 반응 막대 = 모델 추정치, 가짜 흔들림 제거.
+- 측정 도구 `tools/nego_sim.gd`, 테스트 `tests/nego_model_test.gd`.
+
 ## [v12: Relic System Overhaul — 전수 조사·재설계·시뮬레이션] — 2026-12-12
 - 보고서: `docs/RELIC_DESIGN_V12.md`. 시뮬레이션: `tools/relic_sim.gd` (같은 시드 400판 짝비교).
 - 설명과 코드 불일치 3건 수정: 부패한 경관(남의 허탕에도 발동), 부패 서장(검거 인원 계산), 황금 저울(호외까지 곱함).

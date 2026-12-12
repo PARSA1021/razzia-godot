@@ -108,7 +108,7 @@ func _run() -> void:
 	var sl: HSlider = sliders[0]
 
 	# Record reaction at $10,000, change to $25,000, change back to $10,000
-	sl.value = 10000
+	sl.value = 5000
 	await _frames(2)
 	var face: Control = nego._row_faces.get("P2", null)
 	_ok("opponent row face portrait exists", face != null)
@@ -136,7 +136,7 @@ func _run() -> void:
 	await _frames(2)
 
 	# Change slider BACK to 10k: MUST BE IDENTICAL (noise is fixed, not re-rolled!)
-	sl.value = 10000
+	sl.value = 5000
 	await _frames(2)
 	var rot_10k_second := face.rotation_degrees
 	var mod_10k_second := face.modulate

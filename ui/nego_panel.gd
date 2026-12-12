@@ -11,6 +11,7 @@ const W = preload("res://ui/widgets.gd")
 const Settings = preload("res://ui/settings.gd")
 const Eng = preload("res://engine/engine.gd")
 const AI = preload("res://ai/ai.gd")
+const NegoModel = preload("res://ai/nego_model.gd")
 const Audio = preload("res://ui/audio.gd")
 const Characters = preload("res://ui/characters.gd")
 const Portrait = preload("res://ui/portrait.gd")
@@ -1783,12 +1784,7 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 	set_stage(0)
 	set_status(tr("내가 먼저 제안해요. 상대가 결투를 걸지 않을 만큼 주되, 내 몫은 최대한 지키세요."))
 
-	# Fixed session noise per negotiation modal (calculated once, never re-rolled on slider moves)
-	var session_noise := {}
 	var s_seed := int(n.get("prize", 0)) * 73 + int(n.get("barId", "").hash()) + int(n.get("seq", 0)) * 19
-	for o in others:
-		var h := absi((s_seed * 31 + int(n["symbols"].get(o, 0)) * 13 + int(n["symbols"].get(me, 0)) * 3) % 1000)
-		session_noise[o] = (float(h) / 1000.0 - 0.5) * 0.30
 
 	var my_plaque := PanelContainer.new()
 	my_plaque.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -1827,10 +1823,21 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 			contested_prize = maxi(Eng.MONEY_STEP, contested_prize)
 			var p_o := _duel_prob(o, int(n["symbols"][o]), me, int(n["symbols"][me]), true, view.get("relics", null), contested_prize, view)
 			var base_ev := p_o * float(contested_prize)
-			var pers: String = str(personalities.get(o, "CONSERVATIVE"))
-			var pers_shift: float = 0.15 if pers == "AGGRESSIVE" else (0.05 if pers == "OPPORTUNIST" else 0.0)
-			var perceived_ev := base_ev * (1.0 + float(session_noise.get(o, 0.0)) + pers_shift)
-			var ratio := float(a) / maxf(1.0, perceived_ev)
+			# v13: one model for the AI and this screen (ai/nego_model.gd): the rival's duel value, its temperament as the
+			# table shows it, how often it has dueled here, and the standings -> a likely reaction, not a promise
+			var pers: String = str(personalities.get(o, ""))
+			var tm = view.get("tableMemory", {})
+			var dr := 0.0
+			var samples := 0
+			if tm is Dictionary and tm.has(o):
+				samples = int(tm[o].get("duelCalls", 0)) + int(tm[o].get("accepts", 0))
+				dr = float(tm[o].get("duelCallRate", 0.0))
+			var dv := p_o * (float(contested_prize) + AI.duel_bonus_cash(view, o, me, prize))
+			var n_cl: int = others.size() + 1
+			dv *= 1.0 if n_cl == 2 else (0.8 if n_cl == 3 else maxf(0.35, 2.4 / float(n_cl)))
+			var m_est := NegoModel.estimate_m(pers, dr, samples, AI.standing_shift_for(view, o, contested_prize))
+			var chance := NegoModel.accept_chance(a, dv, m_est, float(NegoModel.SIGMA["NORMAL"]))
+			var tier := NegoModel.tier(chance)
 
 			var rx_line := ""
 			var rx_col: Color = T.TEXT_DIM
@@ -1839,15 +1846,15 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 			var face_emo := "NEUTRAL"
 			var face_scale := Vector2.ONE
 
-			if ratio < 0.75:
+			if tier == 0:
 				rx_col = T.DANGER
 				face_rot = -4.0
 				face_mod = Color(1.04, 0.76, 0.76)
 				face_emo = "ANGRY"
 				face_scale = Vector2(1.04, 1.04)
 				rx_line = Characters.line_for(_nm(o), personalities.get(o, "CONSERVATIVE"), "offer_low", s_seed + int(n["symbols"][o]))          # in the rival's own voice
-			elif ratio < 1.10:
-				rx_col = Color("e0b468")
+			elif tier <= 2:
+				rx_col = Color("e0b468") if tier == 1 else Color("d8c27a")
 				face_rot = 0.0
 				face_mod = Color.WHITE
 				face_emo = "NERVOUS"
@@ -1872,17 +1879,16 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 				reaction_labels[o].add_theme_color_override("font_color", rx_col)
 			if reaction_meters.has(o) and is_instance_valid(reaction_meters[o]):
 				var mt_bar: ProgressBar = reaction_meters[o]
-				mt_bar.value = clampf(ratio * 75.0, 4.0, 100.0)
+				mt_bar.value = clampf(chance * 100.0, 4.0, 100.0)
 				mt_bar.add_theme_stylebox_override("fill", W.sb(rx_col, Color(0, 0, 0, 0), 0, 4, Vector4.ZERO))
 
 			if Settings.beginner_hints:
-				var ev_disp := int(round(base_ev / float(Eng.MONEY_STEP))) * Eng.MONEY_STEP
-				var req_mult: float = 1.10 if pers == "AGGRESSIVE" else (0.95 if pers == "OPPORTUNIST" else 0.83)
-				var likely := float(a) >= base_ev * req_mult
-				hints[o].text = KoreanWrap.wrap_text(T.t("결투 기대값 약 %s (승률 %d%%) → %s") % [T.money(ev_disp), int(round(p_o * 100.0)), T.t("수락 가능성 높음" if likely else "결투 위험 있음")])
-				hints[o].add_theme_color_override("font_color", T.OK if likely else T.DANGER)
+				var ev_disp := int(round(dv / float(Eng.MONEY_STEP))) * Eng.MONEY_STEP
+				hints[o].text = KoreanWrap.wrap_text(T.t("%s · 상대의 결투 기대값 약 %s (승률 %d%%) · 예상일 뿐, 성향과 상황에 따라 달라져요") % [tr(NegoModel.tier_text(chance)), T.money(ev_disp), int(round(p_o * 100.0))])
+				hints[o].add_theme_color_override("font_color", T.OK if tier == 3 else (T.DANGER if tier == 0 else Color("e0b468")))
 			else:
-				hints[o].text = ""
+				hints[o].text = tr(NegoModel.tier_text(chance))
+				hints[o].add_theme_color_override("font_color", T.OK if tier == 3 else (T.DANGER if tier == 0 else Color("e0b468")))
 			syncing[0] = true
 			sliders[o].value = a
 			syncing[0] = false
