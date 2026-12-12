@@ -502,9 +502,9 @@ func open(ev: Dictionary) -> void:
 	else:
 		_header.add_child(title_row)
 		_header.add_child(prize_pill)
-	var kind_text := "도박꾼들이 이 술집의 돈을 두고 다툽니다"
+	var kind_text := "도박꾼들이 이 술집의 돈을 두고 다퉈요"
 	if ev["kind"] == "RAZZIA":
-		kind_text = "단속 — 도박꾼은 쫓겨나고, 경찰 카드를 낸 사람들이 돈을 나눕니다"
+		kind_text = "단속 — 도박꾼은 쫓겨나고, 경찰 카드를 낸 사람들이 돈을 나눠요"
 	var kl := W.label(KoreanWrap.wrap_text(T.t(kind_text)), _fs(14), Color("ff7a6b") if ev["kind"] == "RAZZIA" else Color("e0d4be"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
 	kl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	kl.add_theme_constant_override("outline_size", 4)
@@ -518,7 +518,7 @@ func open(ev: Dictionary) -> void:
 	_stage = 0
 	_render_stage()
 	_render_rows()
-	set_status(T.t("%s 님이 먼저 제안합니다 (가장 높은 눈).") % _nm(ev["proposerId"]))
+	set_status(T.t("%s 님이 먼저 제안해요 (가장 높은 눈).") % _nm(ev["proposerId"]))
 	Audio.focus(true)
 	Audio.play("nego_open")
 	reset_size()
@@ -729,6 +729,7 @@ func say(pid: String, situation: String, seed_n: int) -> void:
 		return
 	if _stage_mode and situation in ["win", "lose"]:
 		return                                  # the duel stage shows these inside the player cards
+	situation = Characters.mood(_nm(pid), situation)          # a second win (or loss) in a row reads differently
 	var line := Characters.line_for(_nm(pid), personalities[pid], situation, seed_n)
 	if line == "":
 		return
@@ -763,7 +764,7 @@ func set_proposal(ev: Dictionary) -> void:
 			if str(k) != str(ev["proposerId"]) and int(syms[k]) == my_sym:
 				tied = true
 		why = (T.t("눈 %d 동점 · 딜러에게서 더 먼 자리라 먼저 제안") % my_sym) if tied else (T.t("눈 %d로 가장 높아 먼저 제안") % my_sym)
-	set_status(T.t("%s 님의 제안이에요. 나머지는 수락하거나 결투를 선언할 수 있습니다.") % _nm(ev["proposerId"]) + ("  (" + why + ")" if why != "" else ""))
+	set_status(T.t("%s 님의 제안이에요. 나머지는 수락하거나 결투를 걸 수 있어요.") % _nm(ev["proposerId"]) + ("  (" + why + ")" if why != "" else ""))
 	reset_size()
 
 
@@ -1116,12 +1117,12 @@ func begin_duel(ev: Dictionary) -> void:
 	set_stage(2)
 	Audio.tension(true)
 	if state_headline_id == "BLACKOUT_REVERSE":
-		set_status(tr("결투! [대정전 호외] 주사위 눈이 역전됩니다 (1↔6, 2↔5, 3↔4)!"))
+		set_status(tr("결투! [대정전 호외] 주사위 눈이 뒤집혀요 (1↔6, 2↔5, 3↔4)!"))
 	elif session_first_duel:
 		session_first_duel = false
-		set_status(tr("결투! 각자 주사위를 한 번 굴려 카드의 눈과 더합니다. 점수가 높은 쪽이 남은 돈을 가져가요."))
+		set_status(tr("결투! 각자 주사위를 한 번 굴려 카드 눈에 더해요. 점수가 높은 쪽이 남은 돈을 가져가요."))
 	else:
-		set_status(tr("결투! 각자의 주사위와 카드의 눈을 합산합니다."))
+		set_status(tr("결투! 주사위와 카드 눈을 더해요."))
 	reset_size()
 	_queue_fit()
 
@@ -1425,6 +1426,7 @@ func _enter_reaction(token: int) -> void:
 func _bubble(pid: String, situation: String, seed_n: int, lbl: Label) -> void:
 	if lbl == null or pid == human_id or not personalities.has(pid):
 		return
+	situation = Characters.mood(_nm(pid), situation)
 	var text := Characters.line_for(_nm(pid), personalities[pid], situation, seed_n)
 	if text == "":
 		return
@@ -1600,7 +1602,7 @@ func ask_response(view: Dictionary) -> String:
 	_clear(_action_box)
 	set_stage(1)
 	var prop_tell := Characters.tell_for(_nm(prop_id), personalities.get(prop_id, "")) if personalities.has(prop_id) else ""
-	var st_line := T.t("%s 님이 내게 %s 를 제안했어요. 수락하거나, 결투로 승부를 볼 수 있습니다.") % [_nm(prop_id), T.money(offer)]
+	var st_line := T.t("%s 님의 제안 · 내 몫 %s. 수락하거나 결투로 승부할 수 있어요.") % [_nm(prop_id), T.money(offer)]
 	if prop_tell != "":
 		st_line += "\n%s %s: %s" % [_nm(prop_id), tr("성향"), prop_tell]
 	set_status(st_line)
@@ -1704,7 +1706,7 @@ func ask_response(view: Dictionary) -> String:
 	var better_note := ""
 	if Settings.beginner_hints:
 		better_note = T.t("평균적으로는 결투가 더 유리") if duel_better else (T.t("평균적으로는 수락이 더 유리") if offer > ev_duel else "")
-	var note := W.label(((better_note + "  ·  ") if better_note != "" else "") + T.t("결투는 도박입니다. 동점이면 결투를 건 사람이 이겨요."), _fs(13), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
+	var note := W.label(((better_note + "  ·  ") if better_note != "" else "") + T.t("결투는 도박이에요. 동점이면 결투를 건 사람이 이겨요."), _fs(13), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_action_box.add_child(note)
 	# keyboard / gamepad: left-right moves between the two cards (wraps), accept / Enter chooses the focused one
@@ -1779,7 +1781,7 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 		alloc[o] = int(suggestion[o])
 	_clear(_action_box)
 	set_stage(0)
-	set_status(tr("내가 먼저 제안합니다. 상대가 거절(결투)하지 않을 만큼 주되, 내 몫은 최대한 지키세요."))
+	set_status(tr("내가 먼저 제안해요. 상대가 결투를 걸지 않을 만큼 주되, 내 몫은 최대한 지키세요."))
 
 	# Fixed session noise per negotiation modal (calculated once, never re-rolled on slider moves)
 	var session_noise := {}
@@ -1843,23 +1845,20 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 				face_mod = Color(1.04, 0.76, 0.76)
 				face_emo = "ANGRY"
 				face_scale = Vector2(1.04, 1.04)
-				var lines := [tr("장난하나? 결투를 원하는 건가?"), tr("이딴 푼돈으로 날 매수하겠다고?"), tr("장부를 덮고 결투로 가지.")]
-				rx_line = lines[absi(s_seed + int(n["symbols"][o])) % lines.size()]
+				rx_line = Characters.line_for(_nm(o), personalities.get(o, "CONSERVATIVE"), "offer_low", s_seed + int(n["symbols"][o]))          # in the rival's own voice
 			elif ratio < 1.10:
 				rx_col = Color("e0b468")
 				face_rot = 0.0
 				face_mod = Color.WHITE
 				face_emo = "NERVOUS"
-				var lines := [tr("흠... 고민되는 제안이군."), tr("장부를 좀 더 꼼꼼히 봐야겠어."), tr("만족스럽진 않지만... 생각해보지.")]
-				rx_line = lines[absi(s_seed + int(n["symbols"][o])) % lines.size()]
+				rx_line = Characters.line_for(_nm(o), personalities.get(o, "CONSERVATIVE"), "offer_mid", s_seed + int(n["symbols"][o]))          # in the rival's own voice
 			else:
 				rx_col = T.OK
 				face_rot = 2.0
 				face_mod = Color(1.06, 1.06, 1.0)
 				face_emo = "CONFIDENT"
 				face_scale = Vector2(1.06, 1.06)
-				var lines := [tr("합리적인 제안이군."), tr("이 정도면 서로 웃으며 악수할 수 있지."), tr("신사적인 거래야.")]
-				rx_line = lines[absi(s_seed + int(n["symbols"][o])) % lines.size()]
+				rx_line = Characters.line_for(_nm(o), personalities.get(o, "CONSERVATIVE"), "offer_good", s_seed + int(n["symbols"][o]))          # in the rival's own voice
 
 			if _row_faces.has(o) and is_instance_valid(_row_faces[o]):
 				_row_faces[o].rotation_degrees = face_rot
@@ -2071,7 +2070,7 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 			set_amt.call(target_o, int(alloc[target_o]) + delta)
 	_proposal_warn = func():
 		Audio.play("disabled")
-		warn.text = tr("취소할 수 없습니다. 제안을 전달해야 다음으로 진행됩니다.")
+		warn.text = tr("취소할 수 없어요. 제안을 보내야 다음으로 넘어가요.")
 	_proposal_active = true
 
 	ok_btn.pressed.connect(func():

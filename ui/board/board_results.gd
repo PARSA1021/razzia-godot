@@ -301,7 +301,7 @@ func _show_round_result(ev: Dictionary) -> void:
 				left_vb.add_child(_income_row("src_relic", str(ra.get("name", tr("유물 보너스"))), pid, amt, sc))
 
 	if not any_income:
-		left_vb.add_child(W.label(tr("이번 라운드에는 배당이 없었습니다."), int(round(maxf(13.0, 14.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500))
+		left_vb.add_child(W.label(tr("이번 라운드에는 배당이 없었어요."), int(round(maxf(13.0, 14.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500))
 
 	# Right Table: [순위 | 플레이어 | 이번 라운드 | 보유]
 	right_vb.add_child(W.label(tr("순위"), int(round(maxf(14.0, 15.0 * sc))), T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 800))
@@ -517,7 +517,7 @@ func _ev_game_ended(ev: Dictionary) -> void:
 		my_rank = int(my_entry["rank"])
 		if my_rank == 1:
 			if shared_win:
-				gap_text = tr("최고 자산 동률로 공동 1위를 차지했습니다!")
+				gap_text = tr("가진 돈이 같아 공동 1위예요!")
 			else:
 				var r2: Dictionary = ranked[1]
 				var diff := int(my_entry["money"]) - int(r2["money"])
@@ -557,7 +557,7 @@ func _ev_game_ended(ev: Dictionary) -> void:
 		var lv := VBoxContainer.new()
 		lv.add_theme_constant_override("separation", 4)
 		loss_box.add_child(lv)
-		var tip := W.label(KoreanWrap.wrap_text(tr("팁: 판돈이 큰 술집에 경찰 단속을 노리거나 초반 연줄 유물로 이자를 키워보세요.")), int(round(maxf(13.0, 13.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
+		var tip := W.label(KoreanWrap.wrap_text(tr("팁: 판돈이 큰 술집에 경찰 단속을 노리거나, 초반에 연줄 유물로 이자를 키워 보세요.")), int(round(maxf(13.0, 13.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
 		tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lv.add_child(tip)
 		frame.body_box.add_child(loss_box)

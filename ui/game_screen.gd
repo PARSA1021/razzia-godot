@@ -62,6 +62,7 @@ func begin_tutorial() -> void:
 
 
 func begin(new_state: Dictionary, resume: bool = false, ai_rng_state = null, actions: Array = []) -> void:
+	Characters.reset_runs()                  # every character starts the night without a winning or losing streak
 	state = new_state
 	_seen_plays = {}
 	_shown_discard = {}
@@ -237,7 +238,7 @@ func _ask_human(pending: Dictionary) -> Dictionary:
 				bar_views[id].highlight = true
 				bar_views[id].set_preview(extra)
 			_awaiting_bar = true
-			_coach("extra", "추가 머니카드", "라운드마다 딜러가 머니카드를 한 장 더 올립니다. 내가 노리는 술집에 쌓아두면 그만큼 크게 벌 수 있어요.")
+			_coach("extra", "추가 머니카드", "라운드마다 딜러가 머니카드를 한 장 더 얹어요. 내가 노리는 술집에 얹으면 그만큼 크게 벌어요.")
 			Audio.thinking(true)
 			_clear_focus()
 			_move_focus(1)
@@ -262,7 +263,7 @@ func _ask_human(pending: Dictionary) -> Dictionary:
 			var intel: Dictionary = RelicManager.get_informant_intel(state, human_id) if human_id != "" else {}
 			_active_intel = intel
 			if not intel.is_empty():
-				_now(tr("정보원: %s 가 %s 로 향합니다") % [intel["targetName"], intel["barName"]])
+				_now(tr("정보원: %s → %s") % [intel["targetName"], intel["barName"]])
 				_toast(tr("[정보원] %s → %s") % [intel["targetName"], intel["barName"]], 2.8)
 				if bar_views.has(intel["barId"]):
 					bar_views[intel["barId"]].set_intel(intel["targetName"])
@@ -276,7 +277,7 @@ func _ask_human(pending: Dictionary) -> Dictionary:
 			_awaiting_select = true
 			_update_hint()
 			_show_rival_read(true)
-			_coach("card", "카드 고르기", tr("카드 한 장을 골라 그 술집에 놓습니다. 돈이 많은 술집일수록 경쟁도 치열해요. 술집을 누르면(또는 %s) 아직 안 나온 카드를 볼 수 있습니다.") % IMM.prompt_for(get_tree(), "venue_info"))
+			_coach("card", "카드 고르기", tr("카드 한 장을 골라 그 술집에 내요. 돈이 많은 술집일수록 경쟁도 치열해요. 술집을 누르면(또는 %s) 아직 안 나온 카드를 볼 수 있어요.") % IMM.prompt_for(get_tree(), "venue_info"))
 			Audio.thinking(true)
 			Audio.play("your_turn")
 			_clear_focus()
@@ -309,7 +310,7 @@ func _ask_human(pending: Dictionary) -> Dictionary:
 				tutorial.prompt_done(pending)
 			return {"type": "MAKE_PROPOSAL", "playerId": human_id, "allocations": alloc}
 		"RESPOND":
-			_coach("respond", "협상", "상대가 돈을 나누자고 제안했어요. 수락하면 적어도 그만큼은 확실히 받고, 결투는 이기면 전부·지면 0입니다. 승률은 카드의 눈으로 정해집니다.", true)
+			_coach("respond", "협상", "상대가 돈을 나누자고 제안했어요. 수락하면 그만큼은 확실히 받고, 결투는 이기면 전부·지면 $0이에요. 승률은 카드 눈으로 정해져요.", true)
 			var resp: String = await nego.ask_response(view)
 			_coach_hide()
 			return {"type": "RESPOND", "playerId": human_id, "response": resp}

@@ -42,7 +42,7 @@ func _ev_money_placed(ev: Dictionary) -> void:
 		_float_text("+" + T.money(amount), bar_views[id].global_center(), T.GOLD)
 	_now_live(func(): return tr("%s(딜러) → %s에 추가 +%s  ·  %s → %s") % [tr("나") if dealer == human_id else _nm(dealer), T.bar_name(id), T.money(amount), T.money(before), T.money(after)])
 	if dealer != human_id:
-		_coach("extra_ai", "딜러의 추가 머니카드", "라운드마다 딜러가 머니카드 한 장을 원하는 술집에 더 놓습니다. 금색 표시가 이번 라운드에 추가된 곳이에요.")
+		_coach("extra_ai", "딜러의 추가 머니카드", "라운드마다 딜러가 머니카드 한 장을 원하는 술집에 더 얹어요. 금색 표시가 이번 라운드에 얹힌 곳이에요.")
 	await _wait(0.9)
 
 
@@ -197,8 +197,8 @@ func _ev_razzia(ev: Dictionary) -> void:
 	bar_views[id].highlight = true
 	bar_views[id].z_index = 41            # the raided venue stays lit above the wash
 	_set_felt("razzia")
-	_now_live(func(): return tr("단속 · %s — 도박꾼은 쫓겨납니다") % T.bar_name(id))
-	_coach("razzia", "단속", "경찰 카드가 나오면 그 술집의 도박꾼은 모두 쫓겨나고, 경찰 카드를 낸 사람들이 그 돈을 나눠 갖습니다. 도박꾼이 아무도 없으면 단속은 허탕이고 돈은 술집에 남아요.", true)
+	_now_live(func(): return tr("단속 · %s — 도박꾼은 쫓겨나요") % T.bar_name(id))
+	_coach("razzia", "단속", "경찰 카드가 나오면 그 술집 도박꾼은 모두 쫓겨나고, 경찰 카드를 낸 사람들이 돈을 나눠 가져요. 도박꾼이 없으면 단속은 허탕이고 돈은 술집에 남아요.", true)
 	await _fx_razzia(ev)
 	for pid in ev["shutOut"]:
 		if _is_me(pid):
@@ -348,7 +348,7 @@ func _raid_caption(ev: Dictionary) -> String:
 	var cops: Array = ev.get("razzias", [])
 	var line := tr("도박꾼 %d명 퇴장  ·  판돈 %s → 경찰 %d명") % [outs.size(), T.money(int(ev.get("money", 0))), cops.size()]
 	if human_id in outs:
-		line = tr("[경찰 단속] 내 도박꾼이 쫓겨났습니다!") + "  ·  " + line
+		line = tr("[단속] 내 도박꾼이 쫓겨났어요!") + "  ·  " + line
 	elif human_id in cops:
 		line = tr("내 단속 성공") + "  ·  " + line          # the stamp tab already shouts the multi-bust
 	return line

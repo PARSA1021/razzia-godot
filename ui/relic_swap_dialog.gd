@@ -97,8 +97,8 @@ func _build() -> void:
 	_panel.add_child(col)
 
 	var buying: Dictionary = RelicManager.get_definition(_buy_id)
-	col.add_child(_label(T.t("유물 칸이 가득 찼습니다"), 24, BRASS))
-	col.add_child(_label(T.t("새 유물: %s. 하나를 팔아야 살 수 있습니다. 팔 유물을 고르세요.") % RelicManager.display_name(_buy_id), 16, PAPER))
+	col.add_child(_label(T.t("유물 칸이 가득 찼어요"), 24, BRASS))
+	col.add_child(_label(T.t("새 유물: %s. 하나를 팔아야 살 수 있어요. 팔 유물을 고르세요.") % RelicManager.display_name(_buy_id), 16, PAPER))
 	var buy_desc := _label(_desc(buying), 14, MUTED)
 	buy_desc.name = "BuyDesc"
 	col.add_child(buy_desc)

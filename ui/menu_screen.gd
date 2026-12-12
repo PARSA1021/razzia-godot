@@ -629,7 +629,7 @@ var _default_btn: Button = null
 func _show_settings() -> void:
 	if has_node("SettingsModal"):
 		return
-	var mf := _open_modal_frame("SettingsModal", T.t("환경 설정"), T.t("게임 진행, 오디오, 화면 및 저장 슬롯을 관리합니다"), ModalFrame.SizePreset.LARGE)
+	var mf := _open_modal_frame("SettingsModal", T.t("환경 설정"), T.t("게임 진행, 소리, 화면, 저장 슬롯 설정"), ModalFrame.SizePreset.LARGE)
 	var tabs := SettingsPanel.build(1.0, {"menu": true, "tree": get_tree(), "max_size": Vector2(size.x - 160.0, size.y - 260.0)})
 	mf.body_box.add_child(tabs)
 	var hint := W.label(KoreanWrap.wrap_text(_sound_hint()), 13, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
@@ -783,7 +783,7 @@ static func slot_line(info: Dictionary) -> String:
 	if not info["exists"]:
 		return T.t("비어 있음")
 	if not info["ok"]:
-		return T.t("읽을 수 없는 저장 파일 (불러올 때 따로 보관됩니다)")
+		return T.t("읽을 수 없는 저장 파일 (불러오면 따로 보관돼요)")
 	var rnd: String = T.t("마지막 라운드") if info["final"] else (T.t("라운드 %d") % int(info["round"]))
 	return T.t("%d인 · %s · 진행 중") % [int(info["players"]), rnd] + "  ·  " + _when(int(info["savedAt"]))
 
@@ -793,10 +793,10 @@ func _refresh_slot_hint() -> void:
 		return
 	var info := SaveStore.slot_info(save_slot)
 	if info["exists"]:
-		_slot_hint.text = slot_line(info) + "\n" + T.t("새 게임을 시작하면 이 슬롯의 게임을 덮어씁니다 (시작 전에 확인).")
+		_slot_hint.text = slot_line(info) + "\n" + T.t("새 게임을 시작하면 이 슬롯의 게임을 덮어써요 (시작 전에 한 번 더 물어봐요).")
 		_slot_hint.add_theme_color_override("font_color", Color("e0b56a"))
 	else:
-		_slot_hint.text = T.t("빈 슬롯에 저장합니다. 다른 슬롯의 게임은 그대로 남아요.")
+		_slot_hint.text = T.t("빈 슬롯에 저장해요. 다른 슬롯의 게임은 그대로 남아요.")
 		_slot_hint.add_theme_color_override("font_color", T.TEXT_DIM)
 
 
@@ -870,11 +870,11 @@ func _show_slots() -> void:
 func _confirm_overwrite(info: Dictionary) -> void:
 	if has_node("OverwriteAsk"):
 		return
-	var mf := _open_modal_frame("OverwriteAsk", T.t("슬롯 %d을 덮어쓸까요?") % int(info["slot"]), T.t("되돌릴 수 없는 작업입니다"), ModalFrame.SizePreset.MEDIUM)
+	var mf := _open_modal_frame("OverwriteAsk", T.t("슬롯 %d을 덮어쓸까요?") % int(info["slot"]), T.t("되돌릴 수 없어요"), ModalFrame.SizePreset.MEDIUM)
 	var l := W.label(KoreanWrap.wrap_text(slot_line(info)), 16, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	mf.body_box.add_child(l)
-	var l2 := W.label(KoreanWrap.wrap_text(T.t("이 슬롯의 게임은 지워지고 되돌릴 수 없습니다. 다른 슬롯은 그대로 남아요.")), 14, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+	var l2 := W.label(KoreanWrap.wrap_text(T.t("이 슬롯의 게임이 지워지고 되돌릴 수 없어요. 다른 슬롯은 그대로 남아요.")), 14, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
 	l2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	mf.body_box.add_child(l2)
 

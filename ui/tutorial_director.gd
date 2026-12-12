@@ -89,7 +89,7 @@ func _ready() -> void:
 	var top := HBoxContainer.new()
 	top.mouse_filter = Control.MOUSE_FILTER_PASS
 	top.add_theme_constant_override("separation", int(10 * _u()))
-	_name = W.label(tr("정보원 살"), int(15 * _u()), T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 800)
+	_name = W.label(tr("정보원 Sal"), int(15 * _u()), T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 800)
 	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_name)
 	_step = W.label("", int(13 * _u()), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_RIGHT, 700)
@@ -358,7 +358,7 @@ func _set_guide_width(w: float) -> void:
 	# a narrow box (beside a panel) drops the long labels so its minimum width really is `w`
 	_skip_btn.text = "건너뛰기" if narrow else "튜토리얼 건너뛰기"
 	_step.text = str(STEPS.get(_step_round, "")).get_slice(" ·", 0) if narrow else str(STEPS.get(_step_round, ""))
-	_name.text = "Sal" if narrow else tr("정보원 살")
+	_name.text = "Sal" if narrow else tr("정보원 Sal")
 	if _track != null:
 		# a narrow box has no room for the three lesson tags: they come back when the box is wide again
 		_track.custom_minimum_size = Vector2.ZERO if narrow else Vector2(3.0 * 92.0 + 2.0 * 6.0, 24.0) * _u()
@@ -573,7 +573,7 @@ func after_event(ev: Dictionary) -> void:
 		_track.visible = true
 		await talk("어이, 신입. 난 Sal. 이 거리 술집 여섯 곳 사정은 내가 다 알지.", Callable(), 0)
 		await talk("규칙은 하나. 판이 끝날 때 돈을 제일 많이 쥔 놈이 이긴다.", Callable(), 0)
-		await talk("세 라운드만 같이 돌자. 내 이름 옆 세 칸이 오늘 배울 세 가지야. 직접 해 보면 금방 감이 와.", Callable(), 0)
+		await talk("세 판만 같이 돌자. 내 이름 옆 세 칸이 오늘 배울 거야. 해 보면 금방 감 와.", Callable(), 0)
 		clear()
 	elif t == "MONEY_PLACED" and bool(ev.get("extra", false)) and r == 1 and not done.has("money"):
 		done["money"] = true
@@ -597,7 +597,7 @@ func after_event(ev: Dictionary) -> void:
 	elif t == "DUEL_CALLED" and r == 2 and not done.has("duelcall"):
 		done["duelcall"] = true
 		Audio.play("gavel")
-		await talk("Vito가 거절했다. 결투다. 카드 눈 + 주사위, 높은 쪽이 판돈을 다 먹는다.", nego_r, -1, "side")
+		await talk("Vito가 거절했어. 결투야. 카드 눈 + 주사위, 높은 쪽이 판돈을 다 먹어.", nego_r, -1, "side")
 		clear()
 	elif t == "MONEY_AWARDED" and str(ev["playerId"]) == Plan.ME and r == 3 and not done.has("raid"):
 		done["raid"] = true
@@ -739,7 +739,7 @@ func _watch() -> void:
 	if verdict != null and not done.has("verdict%d" % r):
 		done["verdict%d" % r] = true
 		Audio.play("tutorial_bell")
-		_run_btn_beat(verdict, "네가 이겼다. 하지만 결투는 도박이야. 거절 못 할 제안이 진짜 기술이지.", "결과 확인", "top", nego_r)
+		_run_btn_beat(verdict, "네가 이겼어. 그래도 결투는 도박이야. 상대가 거절 못 할 제안을 하는 게 진짜 실력이지.", "결과 확인", "top", nego_r)
 		return
 	var nxt := _modal_btn("NEXT ROUND")
 	if nxt == null:

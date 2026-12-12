@@ -380,7 +380,7 @@ func _on_exit_pressed() -> void:
 	vb.add_theme_constant_override("separation", int(10 * u))
 	panel.add_child(vb)
 	vb.add_child(W.label("잠시 멈춤", int(26 * u), T.GOLD, "title", HORIZONTAL_ALIGNMENT_CENTER, 800))
-	var save_note := tr("튜토리얼은 저장되지 않습니다.") if not autosave_enabled else (tr("슬롯 %d에 자동 저장 중 · 카드를 고를 때마다 저장됩니다.") % SaveStore.slot)
+	var save_note := tr("튜토리얼은 저장되지 않아요.") if not autosave_enabled else (tr("슬롯 %d에 자동 저장 중 · 카드를 고를 때마다 저장돼요.") % SaveStore.slot)
 	var sl := W.label(save_note, int(14 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
 	sl.name = "SaveNote"
 	vb.add_child(sl)

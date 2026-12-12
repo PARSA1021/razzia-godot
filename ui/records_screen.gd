@@ -209,7 +209,7 @@ func _empty_state(msg: String) -> Control:
 func _build_stats_tab(r: Dictionary) -> void:
 	var root := _frame.body_box
 	if int(r["games"]) == 0:
-		root.add_child(_empty_state(T.t("아직 끝낸 게임이 없어요. 한 판을 끝내면 여기에 기록과 업적이 쌓입니다.")))
+		root.add_child(_empty_state(T.t("아직 끝낸 게임이 없어요. 한 판을 끝내면 여기에 기록과 업적이 쌓여요.")))
 		return
 
 	root.add_child(_section(T.t("핵심 전적"), "hl_best_round"))
@@ -532,7 +532,7 @@ func _build_codex_tab(r: Dictionary) -> void:
 func _build_history_tab(r: Dictionary) -> void:
 	var root := _frame.body_box
 	if r["history"].is_empty():
-		root.add_child(_empty_state(T.t("아직 끝낸 게임이 없어요. 한 판을 끝내면 여기에 기록과 업적이 쌓입니다.")))
+		root.add_child(_empty_state(T.t("아직 끝낸 게임이 없어요. 한 판을 끝내면 여기에 기록과 업적이 쌓여요.")))
 		return
 
 	root.add_child(_section(T.t("최근 게임"), "hl_best_round"))

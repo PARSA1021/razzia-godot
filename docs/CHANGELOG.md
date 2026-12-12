@@ -3,6 +3,13 @@
 > **상위 포털:** [`docs/README.md`](README.md)  
 > **상세 개발 이력 (Phases 1 ~ 29+):** [`docs/development/CHANGELOG.md`](development/CHANGELOG.md)
 
+## [v11: Dialogue overhaul — 말투 설계와 전체 대사 리라이팅] — 2026-12-12
+- **말투 설계서:** `docs/VOICE_GUIDE.md` — 캐릭터 7명과 암거래상의 말투 등급·습관·금지 표현, 시스템 문구 규칙.
+- **캐릭터 대사 전면 재작성 (502줄, 한·영):** 원본 `tools/i18n/voice_src.py` → `gen_voice.py`가 `ui/characters.gd`와 영어 표를 생성.
+  이름 있는 캐릭터는 자기 대사만 쓴다(성향 공용 대사와 섞이던 문제 수정). 연승·연패 대사, 내 제안에 대한 캐릭터별 반응, 암시장 인사 5종 추가.
+- **시스템 문구 해요체 통일 (약 120문장):** `tools/i18n/rekey_v11.py`. 이름 뒤 조사 붙이기("%s 가 %s 를", "이(가)") 제거.
+- **검증:** `tests/voice_test.gd` (말투 일관성, 누락, 공유 대사, 길이, 연승, 영어).
+
 ## [Phase 31: Official Rebranding — Zocari: Take It or Leave It] — 2026-11-01
 - **독립 브랜드 공식 확정:** 글로벌 상표권 분쟁 원천 차단을 위해 `Zocari: Take It or Leave It` (단축 브랜드: `Zocari`, 한글명: `조카리: 테이크 잇 오어 리브 잇`) 확정.
 - **상표 및 IP 실사 완료:** KIPRIS, USPTO, EUIPO, WIPO, TMview, Steam 플랫폼 교차 전수 조사 완료 (`docs/BRAND_NAMING_AND_IP_CLEARANCE.md`).

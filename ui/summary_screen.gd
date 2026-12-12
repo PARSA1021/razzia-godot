@@ -337,7 +337,7 @@ func _build_highlights_tab(body: VBoxContainer, sc: float) -> void:
 			body.add_child(W.label(tr("나의 보유 유물"), int(round(maxf(14.0, 15.0 * sc))), T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 800))
 			var my_relics: Array = RelicManager.get_player_relics(state, human_id)
 			if my_relics.is_empty():
-				body.add_child(W.label(tr("보유한 유물이 없습니다."), int(round(maxf(13.0, 14.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500))
+				body.add_child(W.label(tr("가진 유물이 없어요."), int(round(maxf(13.0, 14.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500))
 			else:
 				var rgrid := GridContainer.new()
 				rgrid.columns = 2

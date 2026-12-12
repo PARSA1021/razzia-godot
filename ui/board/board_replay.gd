@@ -51,12 +51,12 @@ func _play_event(ev: Dictionary) -> void:
 			disp["final"] = true
 			_set_felt("")
 			_update_hud()
-			_now("FINAL ROUND — 머니카드가 이번 라운드로 바닥나 마지막 라운드입니다")
+			_now("FINAL ROUND — 머니카드가 이번 라운드로 바닥나요. 마지막 라운드예요")
 			await _wait(0.7)
 			await _play_scene("final")
 		"DECK_RECYCLED":
 			Audio.play("shuffle")
-			_toast("카드 덱을 다시 섞었습니다", 1.6)
+			_toast("카드 덱을 다시 섞었어요", 1.6)
 		"CARD_SELECTED":
 			await _ev_card_selected(ev)
 		"CARDS_REVEALED":
@@ -200,7 +200,7 @@ func _play_event(ev: Dictionary) -> void:
 				bar_views[cb_bar].set_boss_target("", 0)
 			Audio.play_boss_counter(_is_me(cw_id))
 			_fx_boss_counter(cw_id, cb_bar, cb_name, cb_bounty)
-			_toast(tr("[보스 저지!] %s이(가) %s 제압 · +%s (다음 라운드 반칙 차단)") % [_nm(cw_id), cb_name, T.money(cb_bounty)], 3.2)
+			_toast(tr("[보스 저지!] %s, %s 제압 · +%s (다음 라운드 반칙 차단)") % [_nm(cw_id), cb_name, T.money(cb_bounty)], 3.2)
 		"BOSS_TRICK":
 			Audio.play("gavel")
 			var b_pid: String = str(ev.get("bossId", ""))
@@ -284,7 +284,7 @@ func _play_event(ev: Dictionary) -> void:
 				_update_hud()
 				var rdef: Dictionary = RelicManager.get_definition(str(ev.get("relicId", "")))
 				var rtitle: String = str(rdef.get("name" if Settings.language == "en" else "name_ko", str(ev.get("relicId", ""))))
-				_toast(tr("[암시장] %s이(가) [%s]을(를) 손에 넣었습니다!") % [_nm(b_pid), rtitle], 2.2)
+				_toast(tr("[암시장] %s · [%s] 입수!") % [_nm(b_pid), rtitle], 2.2)
 		"RELIC_TRIGGERED":
 			_relic_combo += 1
 			var rid: String = str(ev.get("relicId", ""))
@@ -464,7 +464,7 @@ func _ev_card_selected(ev: Dictionary) -> void:
 			tw3.tween_property(hv, "scale", Vector2.ONE, Settings.dur(0.11) + 0.001).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			await tw3.finished
 	if _is_me(pid):
-		_now("카드를 냈습니다 — 다른 플레이어를 기다리는 중")
+		_now("카드를 냈어요 — 다른 사람을 기다리는 중")
 	_update_hud()
 	await _wait(0.12)
 
@@ -552,7 +552,7 @@ func _ev_cards_revealed(ev: Dictionary) -> void:
 		if is_instance_valid(strip_views[pid]):
 			strip_views[pid].queue_free()
 	strip_views.clear()
-	_now("카드가 공개되었습니다")
+	_now("카드 공개")
 	await _wait(0.5)
 
 
@@ -588,17 +588,17 @@ func _ev_bar_resolved(ev: Dictionary) -> void:
 			elif not cops.is_empty():
 				_now_live(func(): return tr("[단속 허탕] %s에 도박꾼이 없어 %s의 단속 실패 · 판돈 %s 유지") % [T.bar_name(id), _nm(cops[0]), T.money(int(ev.get("money", 0)))])
 			else:
-				_now_live(func(): return tr("도박꾼이 없어 돈이 그대로 남습니다"))
+				_now_live(func(): return tr("도박꾼이 없어 돈이 그대로 남아요"))
 			await _wait(TIMINGS.RAZZIA_NO_ZOCKER)
 			bar_views[id].highlight = false
 		"SINGLE_ZOCKER":
 			# 혼자 들어간 술집(충돌 없음): 0.2초 이내로 짧게, 돈 획득 연출만
 			bar_views[id].highlight = true
-			_now_live(func(): return tr("%s · 단독 도박꾼 — %s 가 %s 를 가져갑니다") % [T.bar_name(id), _nm(ev["winnerId"]), T.money(int(ev["money"]))])
+			_now_live(func(): return tr("%s · 단독 도박꾼 — %s, %s 획득") % [T.bar_name(id), _nm(ev["winnerId"]), T.money(int(ev["money"]))])
 			await _wait(TIMINGS.SOLO_RESOLVE)
 		"RAZZIA_SOLE_CLAIMANT":
 			bar_views[id].highlight = true
-			_now_live(func(): return tr("단속 · %s — %s 가 단속 보상으로 %s 를 가져갑니다") % [T.bar_name(id), _nm(ev["winnerId"]), T.money(int(ev["money"]))])
+			_now_live(func(): return tr("단속 · %s — %s, 단속 보상 %s 획득") % [T.bar_name(id), _nm(ev["winnerId"]), T.money(int(ev["money"]))])
 			await _wait(TIMINGS.RAZZIA_SOLE)
 			_set_felt("")
 		_:
@@ -743,7 +743,7 @@ func _ev_money_awarded(ev: Dictionary) -> void:
 	var negotiated: bool = nego.visible and not nego.neg.is_empty()
 	if negotiated:
 		nego.set_stage(3)
-		nego.set_status(tr("%s 님이 %s 를 받습니다.") % [_nm(pid) + ("" if str(names.get(pid, "")) == "나" or not _is_me(pid) else tr(" (나)")), T.money(amount)])      # result inside the panel
+		nego.set_status(tr("%s 님 몫: %s") % [_nm(pid) + ("" if str(names.get(pid, "")) == "나" or not _is_me(pid) else tr(" (나)")), T.money(amount)])      # result inside the panel
 	elif has_bar and not _round_reason.has(id):
 		_now_live(func(): return "%s  +%s  ←  %s" % [_nm(pid) + _me_tag(pid), T.money(amount), T.bar_name(id)])
 	var is_solo := not negotiated and (not has_bar or str(_round_reason.get(id, "")) == "단독 도박꾼")

@@ -18,9 +18,9 @@ const STARTER_EXAMPLES := {
 }
 
 const GLOSSARY_TIPS := {
-	"informant": "라이벌: 함께 테이블에 앉은 AI 경쟁자 · 상대 행선지를 알면 단속/독점 판단이 쉬워집니다.",
-	"bribed_judge": "결투: 협상이 결렬되면 주사위 눈 + 굴림 합계로 승부 · 동점 시 원래 도전자 승리를 뒤집습니다.",
-	"swiss_account": "이자 수익: 라운드 정산 시 현재 보유 현금의 10%가 보너스로 추가 지급됩니다.",
+	"informant": "라이벌: 같은 테이블의 AI 경쟁자 · 행선지를 알면 단속과 독점을 고르기 쉬워요.",
+	"bribed_judge": "결투: 협상이 깨지면 카드 눈 + 주사위로 승부 · 동점이면 원래 도전자가 이기는 규칙을 뒤집어요.",
+	"swiss_account": "이자 수익: 라운드 정산 때 가진 현금의 10%를 보너스로 더 받아요.",
 }
 
 var state: Dictionary = {}
@@ -58,7 +58,7 @@ func _build_ui() -> void:
 	_frame = ModalFrame.create(ModalFrame.SizePreset.MEDIUM, false, false)
 	_frame.stack_owner = self
 	add_child(_frame)
-	_frame.configure(tr("초기 연줄 지원"), tr("시작 연줄 1종을 무료로 맺습니다"), u / maxf(0.5, Settings.ui_scale))
+	_frame.configure(tr("초기 연줄 지원"), tr("시작 연줄 하나를 무료로 고르세요"), u / maxf(0.5, Settings.ui_scale))
 
 	_starters = RelicManager.get_starter_choices()
 	if not _starters.is_empty():
@@ -79,7 +79,7 @@ func _build_ui() -> void:
 	var tip_row := HBoxContainer.new()
 	tip_row.add_theme_constant_override("separation", 8)
 	tip_row.add_child(InputPrompt.make("info", "", 12))
-	var tip_lbl := W.label(KoreanWrap.wrap_text(tr("카드 위에 마우스를 올리거나 선택하면 용어(결투·라이벌) 설명을 볼 수 있습니다.")), int(round(maxf(12.0, 12.0 * u))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+	var tip_lbl := W.label(KoreanWrap.wrap_text(tr("카드에 마우스를 올리거나 고르면 용어(결투·라이벌) 설명이 나와요.")), int(round(maxf(12.0, 12.0 * u))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
 	tip_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tip_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip_row.add_child(tip_lbl)

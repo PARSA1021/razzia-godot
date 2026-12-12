@@ -694,7 +694,7 @@ func _update_hint() -> void:
 			parts.append(base_hint + census_tag)
 		else:
 			if Settings.beginner_hints:
-				parts.append(tr("카드를 선택해 승부할 술집을 고르세요 · ★ 표시 술집이 현재 최고 판돈입니다"))
+				parts.append(tr("카드를 골라 승부할 술집을 정하세요 · ★ 표시가 지금 가장 큰 판돈이에요"))
 			else:
 				parts.append(tr("카드를 선택해 이번 라운드 승부처를 고르세요"))
 		return "   ·   ".join(parts)

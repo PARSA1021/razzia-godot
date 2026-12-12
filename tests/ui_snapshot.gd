@@ -218,7 +218,7 @@ func _build_final_modal(st: Dictionary, is_win: bool, u: float) -> ModalFrame:
 
 	var banner := PanelContainer.new()
 	banner.add_theme_stylebox_override("panel", W.sb(Color("221b0e") if is_win else Color("15171c"), T.GOLD if is_win else Color("4a5568"), 1, 6, Vector4(14, 10, 14, 10)))
-	var bl := W.label(KoreanWrap.wrap_text(tr("parsa, 시카고 밤거리를 장악하다") if is_win else tr("팁: 판돈이 큰 술집에 경찰 단속을 노리거나 초반 연줄 유물로 이자를 키워보세요.")), int(round(maxf(13.0, (18.0 if is_win else 13.0) * sc))), T.GOLD if is_win else T.TEXT_DIM, "display" if is_win else "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
+	var bl := W.label(KoreanWrap.wrap_text(tr("parsa, 시카고 밤거리를 장악하다") if is_win else tr("팁: 판돈이 큰 술집에 경찰 단속을 노리거나 초반에 연줄 유물로 이자를 키워 보세요.")), int(round(maxf(13.0, (18.0 if is_win else 13.0) * sc))), T.GOLD if is_win else T.TEXT_DIM, "display" if is_win else "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
 	bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	banner.add_child(bl)
 	mf.body_box.add_child(banner)

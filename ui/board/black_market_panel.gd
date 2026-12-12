@@ -19,6 +19,9 @@ signal closed
 signal relic_bought(relic_id: String, price: int)
 signal contraband_used(service_id: String, price: int)
 
+## the dock fence speaks 하오체, terse; a different line each visit (by round) so the shop never greets you the same way twice in a row
+const VENDOR_LINES := ["오늘 밤 부두에서 갓 들여온 물건들이오. 현금만 받소.", "물건은 좋소. 출처는 묻지 마시오.",
+	"경찰 눈을 피해 들여온 거요. 오래 기다려 주진 않소.", "구경은 공짜요. 가져가려면 현금이오.", "단골이 되면 좋은 물건이 먼저 가오."]
 var state: Dictionary = {}
 var human_id: String = "P1"
 var u: float = 1.0
@@ -79,7 +82,7 @@ func _build_ui() -> void:
 	var ftr_right: HBoxContainer = _frame.footer_right if _frame.footer_right != null else (_frame.get_node("ModalLayer/Overlay/SafeArea/Center/Frame/Layout/Footer/RightActions") as HBoxContainer)
 	_frame.configure(
 		tr("부두 암시장"),
-		tr("암거래상: '오늘 밤 부두에서 갓 들여온 물건들이오. 현금만 받소.'"),
+		tr("암거래상: '%s'") % tr(VENDOR_LINES[int(state.get("round", 0)) % VENDOR_LINES.size()]),
 		u / maxf(0.5, Settings.ui_scale)
 	)
 
@@ -170,7 +173,7 @@ func _build_ui() -> void:
 
 	# --- Footer: Info note (left) + Secondary Skip button & single Primary CTA button (right) ---
 	var hint_lbl := W.label(
-		KoreanWrap.wrap_text(tr("보유 유물 가치는 게임 종료 시 50% 자산으로 정산됩니다.")),
+		KoreanWrap.wrap_text(tr("가진 유물은 게임이 끝나면 값의 50%가 자산으로 정산돼요.")),
 		int(round(maxf(12.0, 13.0 * u))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500
 	)
 	hint_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -492,7 +495,7 @@ func _rebuild_owned_strip() -> void:
 	_owned_toggle_btn.text = (tr("보유 유물 (%d) ▼") if _owned_expanded else tr("보유 유물 (%d) ▶")) % owned.size()
 	if _pending_sell_id != "":
 		var sv := RelicManager.sell_price(_pending_sell_id)
-		_owned_confirm_lbl.text = KoreanWrap.wrap_text(tr("'%s'을(를) %s에 매각할까요? 한 번 더 누르면 확정됩니다.") % [RelicManager.display_name(_pending_sell_id), T.money(sv)])
+		_owned_confirm_lbl.text = KoreanWrap.wrap_text(tr("'%s' · %s에 팔까요? 한 번 더 누르면 확정돼요.") % [RelicManager.display_name(_pending_sell_id), T.money(sv)])
 	else:
 		_owned_confirm_lbl.text = ""
 

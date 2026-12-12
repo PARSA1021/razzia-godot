@@ -77,7 +77,7 @@ const RELICS := {
 		"type": "DUEL",
 		"rarity": "COMMON",
 		"price": 10000,
-		"desc": "결투 최종 점수에 상시 +1점 보너스를 부여합니다.",
+		"desc": "결투 점수가 항상 +1 올라가요.",
 		"desc_en": "Always grants a +1 bonus to your final duel score.",
 	},
 	"protection_racket": {
@@ -88,7 +88,7 @@ const RELICS := {
 		"type": "ECONOMY",
 		"rarity": "COMMON",
 		"price": 11000,
-		"desc": "혼자 술집을 독점 차지했을 때 추가 보너스 +$5,000를 획득합니다.",
+		"desc": "술집에 혼자 들어가 독차지하면 보너스 +$5,000를 더 받아요.",
 		"desc_en": "Gain an extra +$5,000 bonus whenever you claim a venue all to yourself.",
 	},
 	"informant": {
@@ -99,7 +99,7 @@ const RELICS := {
 		"type": "INFO",
 		"rarity": "UNCOMMON",
 		"price": 16000,
-		"desc": "각 라운드 카드 선택 시, 라이벌 1명이 방문할 술집 위치를 사전 입수합니다.",
+		"desc": "라운드마다 카드를 고를 때, 라이벌 한 명이 갈 술집을 미리 알려 줘요.",
 		"desc_en": "Reveals the destination bar of 1 rival before you choose your card.",
 	},
 	"swiss_account": {
@@ -110,7 +110,7 @@ const RELICS := {
 		"type": "ECONOMY",
 		"rarity": "UNCOMMON",
 		"price": 18000,
-		"desc": "매 라운드 정산 시 보유 현금의 5%를 이자로 수취합니다 (최대 $4,000).",
+		"desc": "라운드 정산 때마다 가진 현금의 5%를 이자로 받아요 (최대 $4,000).",
 		"desc_en": "Earn 5% interest on your cash at round settlement (capped at $4,000).",
 	},
 	"bribed_judge": {
@@ -121,7 +121,7 @@ const RELICS := {
 		"type": "DUEL",
 		"rarity": "UNCOMMON",
 		"price": 8000,
-		"desc": "결투 동점 시 무조건 판정승하고, 합의금 +$10,000를 챙깁니다.",
+		"desc": "결투가 동점이면 무조건 이기고, 합의금 +$10,000도 챙겨요.",
 		"desc_en": "You always win duel ties and pocket a +$10,000 settlement.",
 	},
 	"loaded_dice": {
@@ -132,7 +132,7 @@ const RELICS := {
 		"type": "DUEL",
 		"rarity": "UNCOMMON",
 		"price": 10000,
-		"desc": "결투 주사위 눈이 1 또는 2가 나오면 자동으로 4로 보정됩니다.",
+		"desc": "결투 주사위가 1이나 2면 4로 바뀌어요.",
 		"desc_en": "Your duel die rolls of 1 or 2 are automatically upgraded to 4.",
 	},
 	"dirty_cop": {
@@ -143,7 +143,7 @@ const RELICS := {
 		"type": "ECONOMY",
 		"rarity": "UNCOMMON",
 		"price": 18000,
-		"desc": "경찰 단속 실패 시 해당 술집 판돈의 약 15%를 $5,000 단위로 수취합니다 (최대 $20,000).",
+		"desc": "단속이 허탕이면 그 술집 판돈의 약 15%를 $5,000 단위로 받아요 (최대 $20,000).",
 		"desc_en": "Collect about 15% of the bar's money, in $5,000 steps, if a police raid fails (capped at $20,000).",
 	},
 	"syndicate_crest": {
@@ -154,7 +154,7 @@ const RELICS := {
 		"type": "SYNERGY",
 		"rarity": "RARE",
 		"price": 20000,
-		"desc": "보유한 유물 1개당 매 라운드 시작 시 +$1,500의 조직 배당금을 지급받습니다.",
+		"desc": "라운드가 시작될 때마다 가진 유물 1개당 조직 배당금 +$1,500를 받아요.",
 		"desc_en": "Collect a $1,500 syndicate dividend for every relic you own at the start of each round.",
 	},
 	"blood_pact": {
@@ -165,7 +165,7 @@ const RELICS := {
 		"type": "SYNERGY",
 		"rarity": "RARE",
 		"price": 10000,
-		"desc": "결투 승리마다 결투 최종 점수 +1이 영구 누적됩니다 (최대 +3). 협상 수락 시 초기화.",
+		"desc": "결투에서 이길 때마다 결투 점수 +1이 계속 쌓여요 (최대 +3). 협상을 수락하면 처음부터.",
 		"desc_en": "Gain +1 permanent duel score stack per duel win (max +3). Resets if you accept a deal.",
 	},
 	"corrupt_chief": {
@@ -187,7 +187,7 @@ const RELICS := {
 		"type": "ECONOMY",
 		"rarity": "UNCOMMON",
 		"price": 9000,
-		"desc": "참여한 협상이 평화롭게 합의될 때마다 뒷거래 리베이트 +$10,000를 챙깁니다.",
+		"desc": "내가 낀 협상이 합의로 끝날 때마다 뒷거래 리베이트 +$10,000를 챙겨요.",
 		"desc_en": "Pocket a hidden +$10,000 kickback whenever a negotiation you join ends in a deal.",
 	},
 	"vendetta_contract": {
@@ -198,7 +198,7 @@ const RELICS := {
 		"type": "DUEL",
 		"rarity": "RARE",
 		"price": 10000,
-		"desc": "나를 꺾었던 원수를 결투나 단속으로 되갚으면 현상금 +$25,000를 추가 획득합니다.",
+		"desc": "나를 꺾었던 원수에게 결투나 단속으로 되갚으면 현상금 +$25,000를 더 받아요.",
 		"desc_en": "Earn an extra +$25,000 bounty when you take revenge on a Vendetta rival in a duel or raid.",
 	},
 	"high_roller": {
@@ -209,7 +209,7 @@ const RELICS := {
 		"type": "DUEL",
 		"rarity": "RARE",
 		"price": 18000,
-		"desc": "판돈 $50,000 이상의 대형 결투에서 최종 점수 +2 보너스를 얻습니다.",
+		"desc": "판돈 $50,000 이상인 큰 결투에서 점수 +2를 얻어요.",
 		"desc_en": "Gain +2 to your final duel score in high-stakes duels ($50,000+ pot).",
 	},
 	"bootleg_truck": {
@@ -220,7 +220,7 @@ const RELICS := {
 		"type": "ECONOMY",
 		"rarity": "COMMON",
 		"price": 10000,
-		"desc": "한 라운드 수입이 $0일 때 라운드 종료 시 밀주 비자금 +$4,000를 회수합니다.",
+		"desc": "한 라운드 수입이 $0이면 라운드가 끝날 때 밀주 비자금 +$4,000를 찾아와요.",
 		"desc_en": "Smuggle +$4,000 consolation cash at round end whenever you earn $0 in a round.",
 	},
 	"double_down": {
@@ -231,7 +231,7 @@ const RELICS := {
 		"type": "DUEL",
 		"rarity": "RARE",
 		"price": 16000,
-		"desc": "결투에서 승리할 때마다 판돈의 35%를 추가 잭팟 보너스로 획득합니다 (최대 +$25,000).",
+		"desc": "결투에서 이길 때마다 판돈의 35%를 잭팟 보너스로 더 받아요 (최대 +$25,000).",
 		"desc_en": "Win an extra +35% jackpot payout on every duel victory (up to +$25,000).",
 	},
 	"phantom_badge": {
@@ -242,7 +242,7 @@ const RELICS := {
 		"type": "SYNERGY",
 		"rarity": "RARE",
 		"price": 8000,
-		"desc": "경찰 단속(RAID) 카드를 낼 때 카드의 주사위 눈이 +2 강화됩니다 (최대 6).",
+		"desc": "경찰 카드를 낼 때 카드 눈이 +2 올라가요 (최대 6).",
 		"desc_en": "Every Police Raid card you play gets +2 to its die symbol (up to 6).",
 	},
 	"golden_scale": {
@@ -253,7 +253,7 @@ const RELICS := {
 		"type": "SYNERGY",
 		"rarity": "RARE",
 		"price": 18000,
-		"desc": "보유 유물 1개당 모든 유물·현상금 수익이 +10% 증폭됩니다 (배수 연쇄 콤보!).",
+		"desc": "가진 유물 1개당 유물·현상금 수익이 모두 +10% 늘어나요 (유물이 많을수록 커져요).",
 		"desc_en": "Amplifies all relic & bounty cash payouts by +10% per relic you own!",
 	},
 }
@@ -278,7 +278,7 @@ const HEADLINES := {
 		"id": "BLACKOUT_REVERSE",
 		"title_ko": "암흑가의 대정전!",
 		"title_en": "CHICAGO BLACKOUT!",
-		"desc_ko": "이번 라운드 모든 카드 눈이 뒤집힙니다 (1↔6, 2↔5, 3↔4). 가장 약한 카드가 왕!",
+		"desc_ko": "이번 라운드는 카드 눈이 모두 뒤집혀요 (1↔6, 2↔5, 3↔4). 가장 약한 카드가 왕!",
 		"desc_en": "Every card symbol is inverted this round (1↔6, 2↔5, 3↔4). Your worst card is king!",
 	},
 	"HIGH_STAKES_NIGHT": {
@@ -299,14 +299,14 @@ const HEADLINES := {
 		"id": "TAX_THE_BOSS",
 		"title_ko": "마피아 상납일!",
 		"title_en": "SYNDICATE TRIBUTE DAY!",
-		"desc_ko": "현재 1위 보유금의 10%($10,000~$30,000)가 가장 판돈 적은 술집에 강제 상납됩니다!",
+		"desc_ko": "1위가 가진 돈의 10%($10,000~$30,000)가 판돈이 가장 적은 술집으로 넘어가요!",
 		"desc_en": "The current #1 leader pays 10% of their cash ($10,000-$30,000) into the poorest venue's pot!",
 	},
 	"LAST_CALL": {
 		"id": "LAST_CALL",
 		"title_ko": "마지막 영업!",
 		"title_en": "LAST CALL!",
-		"desc_ko": "마지막 라운드! 모든 술집에 판돈 +$15,000가 쏟아집니다. 역전의 기회!",
+		"desc_ko": "마지막 라운드! 모든 술집에 판돈 +$15,000가 쏟아져요. 뒤집을 기회!",
 		"desc_en": "Final round! Every venue's pot grows by +$15,000. One last shot at the crown!",
 	},
 }
@@ -339,35 +339,35 @@ const BOSS_TRICK_BY_NAME := {"Vito": "SHAKEDOWN", "Lola": "HEIST", "Mack": "RIGG
 const BOSS_TRICKS := {
 	"SHAKEDOWN": {
 		"title_ko": "보스 상납 요구!", "title_en": "BOSS SHAKEDOWN!",
-		"desc_ko": "보스가 1위의 보유금을 갈취합니다. 예고된 술집에서 보스를 꺾으면 최대 현상금!",
+		"desc_ko": "보스가 1위의 돈을 뜯어 가요. 예고된 술집에서 보스를 꺾으면 최대 현상금!",
 		"desc_en": "The Boss shakes down #1! Beat the Boss at the marked venue for the full bounty!",
 	},
 	"HEIST": {
 		"title_ko": "보스 금고 강탈!", "title_en": "BOSS VAULT HEIST!",
-		"desc_ko": "보스가 최고 판돈 술집에서 자금을 빼갑니다. 예고된 술집에서 보스를 꺾으면 최대 현상금!",
+		"desc_ko": "보스가 판돈이 가장 큰 술집에서 돈을 빼 가요. 예고된 술집에서 보스를 꺾으면 최대 현상금!",
 		"desc_en": "The Boss skims the richest venue! Beat the Boss at the marked venue for the full bounty!",
 	},
 	"RIGGED": {
 		"title_ko": "보스 조작된 판!", "title_en": "BOSS RIGGED TABLE!",
-		"desc_ko": "이번 라운드 보스는 모든 결투 점수 보너스를 얻습니다. 예고된 술집에서 보스를 꺾으면 최대 현상금!",
+		"desc_ko": "이번 라운드 보스는 결투 점수 보너스를 받아요. 예고된 술집에서 보스를 꺾으면 최대 현상금!",
 		"desc_en": "The Boss gains a duel score bonus this round. Beat them at the marked venue for the full bounty!",
 	},
 }
 const ACT_INFO := {
 	1: {"title_ko": "제1막 · 뒷골목", "title_en": "ACT I · BACK ALLEYS", "desc_ko": "보스 세력을 파악하고 초기 유물을 모으세요.", "desc_en": "Scout the Boss and assemble your opening relics."},
-	2: {"title_ko": "제2막 · 시카고 루프", "title_en": "ACT II · THE LOOP", "desc_ko": "판돈이 커집니다. 암시장 공작으로 손패를 강화하세요.", "desc_en": "Stakes escalate. Upgrade your hand at the Black Market."},
-	3: {"title_ko": "제3막 · 보스의 밤", "title_en": "ACT III · BOSS NIGHT", "desc_ko": "보스가 반칙을 시작합니다! 반격해 현상금을 챙기세요.", "desc_en": "The Boss starts cheating! Counter-strike for huge bounties."},
+	2: {"title_ko": "제2막 · 시카고 루프", "title_en": "ACT II · THE LOOP", "desc_ko": "판돈이 커져요. 암시장 공작으로 손패를 키우세요.", "desc_en": "Stakes escalate. Upgrade your hand at the Black Market."},
+	3: {"title_ko": "제3막 · 보스의 밤", "title_en": "ACT III · BOSS NIGHT", "desc_ko": "보스가 반칙을 쓰기 시작해요! 되받아치고 현상금을 챙기세요.", "desc_en": "The Boss starts cheating! Counter-strike for huge bounties."},
 }
 const ASCENSION_INFO := [
-	{"ko": "보스가 2막부터 반칙을 씁니다", "en": "Boss cheats starting in Act II"},
+	{"ko": "보스가 2막부터 반칙을 써요", "en": "Boss cheats starting in Act II"},
 	{"ko": "보스 결투 점수 +1", "en": "Boss duel score +1"},
 	{"ko": "밀수 공작 가격 +25%", "en": "Contraband service prices +25%"},
 	{"ko": "보스 반칙 위력 ×1.5", "en": "Boss tricks ×1.5 stronger"},
 	{"ko": "보스가 $10,000를 쥐고 시작", "en": "Boss starts with +$10,000"},
-	{"ko": "보스가 1막부터 반칙을 씁니다", "en": "Boss cheats starting in Act I"},
+	{"ko": "보스가 1막부터 반칙을 써요", "en": "Boss cheats starting in Act I"},
 	{"ko": "시카고 호외가 매 라운드 발행", "en": "Chicago Extra every round"},
 	{"ko": "보스 결투 점수 +2", "en": "Boss duel score +2"},
-	{"ko": "보스가 반칙 2가지를 동시에 씁니다", "en": "Boss fires 2 tricks per round"},
+	{"ko": "보스가 반칙 두 가지를 한꺼번에 써요", "en": "Boss fires 2 tricks per round"},
 	{"ko": "보스 반칙 위력 ×2", "en": "Boss tricks ×2 stronger"},
 ]
 
@@ -964,16 +964,16 @@ static func reason_text(reason: String, lang: String = "", slots: int = MAX_RELI
 	var use_en: bool = (lang == "en") if lang != "" else (preload("res://ui/settings.gd").language == "en")
 	match reason:
 		"SLOTS_FULL":
-			return ("Relic slots are full (%d/%d). Sell one to make room." if use_en else "유물 칸이 가득 찼습니다 (%d/%d). 하나를 팔아야 새 유물을 살 수 있습니다.") % [slots, slots]
+			return ("Relic slots are full (%d/%d). Sell one to make room." if use_en else "유물 칸이 가득 찼어요 (%d/%d). 하나를 팔아야 새 유물을 살 수 있어요.") % [slots, slots]
 		"INSUFFICIENT_FUNDS":
-			return "Not enough cash." if use_en else "현금이 부족합니다."
+			return "Not enough cash." if use_en else "현금이 모자라요."
 		"ALREADY_OWNED":
-			return "You already own this relic." if use_en else "이미 가지고 있는 유물입니다."
+			return "You already own this relic." if use_en else "이미 가진 유물이에요."
 		"NOT_OWNED":
-			return "You don't own this relic." if use_en else "가지고 있지 않은 유물입니다."
+			return "You don't own this relic." if use_en else "가지고 있지 않은 유물이에요."
 		"UNAVAILABLE", "NO_TARGET":
-			return "This job isn't available right now." if use_en else "지금은 이용할 수 없는 공작입니다."
-	return "That can't be done right now." if use_en else "지금은 할 수 없습니다."
+			return "This job isn't available right now." if use_en else "지금은 쓸 수 없는 공작이에요."
+	return "That can't be done right now." if use_en else "지금은 할 수 없어요."
 
 
 ## Everything the swap dialog needs: what each owned relic sells for and what the trade costs after the sale.
