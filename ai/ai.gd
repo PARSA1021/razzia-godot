@@ -201,8 +201,8 @@ static func _evaluate_card(card: Dictionary, money_k: float, p: float, q: float,
 	if w > 0.0:
 		if bool(mods.get("reverseDice", false)):
 			sym = 7 - sym
-		if card["type"] == "RAZZIA" and bool(mods.get("phantomBadge", false)):
-			sym = mini(6, sym + 2)
+		if card["type"] == "RAZZIA" and bool(mods.get("chiefPips", false)):
+			sym = mini(6, sym + RelicManager.CHIEF_RAID_PIPS)
 
 	var solo_bonus_k: float = float(mods.get("soloBonusK", 0.0)) * w
 	var raid_bonus_k: float = float(mods.get("raidBonusK", 0.0)) * w
@@ -293,7 +293,7 @@ static func _card_values(view: Dictionary, cfg: Dictionary, extra_bar_id, extra_
 	var has_dirty := _has_relic(view, me_id, "dirty_cop")
 	var has_high := _has_relic(view, me_id, "high_roller")
 	var has_blood := _has_relic(view, me_id, "blood_pact")
-	var has_phantom := _has_relic(view, me_id, "phantom_badge")
+	var has_chief_pips := has_corrupt          # v12: Phantom Badge's +pip on police cards now belongs to Corrupt Chief
 
 	var leader_pressure: bool = (w > 0.0 and int(ctx["leadMargin"]) >= 40000 and str(ctx["leaderId"]) != me_id)
 
@@ -308,11 +308,11 @@ static func _card_values(view: Dictionary, cfg: Dictionary, extra_bar_id, extra_
 			# Anticipate police raids at the hottest bar when tableMemory shows frequent raiders
 			if bid == top_bar_id and opp_raid_pressure > 0.0:
 				bar_q = clampf(base_q - opp_raid_pressure * (0.28 + float(cfg["raidGuard"])) * w, 0.35, 0.85)
-			var solo_k := (10.0 if hl_id == "SOLO_RUSH" else 0.0) + (5.0 if has_prot else 0.0)
+			var solo_k := (10.0 if hl_id == "SOLO_RUSH" else 0.0) + (float(RelicManager.protection_cut(int(mk * 1000.0))) / 1000.0 if has_prot else 0.0)
 			var raid_k := (15.0 if hl_id == "PROHIBITION_CRACKDOWN" else 0.0) + (10.0 if has_corrupt else 0.0)
 			var raid_per_b := 5.0 if has_corrupt else 0.0
 			var fail_k := float(RelicManager.dirty_cop_cut(int(mk * 1000.0))) / 1000.0 if has_dirty else 0.0
-			var duel_k := (15.0 if hl_id == "HIGH_STAKES_NIGHT" else 0.0) + (8.0 if (has_high and mk >= 50.0) else 0.0) + (6.0 if has_blood else 0.0)
+			var duel_k := (15.0 if hl_id == "HIGH_STAKES_NIGHT" else 0.0) + (8.0 if (has_high and mk >= 60.0) else (-4.0 if (has_high and mk < 30.0) else 0.0)) + (6.0 if has_blood else 0.0)
 			var raid_m := float(cfg["raidBias"])
 			var solo_m := float(cfg["soloBias"])
 			# Leader pressure: rivals sharpen police raids on the richest venue when someone is running away
@@ -329,7 +329,7 @@ static func _card_values(view: Dictionary, cfg: Dictionary, extra_bar_id, extra_
 			mods = {
 				"w": w,
 				"reverseDice": hl_id == "BLACKOUT_REVERSE",    # card symbols really are inverted this round
-				"phantomBadge": has_phantom,
+				"chiefPips": has_chief_pips,
 				"soloBonusK": solo_k,
 				"raidBonusK": raid_k,
 				"raidPerBustK": raid_per_b,

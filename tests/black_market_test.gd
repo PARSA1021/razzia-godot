@@ -181,8 +181,8 @@ func test_save_load_persistence() -> void:
 
 	# Purchase relic
 	RelicManager.buy_relic(s, "P1", "dirty_cop")
-	assert_eq(p1["money"], 32000, "P1 money deducted for dirty_cop ($18k)")
-	assert_eq(int(s["blackMarketVault"]), 18000, "Vault holds $18,000")
+	assert_eq(p1["money"], 50000 - int(RelicManager.RELICS["dirty_cop"]["price"]), "P1 money deducted for dirty_cop (its price)")
+	assert_eq(int(s["blackMarketVault"]), int(RelicManager.RELICS["dirty_cop"]["price"]), "Vault holds the price")
 
 	# Serialize & reload
 	var serialized: String = Eng.serialize_game(s)
@@ -192,8 +192,8 @@ func test_save_load_persistence() -> void:
 
 	assert_true(RelicManager.has_relic(restored, "P1", "dirty_cop"), "Dirty cop relic retained after reload")
 	var restored_p1 = Eng.get_player(restored, "P1")
-	assert_eq(restored_p1["money"], 32000, "Deducted balance preserved after reload ($32,000)")
-	assert_eq(int(restored.get("blackMarketVault", 0)), 18000, "Vault balance preserved after reload ($18,000)")
+	assert_eq(restored_p1["money"], 50000 - int(RelicManager.RELICS["dirty_cop"]["price"]), "Deducted balance preserved after reload")
+	assert_eq(int(restored.get("blackMarketVault", 0)), int(RelicManager.RELICS["dirty_cop"]["price"]), "Vault balance preserved after reload")
 
 	var re_buy = RelicManager.buy_relic(restored, "P1", "dirty_cop")
 	assert_eq(re_buy["ok"], false, "Cannot re-purchase dirty_cop after reload")

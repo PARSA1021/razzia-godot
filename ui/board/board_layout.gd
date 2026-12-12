@@ -575,7 +575,7 @@ func _hand_target(i: int, n: int) -> Dictionary:
 	return {"pos": Vector2(x0 + i * (cw + gap), float(_hand_metrics["y"]) + dy + up), "rot": rot, "scale": sc, "front": front, "rise": ((dy_rest - dy) - up) if front else 0.0}
 
 
-## Hand cards show what they are worth THIS round (Blackout / Phantom Badge), with the reason on the card.
+## Hand cards show what they are worth THIS round (Blackout / Corrupt Chief), with the reason on the card.
 func _apply_effective_symbol(cv: Control) -> void:
 	if not ("eff_symbol" in cv) or not (cv.card is Dictionary) or cv.card.is_empty() or not RelicManager.is_relic_mode(state):
 		return
@@ -585,7 +585,7 @@ func _apply_effective_symbol(cv: Control) -> void:
 		cv.eff_symbol = 0
 		return
 	var blackout := RelicManager.active_headline_id(state) == "BLACKOUT_REVERSE"
-	cv.eff_reason = tr("정전") if blackout else RelicManager.display_name("phantom_badge")
+	cv.eff_reason = tr("정전") if blackout else RelicManager.display_name("corrupt_chief")
 	cv.eff_symbol = eff
 
 

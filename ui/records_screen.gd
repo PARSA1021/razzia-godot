@@ -36,7 +36,7 @@ func _ready() -> void:
 	add_child(_frame)
 	_frame.close_requested.connect(close)
 	_frame.tab_step.connect(_step_tab)
-	_frame.configure(T.t("기록 · 도감"), T.t("전적, 업적, 17종 유물 도감과 보스 제압 트로피"))
+	_frame.configure(T.t("기록 · 도감"), T.t("전적, 업적, 18종 유물 도감과 보스 제압 트로피"))
 
 	_build_tab_bar()
 	_build_footer()

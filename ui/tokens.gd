@@ -321,10 +321,14 @@ const RELIC_ICONS := {
 	"syndicate_crest": "res://assets/icons/relics/syndicate_crest.svg",
 	"blood_pact": "res://assets/icons/system/challenger.svg",
 	"corrupt_chief": "res://assets/icons/system/police_raid.svg",
-	"black_ledger": "res://assets/icons/relics/protection_racket.svg",
+	"black_ledger": "res://assets/icons/relics/black_ledger.svg",
 	"vendetta_contract": "res://assets/icons/system/defender.svg",
-	"high_roller": "res://assets/icons/relics/lucky_coin.svg",
-	"bootleg_truck": "res://assets/icons/relics/swiss_account.svg",
+	"high_roller": "res://assets/icons/relics/high_roller.svg",
+	"bootleg_truck": "res://assets/icons/relics/bootleg_truck.svg",
+	"double_down": "res://assets/icons/relics/double_down.svg",
+	"golden_scale": "res://assets/icons/relics/golden_scale.svg",
+	"hot_hand": "res://assets/icons/relics/hot_hand.svg",
+	"poker_face": "res://assets/icons/relics/poker_face.svg",
 }
 
 const SYSTEM_ICONS := {

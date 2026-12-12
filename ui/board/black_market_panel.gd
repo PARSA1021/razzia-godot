@@ -173,7 +173,7 @@ func _build_ui() -> void:
 
 	# --- Footer: Info note (left) + Secondary Skip button & single Primary CTA button (right) ---
 	var hint_lbl := W.label(
-		KoreanWrap.wrap_text(tr("가진 유물은 게임이 끝나면 값의 50%가 자산으로 정산돼요.")),
+		KoreanWrap.wrap_text(tr("가진 유물은 게임이 끝나면 값의 50%가 자산으로 정산돼요. 유물 결투 보너스는 합쳐서 최대 +3이에요.")),
 		int(round(maxf(12.0, 13.0 * u))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500
 	)
 	hint_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -282,14 +282,14 @@ func _build_relic_card(item: Dictionary) -> Control:
 
 	# v5 rarity treatment: each grade has its own lacquer, a thick top band in its colour and (RARE) a warm glow,
 	# so value reads before any word does. Cards you cannot buy right now sink back (never colour alone: the button says why).
-	var rar_col: Color = {"COMMON": Color("a68a5b"), "UNCOMMON": Color("7fc8c0"), "RARE": T.GOLD}.get(rarity, Color("a68a5b"))
-	var rar_bg: Color = {"COMMON": Color("17130f"), "UNCOMMON": Color("111819"), "RARE": Color("1f170a")}.get(rarity, Color("17130f"))
-	var highlight := rarity == "RARE" or is_syn or disc_reason == "UNDERDOG"
+	var rar_col: Color = {"COMMON": Color("a68a5b"), "UNCOMMON": Color("7fc8c0"), "RARE": T.GOLD, "LEGENDARY": Color("f28b50")}.get(rarity, Color("a68a5b"))
+	var rar_bg: Color = {"COMMON": Color("17130f"), "UNCOMMON": Color("111819"), "RARE": Color("1f170a"), "LEGENDARY": Color("22100f")}.get(rarity, Color("17130f"))
+	var highlight := rarity == "RARE" or rarity == "LEGENDARY" or is_syn or disc_reason == "UNDERDOG"
 	var border_col: Color = T.GOLD if (highlight and can_afford) else Color(rar_col, 0.55)
 	var csb := W.sb(rar_bg, border_col, 2 if highlight else 1, 8, Vector4(12, 10, 12, 10))
 	csb.border_width_top = int(round(maxf(4.0, 5.0 * u)))
 	csb.border_color = border_col
-	if rarity == "RARE" and not is_owned:
+	if (rarity == "RARE" or rarity == "LEGENDARY") and not is_owned:
 		csb.shadow_color = Color(T.GOLD, 0.22)
 		csb.shadow_size = int(round(10.0 * u))
 	p.add_theme_stylebox_override("panel", csb)

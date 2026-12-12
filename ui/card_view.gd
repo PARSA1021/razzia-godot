@@ -30,7 +30,7 @@ var _hover_uv := Vector2(0.5, 0.5)
 var lift := 0.0: set = _set_lift                # 0..1 shadow depth, tweened by the hand fan
 var focused := false: set = _set_focused    # keyboard / gamepad focus (distinct from `selected`)
 var _raid_flash := 0.0
-## What the card is worth THIS round when a rule changes it (Chicago Blackout flips 1<->6, Phantom Badge +2 on raids):
+## What the card is worth THIS round when a rule changes it (Chicago Blackout flips 1<->6, Corrupt Chief +1 on raids):
 ## the die corner shows this value and a "6→1 정전" tag says why. 0 = printed value applies.
 var eff_symbol := 0: set = _set_eff_symbol
 var eff_reason := ""

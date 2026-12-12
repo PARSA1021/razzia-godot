@@ -291,6 +291,17 @@ func _play_event(ev: Dictionary) -> void:
 			var r_pid: String = str(ev.get("playerId", ""))
 			var r_amt: int = int(ev.get("amount", 0))
 			var r_det: String = str(ev.get("detail", ""))
+			if r_det == "DOUBLE_DOWN_LOSS" and r_amt < 0:
+				# the lost bet leaves the table without a MONEY_AWARDED: take it off the display here
+				if disp["money"].has(r_pid):
+					_set_player_money(r_pid, maxi(0, int(disp["money"][r_pid]) + r_amt), 0.3)
+				_update_hud()
+				if _is_me(r_pid):
+					_toast(tr("더블 다운 · 결투 패배 %s") % ("-" + T.money(-r_amt)), 2.2)
+			elif r_det == "INTEREST_SKIPPED" and _is_me(r_pid):
+				_toast(tr("스위스 비밀계좌 · 암시장에서 돈을 써서 이번 이자는 없어요"), 2.0)
+			elif r_det == "DUEL_CAP" and _is_me(r_pid):
+				_toast(tr("유물 결투 보너스는 최대 +3이에요"), 1.8)
 			_update_relic_tray()
 			_pop(relic_tray)
 			# bonus cash already arrived as the MONEY_AWARDED just before: this event only names it

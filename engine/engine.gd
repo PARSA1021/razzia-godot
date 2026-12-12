@@ -513,9 +513,10 @@ static func _resolve_bar(s: Dictionary, bar: Dictionary, cards: Array) -> String
 		return "CONTINUE"
 	if zs.size() == 1 and rs.is_empty():    # RULE-011
 		_emit(s, "BAR_RESOLVED", {"barId": bar["id"], "kind": "SINGLE_ZOCKER", "money": bar["money"], "winnerId": zs[0]["playerId"]})
-		award_money(s, zs[0]["playerId"], int(bar["money"]), bar["id"])
+		var solo_prize := int(bar["money"])
+		award_money(s, zs[0]["playerId"], solo_prize, bar["id"])
 		if RelicManager.is_relic_mode(s):
-			RelicManager.handle_solo_bar_bonus(s, zs[0]["playerId"], bar["id"])
+			RelicManager.handle_solo_bar_bonus(s, zs[0]["playerId"], bar["id"], solo_prize)
 		return "CONTINUE"
 
 	var claimants: Array
@@ -533,9 +534,10 @@ static func _resolve_bar(s: Dictionary, bar: Dictionary, cards: Array) -> String
 	if claimants.size() == 1:
 		# ASSUMPTION-SOLE-RAZZIA: a single Razzia player is the only claimant and takes the whole bar.
 		_emit(s, "BAR_RESOLVED", {"barId": bar["id"], "kind": "RAZZIA_SOLE_CLAIMANT", "money": bar["money"], "winnerId": claimants[0]["playerId"]})
-		award_money(s, claimants[0]["playerId"], int(bar["money"]), bar["id"])
+		var sole_prize := int(bar["money"])
+		award_money(s, claimants[0]["playerId"], sole_prize, bar["id"])
 		if RelicManager.is_relic_mode(s):
-			RelicManager.handle_solo_bar_bonus(s, claimants[0]["playerId"], bar["id"])
+			RelicManager.handle_solo_bar_bonus(s, claimants[0]["playerId"], bar["id"], sole_prize)
 		return "CONTINUE"
 
 	# RULE-021 (four or more claimants): proposal/response is unchanged; duels become a tournament in _resolve_negotiation.
@@ -689,8 +691,8 @@ static func _run_duel(s: Dictionary, a_id: String, b_id: String, challenger_id: 
 	var score_b: int = int(card_b["dieSymbol"]) + roll_b
 	var pot_val: int = int(s["activeNegotiation"]["prize"]) if s.get("activeNegotiation", null) is Dictionary else int(get_bar(s, bar_id).get("money", 0))
 	if RelicManager.is_relic_mode(s):
-		score_a += RelicManager.apply_duel_score_bonus(s, a_id, pot_val)
-		score_b += RelicManager.apply_duel_score_bonus(s, b_id, pot_val)
+		score_a += RelicManager.apply_duel_score_bonus(s, a_id, pot_val, challenger_id == b_id)
+		score_b += RelicManager.apply_duel_score_bonus(s, b_id, pot_val, challenger_id == a_id)
 	var d: Dictionary = s["activeDuel"]
 	d["rollA"] = roll_a
 	d["rollB"] = roll_b
@@ -1089,4 +1091,6 @@ static func load_game(json) -> Dictionary:
 	o = Util.normalize(o)
 	if o.get("version", null) != VERSION or not (o.get("gameState", null) is Dictionary):
 		return {"ok": false, "error": err("SAVE_ERROR", "unsupported save version %s" % str(o.get("version", null)))}
-	return {"ok": true, "state": o["gameState"], "error": {}}
+	var st: Dictionary = o["gameState"]
+	var migrated: Array = RelicManager.migrate_retired_relics(st)          # v12: retired relics (Phantom Badge) in old saves
+	return {"ok": true, "state": st, "error": {}, "migratedRelics": migrated}

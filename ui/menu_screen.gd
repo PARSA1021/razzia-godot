@@ -384,7 +384,7 @@ func _show_table_setup() -> void:
 	var styles := HBoxContainer.new()
 	styles.add_theme_constant_override("separation", 10)
 	_style_cards = {}
-	for st in [["CLASSIC", T.t("클래식"), T.t("정통 1920s 시카고 룰 · 카드와 눈치만으로 승부")], ["RELIC", T.t("신디케이트 런"), T.t("암시장 유물 17종 · 3막 보스전 · 열기 승천")]]:
+	for st in [["CLASSIC", T.t("클래식"), T.t("정통 1920s 시카고 룰 · 카드와 눈치만으로 승부")], ["RELIC", T.t("신디케이트 런"), T.t("암시장 유물 18종 · 3막 보스전 · 열기 승천")]]:
 		var card := _choice_button(str(st[1]), str(st[2]), 22)
 		card.name = "Style" + str(st[0])
 		card.custom_minimum_size = Vector2(0, 68)
