@@ -93,6 +93,10 @@ func _btn(from: Node, needle: String) -> Button:
 		"진짜 게임 시작": ["진짜 게임 시작", "Start a Real Game"],
 	}
 	var terms: Array = aliases.get(needle, [needle])
+	if needle == "NEW GAME" and from.find_child("NewGameButton", true, false) == null:
+		var pb := from.find_child("PlayButton", true, false) as Button
+		if pb != null and pb.is_visible_in_tree():
+			return pb                     # PLAY opens the table setup; _sit_down() then presses "Take a seat"
 	for b in from.find_children("*", "Button", true, false):
 		if not (b.is_visible_in_tree() and not b.disabled):
 			continue
@@ -182,6 +186,7 @@ func _run() -> void:
 	# ---- the first NEW GAME offers the tutorial
 	var ng := _btn(main.current, "NEW GAME")
 	await _press(ng)
+	await _sit_down()
 	await _frames(20)
 	var ask: Node = main.current.get_node_or_null("TutorialAsk")
 	_ok("the first NEW GAME offers Sal's tutorial", ask != null)
@@ -375,6 +380,7 @@ func _run() -> void:
 		var ng2 := _btn(main.current, "NEW GAME")
 		if ng2 != null:
 			await _click(ng2)
+			await _sit_down()
 			await _frames(30)
 		_ok("the offer is not repeated after the tutorial", main.current.get_node_or_null("TutorialAsk") == null)
 	_finish(saved)
@@ -397,3 +403,14 @@ func _finish(saved: Array) -> void:
 	if not fails.is_empty():
 		print("FAILED: ", fails)
 	quit(0 if fails.is_empty() else 1)
+
+
+## PLAY opens the table setup panel: press its "Take a seat" (NewGameButton) to start the game with the preselected table
+func _sit_down() -> void:
+	for i in range(30):
+		await process_frame
+		var sit: Button = main.current.find_child("NewGameButton", true, false) if main.current != null else null
+		if sit != null and sit.is_visible_in_tree():
+			await process_frame
+			sit.pressed.emit()
+			return

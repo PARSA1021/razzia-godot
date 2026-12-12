@@ -49,6 +49,7 @@ The vector icons used in this game are sourced from [game-icons.net](https://gam
 - **Playfair Display**: Designed by Claus Eggers Sørensen, licensed under the SIL Open Font License (OFL 1.1).
 - **Lora**: Designed by Cyreal, licensed under the SIL Open Font License (OFL 1.1).
 - **Hahmlet**: Designed by Min-Jae Lu, licensed under the SIL Open Font License (OFL 1.1).
+- **Nanum Myeongjo ExtraBold** (subset to the 2,350 KS X 1001 syllables, `NanumMyeongjo-ExtraBold-KS.ttf`): © 2010 NHN Corporation, designed by FONTRIX, licensed under the SIL Open Font License (OFL 1.1) — see `assets/fonts/OFL-NanumMyeongjo.txt`. Used for the title screen's Korean serif.
 - **Special Elite**: Designed by Astigmatic, licensed under the Apache License 2.0.
 - **Stint Ultra Expanded**: Designed by Brian J. Bonislawsky (Astigmatic), licensed under the SIL Open Font License (OFL 1.1).
 - **Noto Sans KR**: Designed by Google, licensed under the SIL Open Font License (OFL 1.1).

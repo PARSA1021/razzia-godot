@@ -69,7 +69,7 @@ static var language := "ko"         # "ko" | "en" (ui/i18n.gd). A new player get
 static var player_name := ""        # the human player's name; "" = the default ("나" / "You"), see display_name()
 static var quality_effective := "HIGH"   # 실제로 적용된 프리셋 (저장하지 않음, 매니저가 채움)
 static var last_player_count := 4
-static var last_difficulty := "NORMAL"
+static var last_difficulty := "ADAPTIVE"
 static var last_game_mode := "CLASSIC"
 static var beginner_hints := false  # 초보자 힌트: 승률·기대값·추천 버튼 노출 여부 (기본값: false)
 static var screen_shake := true     # 화면 흔들림 효과 (false = 흔들림 0)
@@ -117,9 +117,9 @@ static func load_settings() -> void:
 		if not quality in ["", "HIGH", "BALANCED", "DECK_40", "BATTERY"]:
 			quality = ""
 		last_player_count = clampi(int(cf.get_value("general", "last_player_count", 4)), 3, 8)
-		last_difficulty = str(cf.get_value("general", "last_difficulty", "NORMAL"))
-		if not last_difficulty in ["EASY", "NORMAL", "HARD"]:
-			last_difficulty = "NORMAL"
+		last_difficulty = str(cf.get_value("general", "last_difficulty", "ADAPTIVE"))
+		if not last_difficulty in ["ADAPTIVE", "EASY", "NORMAL", "HARD"]:
+			last_difficulty = "ADAPTIVE"
 		last_game_mode = str(cf.get_value("general", "last_game_mode", "CLASSIC"))
 		if not last_game_mode in ["CLASSIC", "RELIC"]:
 			last_game_mode = "CLASSIC"

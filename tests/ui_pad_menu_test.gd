@@ -41,7 +41,7 @@ func _down_to(needle: String, n: int = 30) -> bool:
 			continue
 		if needle in b.text:
 			target = b
-		elif needle == "NEW GAME" and (b.name == "NewGameButton" or "QUICK START" in b.text or "빠른 시작" in b.text):
+		elif needle == "NEW GAME" and (b.name == "NewGameButton" or b.name == "PlayButton" or "QUICK START" in b.text or "빠른 시작" in b.text):
 			target = b
 		elif needle == "HOW TO PLAY" and (b.name == "HowToPlayButton" or "게임 방법" in b.text):
 			target = b

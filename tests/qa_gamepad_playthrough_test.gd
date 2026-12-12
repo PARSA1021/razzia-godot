@@ -130,6 +130,10 @@ func _btn(from: Node, needle: String) -> Button:
 		"게임 요약": ["게임 요약", "Game Summary"],
 	}
 	var terms: Array = aliases.get(needle, [needle])
+	if needle == "NEW GAME" and from.find_child("NewGameButton", true, false) == null:
+		var pb := from.find_child("PlayButton", true, false) as Button
+		if pb != null and pb.is_visible_in_tree():
+			return pb                     # PLAY opens the table setup; _sit_down() then presses "Take a seat"
 	for b in from.find_children("*", "Button", true, false):
 		if not (b.is_visible_in_tree() and not b.disabled):
 			continue
@@ -250,6 +254,7 @@ func _run() -> void:
 		return _finish(saved)
 	if not await _pad_to(ng, "menu NEW GAME"):
 		return _finish(saved)
+	await _sit_down_pad()
 	await _frames(40)
 	if imm != null:
 		_ok("input mode is GAMEPAD after controller presses", imm.mode_name() == "GAMEPAD", imm.mode_name())
@@ -499,3 +504,15 @@ func _finish(saved: Array = []) -> void:
 	if not fails.is_empty():
 		print("FAILED: ", fails)
 	quit(0 if fails.is_empty() else 1)
+
+
+## PLAY opens the table setup panel with focus on "Take a seat": one more A starts the game
+func _sit_down_pad() -> void:
+	for i in range(30):
+		await process_frame
+		var sit: Button = main.current.find_child("NewGameButton", true, false) if main.current != null else null
+		if sit != null and sit.is_visible_in_tree():
+			await _frames(4)
+			_ok("the table setup opens with focus on Take a seat", _focus() == sit, str(_focus().name if _focus() != null else "none"))
+			await _pad(JOY_BUTTON_A)
+			return

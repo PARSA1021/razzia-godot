@@ -100,6 +100,10 @@ func _btn(from: Node, needle: String) -> Button:
 		"닫기": ["닫기", "Close"],
 	}
 	var terms: Array = aliases.get(needle, [needle])
+	if needle == "NEW GAME" and from.find_child("NewGameButton", true, false) == null:
+		var pb := from.find_child("PlayButton", true, false) as Button
+		if pb != null and pb.is_visible_in_tree():
+			return pb                     # PLAY opens the table setup; _sit_down() then presses "Take a seat"
 	for b in from.find_children("*", "Button", true, false):
 		if not (b.is_visible_in_tree() and not b.disabled):
 			continue
@@ -172,6 +176,7 @@ func _run() -> void:
 
 	# ---- 2) start a game with a real click
 	await _click(_center(start))
+	await _sit_down()
 	await _frames(40)
 	var game = main.current
 	_ok("new game starts a game screen", game != null and game.get("state") != null and not game.state.is_empty())
@@ -390,6 +395,7 @@ func _run() -> void:
 		var s2 := _btn(main.current, "NEW GAME")
 		if s2 != null:
 			await _click(_center(s2))
+			await _sit_down()
 			await _frames(60)
 			var g2 = main.current
 			_ok("a second game starts cleanly after the first", g2.get("state") != null and not g2.state.is_empty() and int(g2.state["round"]) == 1, str(g2.state.get("round")))
@@ -405,3 +411,14 @@ func _finish() -> void:
 	if not fails.is_empty():
 		print("FAILED: ", fails)
 	quit(0 if fails.is_empty() else 1)
+
+
+## PLAY opens the table setup panel: press its "Take a seat" (NewGameButton) to start the game with the preselected table
+func _sit_down() -> void:
+	for i in range(30):
+		await process_frame
+		var sit: Button = main.current.find_child("NewGameButton", true, false) if main.current != null else null
+		if sit != null and sit.is_visible_in_tree():
+			await process_frame
+			sit.pressed.emit()
+			return

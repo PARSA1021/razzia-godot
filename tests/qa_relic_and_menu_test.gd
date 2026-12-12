@@ -74,29 +74,28 @@ func _run() -> void:
 	root.add_child(main)
 	await _frames(20)
 
-	# 1. Open and close CustomGameModal twice (regression check: _custom_card must not be freed)
+	# 1. PLAY opens the table setup; it closes by its button and by Esc, and reopens intact (seats, styles, start)
 	var menu: Control = main.current
-	var custom_btn: Button = menu.find_child("CustomGameButton", true, false)
-	await _click(custom_btn)
+	var play_btn: Button = menu.find_child("PlayButton", true, false)
+	await _click(play_btn)
 	await _frames(8)
-	_ok("CustomGameModal opens on 1st click", menu.has_node("CustomGameModal"))
+	_ok("TableSetupModal opens from PLAY", menu.has_node("TableSetupModal"))
 	var close_btn: Button = null
-	for b in menu.get_node("CustomGameModal").find_children("*", "Button", true, false):
-		if "닫기" in b.text:
+	for b in menu.get_node("TableSetupModal").find_children("*", "Button", true, false):
+		if b.text == "닫기":
 			close_btn = b
 	await _click(close_btn)
 	await _frames(8)
-	_ok("CustomGameModal closes cleanly", not menu.has_node("CustomGameModal"))
-	await _click(custom_btn)
+	_ok("TableSetupModal closes cleanly", not menu.has_node("TableSetupModal"))
+	await _click(play_btn)
 	await _frames(8)
-	_ok("CustomGameModal reopens cleanly with intact card", menu.has_node("CustomGameModal") and menu.find_child("CustomStartButton", true, false) != null)
-	# Close via Esc
+	_ok("TableSetupModal reopens with seats 3-8, two styles and a start button", menu.has_node("TableSetupModal") and menu.find_child("Seats8", true, false) != null and menu.find_child("StyleRELIC", true, false) != null and menu.find_child("NewGameButton", true, false) != null)
 	var esc := InputEventKey.new()
 	esc.keycode = KEY_ESCAPE
 	esc.pressed = true
 	Input.parse_input_event(esc)
 	await _frames(8)
-	_ok("CustomGameModal closes via Esc", not menu.has_node("CustomGameModal"))
+	_ok("TableSetupModal closes via Esc", not menu.has_node("TableSetupModal"))
 
 	# 2. SettingsModal: circus theme removed, noir fixed, modal stays clickable after menu rebuild
 	var set_btn: Button = menu.find_child("SettingsButton", true, false)
@@ -117,10 +116,14 @@ func _run() -> void:
 	await _frames(8)
 	_ok("SettingsClose click works after menu rebuild (not blocked by MenuFit)", not menu.has_node("SettingsModal"))
 
-	# 3. 1-Click SyndicateButton -> Relic Mode -> StarterRelicModal -> Round 1 -> BlackMarketPanel -> Round 2
-	var synd_btn: Button = menu.find_child("SyndicateButton", true, false)
-	_ok("SyndicateButton exists on Main Menu", synd_btn != null and synd_btn.is_visible_in_tree())
-	await _click(synd_btn)
+	# 3. PLAY -> Syndicate Run -> Take a seat -> Relic Mode -> StarterRelicModal -> Round 1 -> BlackMarketPanel -> Round 2
+	await _click(menu.find_child("PlayButton", true, false))
+	await _frames(8)
+	var synd_card: Button = menu.find_child("StyleRELIC", true, false)
+	_ok("the Syndicate Run style is offered in the table setup", synd_card != null and synd_card.is_visible_in_tree())
+	await _click(synd_card)
+	await _frames(6)
+	await _click(menu.find_child("NewGameButton", true, false))
 	await _frames(25)
 
 	var game: Control = main.current

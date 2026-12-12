@@ -41,6 +41,10 @@ func _frames(n: int) -> void:
 func _btn(from: Node, needle: String) -> Button:
 	if from == null:
 		return null
+	if needle == "NEW GAME" and from.find_child("NewGameButton", true, false) == null:
+		var pb := from.find_child("PlayButton", true, false) as Button
+		if pb != null and pb.is_visible_in_tree():
+			return pb                     # PLAY opens the table setup; _sit_down() then presses "Take a seat"
 	for b in from.find_children("*", "Button", true, false):
 		if not b.is_visible_in_tree() or b.disabled:
 			continue
@@ -167,7 +171,8 @@ func _run() -> void:
 	await _frames(4)
 	# tutorial offer
 	Settings.tutorial_done = false
-	await _press(main.current.find_child("NewGameButton", true, false))
+	await _press(_btn(main.current, "NEW GAME"))
+	await _sit_down()
 	await _frames(6)
 	left = _korean("tutorial offer")
 	_ok("C the tutorial offer: no Korean", main.current.has_node("TutorialAsk") and left.is_empty(), str(left))
@@ -181,6 +186,8 @@ func _run() -> void:
 	_ok("D at most %d characters" % Settings.NAME_MAX, Settings.clean_name("ABCDEFGHIJKLMNOPQRST").length() == Settings.NAME_MAX)
 	_ok("D line breaks, tabs and brackets cannot get in", Settings.clean_name("a\nb\tc[b]x{y}") == "a b c b x y", Settings.clean_name("a\nb\tc[b]x{y}"))
 	_ok("D Korean and symbols are kept", Settings.clean_name("김철수 ♠#1") == "김철수 ♠#1")
+	if main.current.find_child("NameEdit", true, false) == null:
+		main.current._show_table_setup()          # the name lives in the table setup panel
 	var ne: LineEdit = main.current.find_child("NameEdit", true, false)
 	_ok("D the setup card has a name field limited to %d characters" % Settings.NAME_MAX, ne != null and ne.max_length == Settings.NAME_MAX)
 	if ne != null:
@@ -245,7 +252,8 @@ func _run() -> void:
 	await _frames(8)
 	main.current.save_slot = 1
 	main.current._refresh_slot_hint()
-	await _press(main.current.find_child("NewGameButton", true, false))
+	await _press(_btn(main.current, "NEW GAME"))
+	await _sit_down()
 	await _frames(4)
 	_ok("E starting over a used slot asks first", main.current.has_node("OverwriteAsk"))
 	left = _korean("overwrite question")
@@ -253,7 +261,8 @@ func _run() -> void:
 	await _press(main.current.get_node("OverwriteAsk").find_child("OverwriteCancel", true, false))     # found by name: it reads "Cancel" in English
 	await _frames(4)
 	_ok("E cancel keeps slot 1", SaveStore.slot_info(1)["round"] == 3 and not main.current.has_node("OverwriteAsk"))
-	await _press(main.current.find_child("NewGameButton", true, false))
+	await _press(_btn(main.current, "NEW GAME"))
+	await _sit_down()
 	await _frames(4)
 	await _press(main.current.find_child("OverwriteOk", true, false))
 	await _frames(40)
@@ -374,3 +383,14 @@ func _finish() -> void:
 	if not fails.is_empty():
 		print("FAILED: ", fails)
 	quit(0 if fails.is_empty() else 1)
+
+
+## PLAY opens the table setup panel: press its "Take a seat" (NewGameButton) to start the game with the preselected table
+func _sit_down() -> void:
+	for i in range(30):
+		await process_frame
+		var sit: Button = main.current.find_child("NewGameButton", true, false) if main.current != null else null
+		if sit != null and sit.is_visible_in_tree():
+			await process_frame
+			sit.pressed.emit()
+			return

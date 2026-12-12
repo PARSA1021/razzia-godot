@@ -219,6 +219,8 @@ static func font(kind: String, weight: int = 600) -> Font:
 		"ui": pret_path,
 		"dialogue": "res://assets/fonts/Lora.ttf",
 		"story": "res://assets/fonts/Lora.ttf",
+		"poster": "res://assets/fonts/PlayfairDisplay.ttf",
+		"serif": "res://assets/fonts/NanumMyeongjo-ExtraBold-KS.ttf",
 	}
 	var base := _load_font_file(paths.get(kind, pret_path))
 	var f: Font
@@ -248,6 +250,22 @@ static func font(kind: String, weight: int = 600) -> Font:
 			var kr := _load_font_file(pret_path)
 			if kr != null:
 				fv.fallbacks = [kr]
+		elif kind in ["serif", "poster"]:
+			# the main menu's film-title voice: Playfair Display (Latin, variable weight) and Nanum Myeongjo ExtraBold
+			# (Hangul, the 2,350 KS X 1001 syllables), both OFL; Hahmlet then Pretendard catch anything rarer
+			var my := _load_font_file("res://assets/fonts/NanumMyeongjo-ExtraBold-KS.ttf")
+			var hh := _load_font_file("res://assets/fonts/Hahmlet.ttf")
+			var kr2 := _load_font_file(pret_path)
+			var fb2: Array[Font] = []
+			if kind == "poster" and my != null:
+				fb2.append(my)
+			if hh != null:
+				fb2.append(hh)
+			if kr2 != null:
+				fb2.append(kr2)
+			fv.fallbacks = fb2
+			if kind == "poster":
+				fv.variation_opentype = {_tag("wght"): weight}
 		f = fv
 	_fonts[key] = f
 	return f
