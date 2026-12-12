@@ -190,7 +190,7 @@ func _play_event(ev: Dictionary) -> void:
 				bar_views[bt_bar].set_boss_target(bt_boss, bt_bounty)
 				if not Settings.reduce_motion:
 					bar_views[bt_bar].pulse(0.55)
-			_toast(tr("[보스 예고] %s · %s 표적 · 저지 시 +%s") % [bt_boss, T.bar_name(bt_bar), T.money(bt_bounty)], 3.0)
+			_toast(tr("[보스 예고] %s 님이 반드시 %s에 와요 · 결투나 단속으로 꺾으면 +%s, 다음 라운드 반칙 차단") % [bt_boss, T.bar_name(bt_bar), T.money(bt_bounty)], 3.4)
 		"BOSS_COUNTERED":
 			var cw_id: String = str(ev.get("winnerId", ""))
 			var cb_bar: String = str(ev.get("barId", ""))
@@ -360,15 +360,13 @@ func _play_event(ev: Dictionary) -> void:
 				_toast(tr("부패한 경관 · 뇌물 +%s") % T.money(r_amt), 2.2, r_amt)
 			elif rid == "headline" and _is_me(r_pid) and r_amt > 0:
 				_toast(tr("시카고 호외 보너스 +%s") % T.money(r_amt), 2.2, r_amt)
-			elif rid == "char_passive" and r_amt > 0:
-				_toast("%s +%s" % [_relic_source_name(rid, r_pid), T.money(r_amt)], 1.8)
 			elif _is_me(r_pid):
 				var r_title: String = RelicManager.display_name(rid)
 				if r_amt >= 1000:
 					# income paid before the round starts is not part of any round's result board: say so
 					_toast(("%s +%s" % [r_title, T.money(r_amt)]) + (tr(" · 라운드 시작 보너스") if _between_rounds else ""), 2.2, r_amt)
 				elif rid == "loaded_dice":
-					_toast("%s · %d → 3" % [r_title, r_amt], 1.8)
+					_toast("%s · %d → %d" % [r_title, r_amt, RelicManager.LOADED_DICE_FLOOR], 1.8)
 				elif rid == "lucky_coin":
 					_toast("%s · +1" % r_title, 1.8)
 				elif rid == "blood_pact" and r_det == "STACK_GAINED":
@@ -910,9 +908,4 @@ func _relic_source_name(rid: String, pid: String) -> String:
 			return tr("보스 현상금")
 		"boss":
 			return tr("보스 판돈")
-		"char_passive":
-			var nm := _nm(pid)
-			var cp: Dictionary = RelicManager.CHAR_PASSIVES.get(str(names.get(pid, nm)), RelicManager.CHAR_PASSIVES.get(nm, {}))
-			var pn: String = tr(str(cp.get("name_ko", "")))
-			return ("%s · %s" % [nm, pn]) if pn != "" else nm
 	return tr("유물")

@@ -1,0 +1,17 @@
+# -*- coding: utf-8 -*-
+# v14 Phase 2: heat ladder, boss promise, contraband, recommended table sizes
+T = {
+    "라이벌의 협상이 날카로워져요": "Rivals bargain like experts",
+    "암시장 진열이 3칸으로 줄어요": "The Black Market shows only 3 relics",
+    "보스 결투 점수 +1 · 반칙 위력 ×1.5": "Boss duel score +1 · tricks ×1.5",
+    "라이벌 전원이 고수처럼 판단해요": "Every rival thinks like an expert",
+    "보스 결투 점수 +2 · 반칙 위력 ×2": "Boss duel score +2 · tricks ×2",
+    "유물 결투 보너스 합계 최대 +3": "Relic duel bonuses: +3 max in total",
+    "이번 라운드 공작 완료": "One job per round: done",
+    "[보스 예고] %s 님이 반드시 %s에 와요 · 결투나 단속으로 꺾으면 +%s, 다음 라운드 반칙 차단": "[Boss] %s WILL be at %s · beat them in a duel or raid for +%s and no cheating next round",
+    "권장": "Best",
+    "파티": "Party",
+    "술집 4곳 · 권장 인원 · 한 수 한 수가 결과를 크게 바꾸는 테이블": "4 venues · recommended · every move swings the game",
+    "술집 6곳 · 권장 인원 · 눈치싸움과 결투가 균형 잡힌 정통 테이블": "6 venues · recommended · mind games and duels in balance",
+    "술집 6곳 · 파티 테이블 · 사람이 많아 결과에 운의 비중이 커요": "6 venues · party table · with this many players, luck weighs more",
+}

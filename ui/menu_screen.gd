@@ -361,7 +361,7 @@ func _show_table_setup() -> void:
 	var seats := HBoxContainer.new()
 	seats.add_theme_constant_override("separation", 8)
 	_seat_btns = []
-	var seat_note := {3: T.t("빠른 판"), 4: T.t("추천"), 5: T.t("정통"), 6: T.t("치열함"), 7: T.t("대혼전"), 8: T.t("만석")}
+	var seat_note := {3: T.t("권장"), 4: T.t("권장"), 5: T.t("권장"), 6: T.t("파티"), 7: T.t("파티"), 8: T.t("파티")}
 	for n in range(3, 9):
 		var sb := _choice_button("%d" % n, str(seat_note[n]), 30)
 		sb.name = "Seats%d" % n
@@ -686,12 +686,13 @@ func _refresh() -> void:
 			who.append(T.AI_NAMES[i % T.AI_NAMES.size()])
 		_roster_lbl.text = " · ".join(who)
 	if _rule_hint != null and is_instance_valid(_rule_hint):
+		# v14: 3-5 is the recommended table (AI simulations show decisions still decide games there); 6-8 is a party table
 		if player_count == 3:
-			_rule_hint.text = T.t("술집 4곳 · 약 5분 만에 끝나는 속도감 있는 한 판")
-		elif player_count <= 6:
-			_rule_hint.text = T.t("술집 6곳 · 눈치싸움과 결투가 균형 잡힌 정통 테이블")
+			_rule_hint.text = T.t("술집 4곳 · 권장 인원 · 한 수 한 수가 결과를 크게 바꾸는 테이블")
+		elif player_count <= 5:
+			_rule_hint.text = T.t("술집 6곳 · 권장 인원 · 눈치싸움과 결투가 균형 잡힌 정통 테이블")
 		else:
-			_rule_hint.text = T.t("술집 6곳 · 전 좌석이 가득 차는 대혼전 마피아 테이블")
+			_rule_hint.text = T.t("술집 6곳 · 파티 테이블 · 사람이 많아 결과에 운의 비중이 커요")
 
 
 func _config() -> Dictionary:

@@ -119,7 +119,7 @@ func _initialize() -> void:
 	s = _game(["syndicate_crest", "lucky_coin", "loaded_dice", "bribed_judge", "hot_hand"])
 	g0 = int(Eng.get_player(s, "P1")["money"])
 	RM.handle_round_start(s)
-	_ok("Crest: 5 relics pay the $3,000 cap", int(Eng.get_player(s, "P1")["money"]) - g0 == 3000 + RM.SET_SYNERGY_CASH * int(RM.has_set_bonus(s, "P1", "SYNERGY")))
+	_ok("Crest: 5 relics pay the $3,000 cap", int(Eng.get_player(s, "P1")["money"]) - g0 == 3000)
 	s = _game(["corrupt_chief"])
 	g0 = int(Eng.get_player(s, "P1")["money"])
 	RM.handle_raid_success(s, s["bars"][0], ["P1"], ["P2", "P3"])

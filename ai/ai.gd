@@ -115,9 +115,20 @@ static func _board_context(view: Dictionary) -> Dictionary:
 	}
 
 
-static func _cfg_for(view: Dictionary) -> Dictionary:
+## The level a seat thinks at: Heat 8+ makes every rival think like HARD (skill, not hidden bonuses).
+## `for_nego`: from Heat 2 rivals already bargain like HARD.
+static func eff_difficulty(view: Dictionary, for_nego: bool = false) -> String:
 	var me: Dictionary = view.get("yourProfile", {})
 	var dname: String = str(me.get("aiDifficulty", "NORMAL")) if me.get("aiDifficulty", null) != null else "NORMAL"
+	var asc := int(view.get("ascension", 0))
+	if view.has("relics") and (asc >= 8 or (for_nego and asc >= 2)):
+		return "HARD"
+	return dname
+
+
+static func _cfg_for(view: Dictionary) -> Dictionary:
+	var me: Dictionary = view.get("yourProfile", {})
+	var dname: String = eff_difficulty(view)
 	var pname: String = str(me.get("personality", "CONSERVATIVE")) if me.get("personality", null) != null else "CONSERVATIVE"
 	var d: Dictionary = DIFFICULTY.get(dname, DIFFICULTY["NORMAL"])
 	var per: Dictionary = PERSONALITY.get(pname, PERSONALITY["CONSERVATIVE"])
@@ -361,7 +372,24 @@ static func _pick_best(list: Array, noise: float, rng: Dictionary) -> Dictionary
 	return best
 
 
+## v14: a boss keeps its telegraph promise (it plays a gambler card at its announced venue when it holds one).
+static func _boss_promise_card(view: Dictionary) -> String:
+	var boss = view.get("boss", null)
+	if not (boss is Dictionary) or str(boss.get("id", "")) != str(view.get("you", "")) or str(boss.get("targetBarId", "")) == "":
+		return ""
+	var best := ""
+	var best_sym := -1
+	for c in view.get("hand", []):
+		if str(c.get("type", "")) == "ZOCKER" and str(c.get("barId", "")) == str(boss["targetBarId"]) and int(c.get("dieSymbol", 0)) > best_sym:
+			best_sym = int(c["dieSymbol"])
+			best = str(c["id"])
+	return best
+
+
 static func choose_card(view: Dictionary, rng: Dictionary) -> String:
+	var promised := _boss_promise_card(view)
+	if promised != "":
+		return promised
 	var cfg := _cfg_for(view)
 	return _pick_best(_card_values(view, cfg, null, 0), cfg["noise"], rng)["card"]["id"]
 
@@ -458,13 +486,13 @@ static func _model_proposal(view: Dictionary, rng: Dictionary, cfg: Dictionary) 
 		if id != me:
 			others.append(id)
 	var me_p: Dictionary = view.get("yourProfile", {})
-	var dname := str(me_p.get("aiDifficulty", "NORMAL")) if me_p.get("aiDifficulty", null) != null else "NORMAL"
+	var dname := eff_difficulty(view, true)
 	var pname := str(me_p.get("personality", "CONSERVATIVE")) if me_p.get("personality", null) != null else "CONSERVATIVE"
 	var sigma: float = float(NegoModel.SIGMA.get(dname, 0.12))
 	var self_m: float = NegoModel.responder_m(dname, pname, 0.0, standing_shift_for(view, me, prize))
 	var tmem = view.get("tableMemory", {})
 	var n_c: int = neg["claimantIds"].size()
-	var scale: float = 1.0 if n_c == 2 else (0.8 if n_c == 3 else maxf(0.35, 2.4 / float(n_c)))
+	var scale := 1.0          # each refusal is a 1-on-1 duel for what is left (see respond_to_proposal)
 	# start from a fair split, then improve each offer once against the others (two passes are plenty)
 	var offers := {}
 	for o in others:
@@ -630,12 +658,12 @@ static func respond_to_proposal(view: Dictionary, rng: Dictionary) -> String:
 		return "ACCEPT" if float(offer) + deal_bonus + jitter >= duel_ev * cfg["accept"] else "DUEL"
 	# v13 tactical responder: compare the sure offer with the duel's certainty equivalent (ai/nego_model.gd)
 	var me_p: Dictionary = view.get("yourProfile", {})
-	var dname := str(me_p.get("aiDifficulty", "NORMAL")) if me_p.get("aiDifficulty", null) != null else "NORMAL"
+	var dname := eff_difficulty(view, true)
 	var pname := str(me_p.get("personality", "CONSERVATIVE")) if me_p.get("personality", null) != null else "CONSERVATIVE"
 	var cb: Dictionary = CHARACTER_BIAS.get(_my_name(view), {})
 	var m := NegoModel.responder_m(dname, pname, float(cb.get("accept", 0.0)) * w, standing_shift_for(view, me, prize))
-	var n_c: int = neg["claimantIds"].size()
-	duel_ev *= 1.0 if n_c == 2 else (0.8 if n_c == 3 else maxf(0.35, 2.4 / float(n_c)))      # same view of a crowded duel as the proposer
+	# no crowd discount here: if this seat alone refuses while the others take their offers, it duels the proposer 1-on-1
+	# for what is left (v13 discounted crowded duels and let lowball proposers exploit big tables - fixed in v14)
 	if dname != "HARD":
 		jitter = (Rng.rng_float(rng) - 0.5) * 0.08 * duel_ev          # a little human doubt; HARD is exact
 	return "ACCEPT" if float(offer) + deal_bonus + jitter >= duel_ev * m else "DUEL"

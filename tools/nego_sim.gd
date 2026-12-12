@@ -18,6 +18,7 @@ func _initialize() -> void:
 	var games := 300
 	var relic := false
 	var diffs: Array = []
+	var plain := false          # plain=1: unnamed seats (no character tactics), like the JS reference AI
 	for a in OS.get_cmdline_user_args():
 		var kv: PackedStringArray = a.split("=")
 		match kv[0]:
@@ -25,6 +26,7 @@ func _initialize() -> void:
 			"games": games = int(kv[1])
 			"relic": relic = kv[1] in ["1", "true"]
 			"diffs": diffs = Array(kv[1].split(","))
+			"plain": plain = kv[1] in ["1", "true"]
 	if diffs.is_empty():
 		for i in range(n):
 			diffs.append("NORMAL")
@@ -50,7 +52,7 @@ func _initialize() -> void:
 	for g in range(games):
 		var names: Array = ["P"]
 		for i in range(n - 1):
-			names.append(T.AI_NAMES[(g + i) % T.AI_NAMES.size()])
+			names.append(("AI %d" % (i + 2)) if plain else T.AI_NAMES[(g + i) % T.AI_NAMES.size()])
 		var cfg := {"playerCount": n, "seed": 70000 + g, "humanPlayerId": null, "names": names, "aiDifficulty": "NORMAL"}
 		if relic:
 			cfg["relics"] = []

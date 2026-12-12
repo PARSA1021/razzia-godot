@@ -45,6 +45,7 @@ run ai_levels 900 X=1 -- "${H[@]}" --script res://tests/ai_levels_test.gd
 run relic_system 300 X=1 -- "${H[@]}" --script res://tests/relic_system_test.gd
 run relic_v12 300 X=1 -- "${H[@]}" --script res://tests/relic_v12_test.gd
 run nego_model 600 X=1 -- "${H[@]}" --script res://tests/nego_model_test.gd
+run relic_cleanup 600 X=1 -- "${H[@]}" --script res://tests/relic_mode_cleanup_test.gd
 run black_market 300 X=1 -- "${H[@]}" --script res://tests/black_market_test.gd
 echo "== core UI"
 for t in ui_pause_test ui_venue_info_test ui_extra_money_census_test ui_scene_story_test voice_test ui_dialogue_test ui_coach_test ui_duel_flow_test i18n_slots_test audio_cue_test ui_character_alive_test ui_ux_audit_test; do

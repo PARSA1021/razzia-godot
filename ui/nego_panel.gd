@@ -1833,8 +1833,6 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 				samples = int(tm[o].get("duelCalls", 0)) + int(tm[o].get("accepts", 0))
 				dr = float(tm[o].get("duelCallRate", 0.0))
 			var dv := p_o * (float(contested_prize) + AI.duel_bonus_cash(view, o, me, prize))
-			var n_cl: int = others.size() + 1
-			dv *= 1.0 if n_cl == 2 else (0.8 if n_cl == 3 else maxf(0.35, 2.4 / float(n_cl)))
 			var m_est := NegoModel.estimate_m(pers, dr, samples, AI.standing_shift_for(view, o, contested_prize))
 			var chance := NegoModel.accept_chance(a, dv, m_est, float(NegoModel.SIGMA["NORMAL"]))
 			var tier := NegoModel.tier(chance)

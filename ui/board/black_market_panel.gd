@@ -229,27 +229,9 @@ func _rebuild_set_strip() -> void:
 		return
 	for c in _set_strip.get_children():
 		c.queue_free()
-	var counts := RelicManager.get_category_counts(state, human_id)
-	var use_en := (Settings.language == "en")
-	var cat_icons := {"DUEL": "cat_duel", "ECONOMY": "cat_economy", "SYNERGY": "cat_synergy"}
-	for cat in ["DUEL", "ECONOMY", "SYNERGY"]:
-		var def: Dictionary = RelicManager.SET_RESONANCE[cat]
-		var cur: int = int(counts.get(cat, 0))
-		var need: int = int(def["need"])
-		var active: bool = cur >= need
-		var nm: String = str(def["name_en" if use_en else "name_ko"])
-		var desc: String = str(def["desc_en" if use_en else "desc_ko"])
-		var txt := ("%s (%d/%d) · %s" % [nm, cur, need, desc]) if active else ("%s %d/%d" % [nm, cur, need])
-		var bg := Color("1f190f") if active else Color("141210")
-		var bd := T.GOLD if active else T.FRAME_MUTED
-		var fg := T.GOLD if active else T.TEXT_DIM
-		var b := UIBadge.make_status(txt, str(cat_icons.get(cat, "")), bg, bd, fg, u * 0.92)
-		b.tooltip_text = desc
-		_set_strip.add_child(b)
-	if RelicManager.is_underdog_shop(state, human_id):
-		var ud := UIBadge.make_status(tr("뒷골목 역전 특가 -35%"), "status_event", Color("261412"), Color("ff9e66"), Color("ffd4a8"), u * 0.92)
-		ud.tooltip_text = tr("하위권 역전 기회: 암시장 상품 1종 35% 할인")
-		_set_strip.add_child(ud)
+	# v14: set resonance and the underdog deal are retired; the strip names the one rule that still spans relics
+	var cap := UIBadge.make_status(tr("유물 결투 보너스 합계 최대 +3"), "cat_duel", Color("141210"), T.FRAME_MUTED, T.TEXT_DIM, u * 0.92)
+	_set_strip.add_child(cap)
 
 
 func _rebuild_cards() -> void:
@@ -344,10 +326,6 @@ func _build_relic_card(item: Dictionary) -> Control:
 		var syn_line := ""
 		if not partner_names.is_empty():
 			syn_line = tr("연계: %s") % ", ".join(partner_names)
-		elif completes_set:
-			var cat_k := str(item.get("type", "ECONOMY")).to_upper()
-			var sdef: Dictionary = RelicManager.SET_RESONANCE.get(cat_k, {})
-			syn_line = str(sdef.get("desc_en" if Settings.language == "en" else "desc_ko", ""))
 		if syn_line != "":
 			var sl := W.label(KoreanWrap.wrap_text(syn_line), int(round(maxf(12.0, 12.0 * u))), Color("e6d4ff") if not completes_set else T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
 			sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -469,7 +447,8 @@ func _rebuild_contraband() -> void:
 		dl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		vb.add_child(dl)
 
-		var b_lbl := tr("완료") if used else (T.money(price) if can_use else (tr("자금 부족 −%s") % T.money(maxi(0, price - cur_m)) if cur_m < price else tr("대상 없음")))
+		var used_other: bool = bool(srv.get("usedOther", false))
+		var b_lbl := tr("완료") if used else (T.money(price) if can_use else (tr("이번 라운드 공작 완료") if used_other else (tr("자금 부족 −%s") % T.money(maxi(0, price - cur_m)) if cur_m < price else tr("대상 없음"))))
 		var btn := W.button(b_lbl, "secondary", int(round(maxf(12.0, 13.0 * u))), Vector2(0, 44.0))
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.disabled = not can_use

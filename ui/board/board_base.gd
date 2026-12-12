@@ -398,12 +398,6 @@ func _update_hud() -> void:
 					for rid_v in raw_rels:
 						rnames.append(RelicManager.display_name(str(rid_v)))
 					tip_lines.append("%s: %s" % [tr("보유 유물"), ", ".join(rnames)])
-				var sets: Array = RelicManager.get_active_sets(state, pid)
-				if not sets.is_empty():
-					var snames: Array = []
-					for st_s in sets:
-						snames.append(str(st_s.get("name_en" if Settings.language == "en" else "name_ko", "")))
-					tip_lines.append("%s: %s" % [tr("세트 공명"), ", ".join(snames)])
 				c.tooltip_text = "\n".join(tip_lines)
 		else:
 			c.vendetta = false

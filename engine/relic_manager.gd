@@ -45,15 +45,12 @@ const BAR_MONEY_STEP := 5000          # must match Engine.MONEY_STEP
 const DIRTY_COP_RATE := 0.25
 const DIRTY_COP_CAP := 20000
 const LOADED_DICE_FLOOR := 4          # rolls of 1-2 become this
-const SET_SYNERGY_CASH := 1500
 const LAST_CALL_CASH := 15000         # added to every venue in the final round
 const COMEBACK_MIN_STREAK := 2        # empty-handed rounds before the comeback bonus arms
 const COMEBACK_PER_ROUND := 5000      # paid per empty round once you finally earn money
 const COMEBACK_CAP := 20000
 const FORGED_WARRANT_CASH := 10000    # paid once when the forger lands a raid with the forged card
 const STREET_TIP_STREAK := 2          # empty-handed rounds before a free informant tip arrives
-const CROWDED_TABLE := 6              # at this many players duel losers get a small payout
-const CROWDED_DUEL_CONSOLATION := 5000
 const JUDGE_TIE_CASH := 10000         # Bribed Judge: paid when a tie is won
 const BOSS_TAKEDOWN_CASH := 10000     # beating the boss away from the telegraphed venue
 
@@ -75,16 +72,8 @@ const CONTRABAND_SERVICES := {
 		"desc_ko": "가장 약한 도박꾼 카드를 경찰 단속(눈 4+)으로 위조. 그 카드로 단속에 성공하면 +$10,000",
 		"desc_en": "Forge your weakest Gambler into a Police Raid (4+). Land that raid for +$10,000",
 	},
-	"mulligan_2": {
-		"id": "mulligan_2",
-		"price": 4000,
-		"name_ko": "밀수 손패 교체",
-		"name_en": "Back-Alley Swap",
-		"desc_ko": "손패의 가장 낮은 카드 2장을 버리고 덱에서 새로 2장 뽑기",
-		"desc_en": "Discard your 2 lowest cards and draw 2 fresh cards from the deck",
-	},
 }
-const CONTRABAND_ORDER := ["forge_pip", "forge_raid", "mulligan_2"]
+const CONTRABAND_ORDER := ["forge_pip", "forge_raid"]          # v14: Back-Alley Swap retired (same job as the engraving)
 
 
 const RELICS := {
@@ -344,16 +333,6 @@ const HEADLINES := {
 const HEADLINE_ORDER := ["PROHIBITION_CRACKDOWN", "JAZZ_GALA", "BLACKOUT_REVERSE", "HIGH_STAKES_NIGHT", "SOLO_RUSH", "TAX_THE_BOSS"]
 
 ## Character signature passives (active in Relic/Syndicate Mode for living rivals)
-const CHAR_PASSIVES := {
-	"Vito": {"name_ko": "대부의 위엄", "desc_ko": "경찰 단속 성공 시 보호비 +$5,000"},
-	"Lola": {"name_ko": "여우의 도주", "desc_ko": "경찰 단속에 걸려도 밀수 자금 +$5,000 회수"},
-	"Mack": {"name_ko": "집행자의 일격", "desc_ko": "결투 주사위 6이 나오면 추가 상금 +$10,000"},
-	"Dutch": {"name_ko": "밀수업자의 몫", "desc_ko": "딜러 라운드 시작 시 커미션 +$5,000"},
-	"Rosie": {"name_ko": "거리의 정보통", "desc_ko": "단독 점유 시 정보 수당 +$5,000"},
-	"Sal": {"name_ko": "뒷골목 중개인", "desc_ko": "협상 합의 성사 시 중개료 +$5,000"},
-	"Nico": {"name_ko": "도박사의 기세", "desc_ko": "결투 승리 시 연승 팁 +$5,000"},
-}
-
 const STARTER_RELICS := ["lucky_coin", "protection_racket", "informant"]
 const REROLL_PRICE := 5000
 const VENDETTA_BOUNTY := 10000
@@ -388,17 +367,18 @@ const ACT_INFO := {
 	2: {"title_ko": "제2막 · 시카고 루프", "title_en": "ACT II · THE LOOP", "desc_ko": "판돈이 커져요. 암시장 공작으로 손패를 키우세요.", "desc_en": "Stakes escalate. Upgrade your hand at the Black Market."},
 	3: {"title_ko": "제3막 · 보스의 밤", "title_en": "ACT III · BOSS NIGHT", "desc_ko": "보스가 반칙을 쓰기 시작해요! 되받아치고 현상금을 챙기세요.", "desc_en": "The Boss starts cheating! Counter-strike for huge bounties."},
 }
+## v14: each step changes how the night plays, not only a number (rule / rivals / market / boss alternate).
 const ASCENSION_INFO := [
 	{"ko": "보스가 2막부터 반칙을 써요", "en": "Boss cheats starting in Act II"},
-	{"ko": "보스 결투 점수 +1", "en": "Boss duel score +1"},
-	{"ko": "밀수 공작 가격 +25%", "en": "Contraband service prices +25%"},
-	{"ko": "보스 반칙 위력 ×1.5", "en": "Boss tricks ×1.5 stronger"},
+	{"ko": "라이벌의 협상이 날카로워져요", "en": "Rivals bargain like experts"},
+	{"ko": "암시장 진열이 3칸으로 줄어요", "en": "The Black Market shows only 3 relics"},
+	{"ko": "보스 결투 점수 +1 · 반칙 위력 ×1.5", "en": "Boss duel score +1 · tricks ×1.5"},
 	{"ko": "보스가 $10,000를 쥐고 시작", "en": "Boss starts with +$10,000"},
 	{"ko": "보스가 1막부터 반칙을 써요", "en": "Boss cheats starting in Act I"},
 	{"ko": "시카고 호외가 매 라운드 발행", "en": "Chicago Extra every round"},
-	{"ko": "보스 결투 점수 +2", "en": "Boss duel score +2"},
+	{"ko": "라이벌 전원이 고수처럼 판단해요", "en": "Every rival thinks like an expert"},
 	{"ko": "보스가 반칙 두 가지를 한꺼번에 써요", "en": "Boss fires 2 tricks per round"},
-	{"ko": "보스 반칙 위력 ×2", "en": "Boss tricks ×2 stronger"},
+	{"ko": "보스 결투 점수 +2 · 반칙 위력 ×2", "en": "Boss duel score +2 · tricks ×2"},
 ]
 
 
@@ -407,9 +387,12 @@ static func ascension_params(level: int) -> Dictionary:
 	return {
 		"level": l,
 		"trick_start_act": 1 if l >= 6 else (2 if l >= 1 else 3),
-		"duel_bonus": 2 if l >= 8 else (1 if l >= 2 else 0),
-		"contraband_mult": 1.25 if l >= 3 else 1.0,
+		"duel_bonus": 2 if l >= 10 else (1 if l >= 4 else 0),
+		"contraband_mult": 1.0,
 		"strength": 2.0 if l >= 10 else (1.5 if l >= 4 else 1.0),
+		"nego_sharp": l >= 2,
+		"shelf": 3 if l >= 3 else 4,
+		"rivals_hard": l >= 8,
 		"boss_cash": 10000 if l >= 5 else 0,
 		"headline_all": l >= 7,
 		"tricks": 2 if l >= 9 else 1,
@@ -558,9 +541,19 @@ static func _apply_boss_trick(s: Dictionary, boss_pid: String, kind: String, str
 
 
 static func _pick_boss_target_bar(s: Dictionary, rnd: int) -> String:
+	# v14: the boss only telegraphs a venue it holds a gambler card for, and its AI then plays there (ai.gd choose_card):
+	# the telegraph is a promise, so meeting the boss there is a real decision (bounty vs risk), not a lottery.
+	var bp: Dictionary = _pd(s, boss_id(s))
+	var boss_bars := {}
+	for cid in bp.get("hand", []):
+		var c = s.get("cards", {}).get(cid, null)
+		if c is Dictionary and str(c.get("type", "")) == "ZOCKER":
+			boss_bars[str(c.get("barId", ""))] = true
+	if boss_bars.is_empty() and not bp.is_empty():
+		return ""          # no gambler card in hand: no promise this round (the tricks still run)
 	var active: Array = []
 	for b in s.get("bars", []):
-		if bool(b.get("active", false)):
+		if bool(b.get("active", false)) and (boss_bars.is_empty() or boss_bars.has(str(b.get("id", "")))):
 			active.append(b)
 	if active.is_empty():
 		return ""
@@ -741,31 +734,6 @@ const RELIC_SYNERGIES := {
 	"golden_scale": ["syndicate_crest", "vendetta_contract", "bootleg_truck"],
 }
 
-## Category 2-set resonance bonuses (owning >= 2 relics of a category activates a syndicate set bonus)
-const SET_RESONANCE := {
-	"DUEL": {
-		"need": 2,
-		"name_ko": "결투 2세트",
-		"name_en": "Duel 2-Set",
-		"desc_ko": "결투 승리 시 추가 상금 +$5,000",
-		"desc_en": "+$5,000 bonus prize on every duel win",
-	},
-	"ECONOMY": {
-		"need": 2,
-		"name_ko": "경제 2세트",
-		"name_en": "Economy 2-Set",
-		"desc_ko": "암시장 유물 가격 15% 할인",
-		"desc_en": "15% discount on all Black Market relics",
-	},
-	"SYNERGY": {
-		"need": 2,
-		"name_ko": "시너지 2세트",
-		"name_en": "Synergy 2-Set",
-		"desc_ko": "라운드 시작 조직 배당 +$1,500",
-		"desc_en": "+$1,500 syndicate dividend each round start",
-	},
-}
-
 ## Signature relic build priorities per rival character so AI rivals build readable, counterable archetypes
 const AI_RELIC_ARCHETYPES := {
 	"Vito": ["corrupt_chief", "dirty_cop", "vendetta_contract", "poker_face", "bribed_judge", "lucky_coin"],
@@ -788,7 +756,7 @@ static func synergy_partners_owned(s: Dictionary, pid: String, candidate_id: Str
 	return out
 
 
-## Category counts and active 2-set resonances for `pid`.
+## Relic counts per category (shown in the rival tooltip and used by the shop layout).
 static func get_category_counts(s: Dictionary, pid: String) -> Dictionary:
 	var counts := {"DUEL": 0, "ECONOMY": 0, "SYNERGY": 0, "INFO": 0}
 	for r in get_player_relics(s, pid):
@@ -797,68 +765,11 @@ static func get_category_counts(s: Dictionary, pid: String) -> Dictionary:
 	return counts
 
 
-static func has_set_bonus(s: Dictionary, pid: String, cat: String) -> bool:
-	if not is_relic_mode(s) or not SET_RESONANCE.has(cat):
-		return false
-	var counts := get_category_counts(s, pid)
-	return int(counts.get(cat, 0)) >= int(SET_RESONANCE[cat]["need"])
-
-
-static func get_active_sets(s: Dictionary, pid: String) -> Array:
-	var out: Array = []
-	if not is_relic_mode(s):
-		return out
-	var counts := get_category_counts(s, pid)
-	for cat in ["DUEL", "ECONOMY", "SYNERGY"]:
-		var need: int = int(SET_RESONANCE[cat]["need"])
-		var cur: int = int(counts.get(cat, 0))
-		if cur >= need:
-			var info: Dictionary = SET_RESONANCE[cat].duplicate(true)
-			info["category"] = cat
-			info["count"] = cur
-			out.append(info)
-	return out
-
-
-## True when a human player is trailing in the bottom half (round >= 2, >= $15k behind leader)
-## so the Black Market opens a 35% Back-Alley Underdog Deal on 1 offering slot for comeback momentum.
-static func is_underdog_shop(s: Dictionary, pid: String) -> bool:
-	if not is_relic_mode(s):
-		return false
-	if int(s.get("round", 1)) < 2:
-		return false
-	var players: Array = s.get("players", [])
-	if players.size() < 3:
-		return false
-	var my_m := get_player_money(s, pid)
-	var leader_m := my_m
-	var ahead_cnt := 0
-	for p in players:
-		var pm := int(p.get("money", 0))
-		if pm > leader_m:
-			leader_m = pm
-		if pm > my_m:
-			ahead_cnt += 1
-	return ahead_cnt >= (players.size() / 2) and (leader_m - my_m) >= 15000
-
-
-## Computes final Black Market price including Economy 2-Set (15% off) and optional Underdog Back-Alley Deal (35% off).
-static func effective_relic_price(s: Dictionary, pid: String, relic_id: String, is_underdog_slot: bool = false) -> Dictionary:
+## v14: one price for everyone. The 2-set discount and the back-alley underdog deal were retired (comeback help now
+## lives in the comeback bonus, the street tip and the player's own relic choices). The flag stays for old callers.
+static func effective_relic_price(_s: Dictionary, _pid: String, relic_id: String, _legacy_underdog: bool = false) -> Dictionary:
 	var base_p: int = int(RELICS.get(relic_id, {}).get("price", 0))
-	if base_p <= 0:
-		return {"base": 0, "final": 0, "discountPct": 0, "reason": ""}
-	var disc_pct := 0
-	var reason := ""
-	if is_underdog_slot:
-		disc_pct = 35
-		reason = "UNDERDOG"
-	elif has_set_bonus(s, pid, "ECONOMY"):
-		disc_pct = 15
-		reason = "SET_ECONOMY"
-	var final_p := base_p
-	if disc_pct > 0:
-		final_p = maxi(4000, int(round(float(base_p) * (1.0 - float(disc_pct) / 100.0) / 1000.0)) * 1000)
-	return {"base": base_p, "final": final_p, "discountPct": disc_pct, "reason": reason}
+	return {"base": base_p, "final": base_p, "discountPct": 0, "reason": ""}
 
 
 ## The four relics on sale are rolled once per round (and per reroll) and then stay put: buying one no longer
@@ -885,21 +796,14 @@ static func _shop_offer(s: Dictionary, pid: String) -> Dictionary:
 			ids.append(id)
 			break
 	for id in unowned:
-		if ids.size() >= 4:
+		if ids.size() >= int(ascension_params(int(s.get("ascension", 0)))["shelf"]):
 			break
 		if not ids.has(id):
 			ids.append(id)
 	if ids.is_empty():
-		ids = all_relic_ids().slice(0, 4)
+		ids = all_relic_ids().slice(0, int(ascension_params(int(s.get("ascension", 0)))["shelf"]))
 
 	var deal_id := ""
-	if not deal_used and is_underdog_shop(s, pid):
-		var best_price := 999999
-		for id in ids:
-			var pr := int(RELICS[id]["price"])
-			if not has_relic(s, pid, str(id)) and pr < best_price:
-				best_price = pr
-				deal_id = str(id)
 	var offer := {"key": key, "round": rnd, "pid": pid, "ids": ids, "dealId": deal_id, "dealUsed": deal_used}
 	s["shopOffer"] = offer
 	return offer
@@ -946,11 +850,8 @@ static func migrate_retired_relics(s: Dictionary) -> Array:
 	return notes
 
 
-static func _underdog_slot_relic_id(s: Dictionary, pid: String) -> String:
-	if not is_relic_mode(s):
-		return ""
-	var offer := _shop_offer(s, pid)
-	return "" if bool(offer.get("dealUsed", false)) else str(offer.get("dealId", ""))
+static func _underdog_slot_relic_id(_s: Dictionary, _pid: String) -> String:
+	return ""          # v14: the underdog deal is retired
 
 
 static func _select_shop_ids(s: Dictionary, pid: String) -> Array:
@@ -1258,20 +1159,13 @@ static func handle_raid_success(s: Dictionary, bar: Dictionary, razzia_pids: Arr
 				var before := get_player_money(s, rpid)
 				_check_leader_contract(s, rpid, str(spid_c), bar_id)
 				busted_leader = get_player_money(s, rpid) != before
-		var rp: Dictionary = _pd(s, rpid)
-		if not rp.is_empty() and not bool(rp.get("isHuman", false)) and str(rp.get("name", "")) == "Vito":
-			_grant_bonus_cash(s, rpid, 5000, bar_id, "char_passive", "VITO_TRIBUTE")
 		if is_crackdown:
 			_grant_bonus_cash(s, rpid, 15000, bar_id, "headline", "HEADLINE_CRACKDOWN")
 		for spid_v in shut_out_pids:
 			_check_vendetta_bounty(s, rpid, str(spid_v), bar_id)
 			_check_boss_takedown(s, rpid, str(spid_v), bar_id)
-	# Lola's signature passive: slips away with $5,000 even when busted
 	for spid_v in shut_out_pids:
 		var spid := str(spid_v)
-		var sp: Dictionary = _pd(s, spid)
-		if not sp.is_empty() and not bool(sp.get("isHuman", false)) and str(sp.get("name", "")) == "Lola":
-			_grant_bonus_cash(s, spid, 5000, bar_id, "char_passive", "LOLA_ESCAPE")
 		if not razzia_pids.is_empty():
 			register_vendetta(s, spid, str(razzia_pids[0]))
 
@@ -1288,12 +1182,9 @@ static func handle_deal_outcome(s: Dictionary, claimant_ids: Array, bar_id: Stri
 			if int(s["bloodPactStacks"].get(pid, 0)) > 0:
 				s["bloodPactStacks"][pid] = 0
 				_emit_relic(s, pid, "blood_pact", "STACKS_RESET", 0, bar_id)
-		var pl: Dictionary = _pd(s, pid)
-		if not pl.is_empty() and not bool(pl.get("isHuman", false)) and str(pl.get("name", "")) == "Sal":
-			_grant_bonus_cash(s, pid, 5000, bar_id, "char_passive", "SAL_BROKER_FEE")
 
 
-static func handle_duel_outcome(s: Dictionary, winner_id: String, loser_id: String, bar_id: String, winner_roll: int, pot_val: int = 0) -> void:
+static func handle_duel_outcome(s: Dictionary, winner_id: String, loser_id: String, bar_id: String, _winner_roll: int, pot_val: int = 0) -> void:
 	if not is_relic_mode(s):
 		return
 	if has_relic(s, winner_id, "blood_pact"):
@@ -1313,20 +1204,8 @@ static func handle_duel_outcome(s: Dictionary, winner_id: String, loser_id: Stri
 		if cost > 0:
 			_vault_charge(s, lp, loser_id, cost, false)          # the house keeps the lost bet (money stays accounted for)
 			_emit_relic(s, loser_id, "double_down", "DOUBLE_DOWN_LOSS", -cost, bar_id)
-	if has_set_bonus(s, winner_id, "DUEL"):
-		_grant_bonus_cash(s, winner_id, 5000, bar_id, "lucky_coin", "SET_DUEL_2")
 	if active_headline_id(s) == "HIGH_STAKES_NIGHT":
 		_grant_bonus_cash(s, winner_id, 15000, bar_id, "headline", "HEADLINE_HIGH_STAKES")
-	# Character signature passives for AI rivals
-	var wp: Dictionary = _pd(s, winner_id)
-	if not wp.is_empty() and not bool(wp.get("isHuman", false)):
-		var wname := str(wp.get("name", ""))
-		if wname == "Mack" and winner_roll == 6:
-			_grant_bonus_cash(s, winner_id, 10000, bar_id, "char_passive", "MACK_ENFORCER")
-		elif wname == "Nico":
-			_grant_bonus_cash(s, winner_id, 5000, bar_id, "char_passive", "NICO_STREAK")
-	if (s.get("players", []) as Array).size() >= CROWDED_TABLE:
-		_grant_bonus_cash(s, loser_id, CROWDED_DUEL_CONSOLATION, bar_id, "consolation", "DUEL_CONSOLATION", false)
 	_check_vendetta_bounty(s, winner_id, loser_id, bar_id)
 	_check_boss_takedown(s, winner_id, loser_id, bar_id)
 	register_vendetta(s, loser_id, winner_id)
@@ -1430,7 +1309,6 @@ static func _ai_buy_relics(s: Dictionary) -> void:
 			for extra_id in RELIC_POWER:
 				if not prefs.has(extra_id):
 					prefs.append(extra_id)
-		var counts := get_category_counts(s, pid)
 		var best_rid := ""
 		var best_score := -1.0
 		for i in range(prefs.size()):
@@ -1447,9 +1325,6 @@ static func _ai_buy_relics(s: Dictionary) -> void:
 				sc = (6.0 if i < 3 else 0.0) + float(RELIC_POWER.get(rid, 10)) * 0.6
 			var partners := synergy_partners_owned(s, pid, rid)
 			sc += float(partners.size()) * 5.5
-			var cat := str(RELICS[rid].get("type", "ECONOMY")).to_upper()
-			if SET_RESONANCE.has(cat) and int(counts.get(cat, 0)) == 1:
-				sc += 4.5   # actively completes a 2-set resonance!
 			if sc > best_score:
 				best_score = sc
 				best_rid = rid
@@ -1548,7 +1423,6 @@ static func get_shop_offerings(s: Dictionary, pid: String) -> Array:
 	var cur_m: int = get_player_money(s, pid)
 	var selected_ids := _select_shop_ids(s, pid)
 	var ud_id := _underdog_slot_relic_id(s, pid)
-	var counts := get_category_counts(s, pid)
 	var full := slots_full(s, pid)
 
 	for id in selected_ids:
@@ -1560,7 +1434,7 @@ static func get_shop_offerings(s: Dictionary, pid: String) -> Array:
 		var final_price: int = int(pinfo["final"])
 		var partners := synergy_partners_owned(s, pid, rid)
 		var cat := str(def.get("type", "ECONOMY")).to_upper()
-		var completes_set: bool = (not owned) and SET_RESONANCE.has(cat) and int(counts.get(cat, 0)) == 1
+		var completes_set := false          # v14: set resonance retired
 		def["basePrice"] = int(pinfo["base"])
 		def["price"] = final_price
 		def["discountPct"] = int(pinfo["discountPct"])
@@ -1833,10 +1707,6 @@ static func handle_solo_bar_bonus(s: Dictionary, pid: String, bar_id: String, pr
 	if active_headline_id(s) == "SOLO_RUSH":
 		_grant_bonus_cash(s, pid, 10000, bar_id, "headline", "HEADLINE_SOLO_RUSH")
 		total_bonus += 10000
-	var p: Dictionary = _pd(s, pid)
-	if not p.is_empty() and not bool(p.get("isHuman", false)) and str(p.get("name", "")) == "Rosie":
-		_grant_bonus_cash(s, pid, 5000, bar_id, "char_passive", "ROSIE_SOLO_TIP")
-		total_bonus += 5000
 	return total_bonus
 
 
@@ -1913,12 +1783,6 @@ static func handle_round_start(s: Dictionary) -> Array:
 	_trigger_round_headline(s)
 	# 3-Act story progression, Run Boss, and Boss cheats
 	_boss_round_start(s)
-	# Dutch dealer passive (+$5,000 commission on dealer round, rounds >= 2)
-	var cr_id: String = str(s.get("croupierId", ""))
-	if int(s.get("round", 1)) >= 2 and cr_id != "":
-		var cr_p: Dictionary = _pd(s, cr_id)
-		if not cr_p.is_empty() and not bool(cr_p.get("isHuman", false)) and str(cr_p.get("name", "")) == "Dutch":
-			_grant_bonus_cash(s, cr_id, 5000, "", "char_passive", "DUTCH_DEALER_CUT")
 	for p in s.get("players", []):
 		var pid: String = p["id"]
 		if has_relic(s, pid, "syndicate_crest"):
@@ -1936,10 +1800,6 @@ static func handle_round_start(s: Dictionary) -> Array:
 				var ev_g := _grant_bonus_cash(s, pid, SCALE_GAP_CASH, "", "golden_scale", "SCALE_CATCH_UP", false)
 				if not ev_g.is_empty():
 					events.append(ev_g)
-		if has_set_bonus(s, pid, "SYNERGY"):
-			var ev_set := _grant_bonus_cash(s, pid, SET_SYNERGY_CASH, "", "set_bonus", "SET_SYNERGY_2")
-			if not ev_set.is_empty():
-				events.append(ev_set)
 	return events
 
 
@@ -2032,14 +1892,11 @@ static func get_contraband_offerings(s: Dictionary, pid: String) -> Array:
 				new_die = maxi(4, old_die)
 				bar_disp = _bar_display_name(str(c["barId"]))
 				preview = "%s → 단속 %d" % [bar_disp, new_die]
-		elif sid == "mulligan_2":
-			var avail := (s.get("drawPile", []) as Array).size() + (s.get("discardPile", []) as Array).size()
-			if hand.size() >= 2 and avail >= 2:
-				valid = true
-				preview = "2장 교체"
 		def["used"] = used
 		def["valid"] = valid
-		def["canUse"] = (not used) and valid and (cur_m >= price)
+		var used_other: bool = not used_list.is_empty() and not used          # v14: one contraband job per round (a real choice)
+		def["usedOther"] = used_other
+		def["canUse"] = (not used) and (not used_other) and valid and (cur_m >= price)
 		def["preview"] = preview
 		def["targetCardId"] = target_card_id
 		def["barName"] = bar_disp
@@ -2088,27 +1945,6 @@ static func use_contraband(s: Dictionary, pid: String, service_id: String) -> Di
 			s["forgedWarrants"] = {}
 		s["forgedWarrants"][cid] = pid
 		note = "%s → 단속 %d" % [_bar_display_name(str(c["barId"])), int(c["dieSymbol"])]
-	elif service_id == "mulligan_2":
-		var dropped: Array = []
-		for _k in range(2):
-			var cid := _pick_lowest_hand_card(s, hand, "", 6)
-			if cid == "":
-				break
-			hand.erase(cid)
-			dropped.append(cid)
-		var draw_pile: Array = s["drawPile"]
-		var disc_pile: Array = s["discardPile"]
-		for _k in range(dropped.size()):
-			if draw_pile.is_empty() and not disc_pile.is_empty():
-				var rec: Array = disc_pile.duplicate()
-				disc_pile.clear()
-				draw_pile = Rng.shuffle(s, rec)
-				s["drawPile"] = draw_pile
-			if not draw_pile.is_empty():
-				hand.append(draw_pile.pop_back())
-		for dcid in dropped:
-			disc_pile.append(dcid)
-		note = "SWAP ×%d" % dropped.size()
 
 	# Deduct cost & conserve total money in blackMarketVault (INV-002 safe)
 	_vault_charge(s, p, pid, price)
