@@ -15,3 +15,11 @@ T = {
     "술집 6곳 · 권장 인원 · 눈치싸움과 결투가 균형 잡힌 정통 테이블": "6 venues · recommended · mind games and duels in balance",
     "술집 6곳 · 파티 테이블 · 사람이 많아 결과에 운의 비중이 커요": "6 venues · party table · with this many players, luck weighs more",
 }
+T.update({
+    "자세히 보기  ▼": "More detail  ▼",
+    "입문 1판째 · 유물만 · 다음 판에 호외가 열려요": "Intro run 1 · relics only · Extras open next run",
+    "입문 2판째 · 유물과 호외 · 다음 판에 보스가 와요": "Intro run 2 · relics and Extras · the boss arrives next run",
+    "모든 규칙 켜짐 ✓": "All rules on ✓",
+    "모든 규칙으로 시작": "Start with all rules",
+    "라이벌 성향 · 최근 4라운드 공개 기록 · 아이콘 = 지난 판 행선지": "Rival habits · last 4 rounds, public · icon = where they went last round",
+})

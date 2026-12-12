@@ -71,6 +71,7 @@ static var player_name := ""        # the human player's name; "" = the default 
 static var quality_effective := "HIGH"   # 실제로 적용된 프리셋 (저장하지 않음, 매니저가 채움)
 static var last_player_count := 4
 static var last_difficulty := "ADAPTIVE"
+static var relic_all_rules := false          # v15: skip the Syndicate Run's step-by-step introduction
 static var last_game_mode := "CLASSIC"
 static var beginner_hints := false  # 초보자 힌트: 승률·기대값·추천 버튼 노출 여부 (기본값: false)
 static var screen_shake := true     # 화면 흔들림 효과 (false = 흔들림 0)
@@ -99,6 +100,7 @@ static func load_settings() -> void:
 		if not SPEEDS.has(speed_name):
 			speed_name = "NORMAL"
 		reduce_motion = bool(cf.get_value("anim", "reduce_motion", false))
+		relic_all_rules = bool(cf.get_value("general", "relic_all_rules", false))
 		music_on = bool(cf.get_value("audio", "music", true))
 		sfx_on = bool(cf.get_value("audio", "sfx", true))
 		music_vol = clampf(float(cf.get_value("audio", "music_vol", 1.0)), 0.0, 1.0)
@@ -148,6 +150,7 @@ static func save_settings() -> void:
 	cf.set_value("general", "beginner_hints", beginner_hints)
 	cf.set_value("anim", "speed", speed_name)
 	cf.set_value("anim", "reduce_motion", reduce_motion)
+	cf.set_value("general", "relic_all_rules", relic_all_rules)
 	cf.set_value("audio", "music", music_on)
 	cf.set_value("audio", "sfx", sfx_on)
 	cf.set_value("audio", "music_vol", music_vol)

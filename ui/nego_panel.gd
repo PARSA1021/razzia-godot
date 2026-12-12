@@ -867,7 +867,7 @@ func begin_duel(ev: Dictionary) -> void:
 	var big := not _compact_screen()
 	var dsz := _fs(136 if big else 82)
 	var psz := _fs(86 if big else 58)
-	var bar_id_d: String = str(neg.get("barId", ""))
+	var bar_id_d: String = str(neg.get("barId", ev.get("barId", "")))          # the duel event names its venue too
 	var bar_col_d: Color = T.bar_color(bar_id_d)
 	var hdr_row := HBoxContainer.new()
 	hdr_row.alignment = BoxContainer.ALIGNMENT_CENTER

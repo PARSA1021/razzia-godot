@@ -14,6 +14,10 @@ const Portrait = preload("res://ui/portrait.gd")
 signal closed
 
 var _frame: ModalFrame
+var _fit = null
+var _details: Array = []           # this page's bullet blocks (folded when the page would not fit at a readable size)
+var _details_open := false
+var _more_btn: Button = null
 var _page := 0
 var _counter: Label
 var _body: VBoxContainer
@@ -78,8 +82,15 @@ func _ready() -> void:
 	_frame.layout_box.add_child(cat_bar)
 	_frame.layout_box.move_child(cat_bar, _frame.body_scroll.get_index())
 
-	_body = _frame.body_box
+	# v15: every page is built inside a FitBox capped at the room the modal body has, so a long page is scaled down as one
+	# piece instead of scrolling or spilling off small screens (1280x720 pages 4/7, portrait phones)
+	_fit = W.FitBox.new()
+	_fit.min_scale = 0.62
+	_fit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_frame.body_box.add_child(_fit)
+	_body = VBoxContainer.new()
 	_body.add_theme_constant_override("separation", 14)
+	_fit.add_child(_body)
 
 	# Footer: Previous | Dots | Next (Primary)
 	_prev = W.button(T.t("◀  이전"), "secondary", 16, Vector2(130, 44))
@@ -89,7 +100,7 @@ func _ready() -> void:
 
 	_dots = Dots.new()
 	_dots.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_dots.custom_minimum_size = Vector2(220, 32)
+	_dots.custom_minimum_size = Vector2(120, 32)          # v15: narrower floor so the footer fits a portrait phone
 	_frame.footer_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_frame.footer_left.add_child(_dots)
 
@@ -163,6 +174,9 @@ func _go(i: int, _last_part: bool = false) -> void:
 	_page = np
 	for c in _body.get_children():
 		c.queue_free()
+	_details.clear()
+	_details_open = false
+	_more_btn = null
 	_frame.body_scroll.scroll_vertical = 0
 	var cat_name := ""
 	var pid: int = ORDER[_page]
@@ -182,17 +196,47 @@ func _go(i: int, _last_part: bool = false) -> void:
 	_update_nav()
 	_built = true
 	_frame.refresh_layout()
+	_fit_page.call_deferred()
+
+
+func _fit_page() -> void:
+	if not is_instance_valid(_fit):
+		return
+	_frame.refresh_layout()
+	var room := _frame.max_body_h_now - 4.0
+	if room <= 40.0:
+		return
+	# v15: the key line, the lead and the picture always show; when the whole page would have to shrink below a readable
+	# size, the detail bullets fold behind "자세히 보기" (open them and the page scales to fit instead)
+	var need := _body.get_combined_minimum_size().y
+	if not _details_open and not _details.is_empty() and need > room / 0.86:
+		for d in _details:
+			(d as Control).visible = false
+		if _more_btn == null:
+			_more_btn = W.button(T.t("자세히 보기  ▼"), "ghost", 14, Vector2(0, 36))
+			_more_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			_more_btn.pressed.connect(func():
+				_details_open = true
+				for d in _details:
+					(d as Control).visible = true
+				_more_btn.visible = false
+				_fit_page.call_deferred())
+			_body.add_child(_more_btn)
+	_fit.set_max(Vector2(-1.0, room))
+	_frame.refresh_layout()
 
 
 func _build_cat_bar() -> Control:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 6)
+	# v15: a flow row - one line on wide screens, two on a portrait phone (an 8-button row made the modal wider than 430px)
+	var row := HFlowContainer.new()
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 6)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_cat_btns.clear()
 	for i in range(CATEGORIES.size()):
 		var cat: Dictionary = CATEGORIES[i]
-		var b := W.button(T.t(cat["name"]), "secondary", 13, Vector2(0, 44))
+		var b := W.button(T.t(cat["name"]), "secondary", 13, Vector2(64, 44))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var target_page: int = ORDER.find(cat["pages"][0])
 		b.pressed.connect(func():
@@ -263,6 +307,8 @@ func _bullets(items: Array) -> void:
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hb.add_child(l)
 		box.add_child(hb)
+	box.name = "Details"
+	_details.append(box)
 	_body.add_child(box)
 
 

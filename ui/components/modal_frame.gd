@@ -55,6 +55,7 @@ var _closing := false
 var _u := 1.0
 var _fit_queued := false
 var _last_body_h := -1.0
+var max_body_h_now := -1.0          # the tallest the body may be right now (screens that fit content instead of scrolling read it)
 
 
 static func create(p_size: SizePreset = SizePreset.LARGE, p_allow_close: bool = true, p_show_close_btn: bool = true) -> ModalFrame:
@@ -333,6 +334,7 @@ func _fit_to_viewport() -> void:
 	chrome_h += sep_px * float(maxi(0, vis_count - 1))
 
 	var max_body_h := maxf(80.0, floorf(max_frame_h - chrome_h))
+	max_body_h_now = max_body_h
 	var want_body_h := ceilf(body_box.get_combined_minimum_size().y) + 4.0
 	var body_h := clampf(want_body_h, minf(48.0, max_body_h), max_body_h)
 	if absf(_last_body_h - body_h) > 1.0 or absf(body_scroll.custom_minimum_size.y - body_h) > 1.0:

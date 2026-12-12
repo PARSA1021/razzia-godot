@@ -1338,6 +1338,8 @@ static func _ai_buy_relics(s: Dictionary) -> void:
 static func _trigger_round_headline(s: Dictionary) -> void:
 	var rnd: int = int(s.get("round", 1))
 	s["activeHeadline"] = null
+	if bool(s.get("config", {}).get("noHeadlines", false)):
+		return          # v15: a first Syndicate Run is played without Chicago Extras
 	var all_rounds: bool = bool(ascension_params(int(s.get("ascension", 0)))["headline_all"])
 	var is_last: bool = rnd >= 2 and s.get("moneyDeck", null) is Array and (s["moneyDeck"] as Array).size() <= int(s.get("perRound", 5))
 	if rnd < 2 or ((rnd % 2) != 0 and not all_rounds and not is_last):

@@ -333,9 +333,13 @@ static func create_game(config: Dictionary = {}) -> Dictionary:
 		s["config"]["dailyDate"] = str(config["dailyDate"])
 	if config.has("ascension"):
 		s["config"]["ascension"] = int(config["ascension"])
+	for intro_flag in ["noHeadlines", "noBoss"]:          # v15: kept in the state so saves and "play again" remember them
+		if bool(config.get(intro_flag, false)):
+			s["config"][intro_flag] = true
 	if config.has("relics"):
 		RelicManager.init_game_relics(s, config["relics"], str(human_id) if human_id != null else "P1")
-		RelicManager.init_boss(s, int(config.get("ascension", 0)))
+		if not bool(config.get("noBoss", false)):          # v15: a first Syndicate Run meets the boss later (ui/records.gd)
+			RelicManager.init_boss(s, int(config.get("ascension", 0)))
 	s["phase"] = "ROUND_START"
 	_advance(s)
 	return s

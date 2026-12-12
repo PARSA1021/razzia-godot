@@ -42,7 +42,7 @@ const RANKS := [
 
 static func blank() -> Dictionary:
 	return {"version": VERSION, "games": 0, "wins": 0, "streak": 0, "best_streak": 0,
-		"xp": 0, "max_ascension": 0, "codex_relics": {}, "defeated_bosses": {}, "daily_best": {},
+		"xp": 0, "max_ascension": 0, "relic_games": 0, "codex_relics": {}, "defeated_bosses": {}, "daily_best": {},
 		"totals": {"rounds": 0, "earned": 0, "duels": 0, "duel_wins": 0, "razzias": 0, "shut_out": 0, "solo_wins": 0, "deals": 0, "proposals": 0, "accepts": 0, "duel_calls": 0},
 		"best": {"money": 0, "award": 0, "round_gain": 0},
 		"by_count": {}, "achievements": {}, "history": [], "keys": []}
@@ -116,6 +116,26 @@ static func adaptive_profile(ai_count: int = 5) -> Dictionary:
 	}
 
 
+## v15 progressive reveal of the Syndicate Run: the first run is relics only, the second adds the Chicago Extras, the third
+## brings the boss. Anyone who has climbed Heat, finished two runs, or asked for every rule plays the full mode.
+## Returns the config flags to merge into a new RELIC game.
+static func relic_intro_flags(all_rules: bool = false) -> Dictionary:
+	var stage := relic_intro_stage(all_rules)
+	return {"noHeadlines": stage < 1, "noBoss": stage < 2}
+
+
+static func relic_intro_stage(all_rules: bool = false) -> int:
+	if all_rules:
+		return 2
+	var r := load_records()
+	if int(r.get("max_ascension", 0)) > 0 or not (r.get("defeated_bosses", {}) as Dictionary).is_empty():
+		return 2
+	# records from before v15 have no run counter: someone who already collected relics is not a newcomer
+	if int(r.get("relic_games", 0)) == 0 and (r.get("codex_relics", {}) as Dictionary).size() >= 3:
+		return 2
+	return clampi(int(r.get("relic_games", 0)), 0, 2)
+
+
 static func load_records() -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return blank()
@@ -127,7 +147,7 @@ static func load_records() -> Dictionary:
 		if parsed.has(k) and (typeof(parsed[k]) == typeof(r[k]) or (typeof(parsed[k]) in [TYPE_INT, TYPE_FLOAT] and typeof(r[k]) in [TYPE_INT, TYPE_FLOAT])):
 			r[k] = parsed[k]
 	# JSON numbers come back as floats
-	for k in ["games", "wins", "streak", "best_streak", "xp", "max_ascension"]:
+	for k in ["games", "wins", "streak", "best_streak", "xp", "max_ascension", "relic_games"]:
 		r[k] = int(r[k])
 	for sub in ["totals", "best"]:
 		for k in r[sub]:
@@ -278,6 +298,8 @@ static func record_game(state: Dictionary, human_id: String, best_combo: int = 0
 	var old_tier: int = int(rank_info(int(r["xp"]))["tier"])
 	var asc_lv: int = int(state.get("ascension", 0))
 	var is_relic: bool = state.has("relics") and (state["relics"] is Dictionary)
+	if is_relic:
+		r["relic_games"] = int(r.get("relic_games", 0)) + 1
 	var boss_slain: bool = is_relic and bool(state.get("bossDefeated", false))
 	var xp_gain: int = 30 + (60 if won else 15) + asc_lv * 15 + (35 if boss_slain else 0) + mini(40, final_money / 10000)
 	r["xp"] = int(r["xp"]) + xp_gain

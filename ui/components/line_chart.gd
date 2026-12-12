@@ -154,10 +154,20 @@ func _draw() -> void:
 	# Collision-resolved end labels pinned near final Y position
 	ends.sort_custom(func(a, b): return float(a["y"]) < float(b["y"]))
 	var min_gap := 16.0
+	# v15: two passes so equal finishes never stack: push down, then (if that ran off the bottom) push back up from it
+	var ys: Array = []
 	var last_y := pr.position.y - min_gap
 	for e in ends:
-		var ly := clampf(maxf(float(e["y"]), last_y + min_gap), pr.position.y + 6.0, pr.end.y - 2.0)
-		last_y = ly
+		last_y = maxf(float(e["y"]), last_y + min_gap)
+		ys.append(last_y)
+	var floor_y := pr.end.y - 2.0
+	for i in range(ys.size() - 1, -1, -1):
+		floor_y = minf(float(ys[i]), floor_y)
+		ys[i] = floor_y
+		floor_y -= min_gap
+	for i in range(ends.size()):
+		var e: Dictionary = ends[i]
+		var ly := maxf(float(ys[i]), pr.position.y + 6.0)
 		var nm := str(names.get(e["pid"], e["pid"]))
 		var lbl_col: Color = e["col"] if (highlight_pid == "" or highlight_pid == e["pid"]) else Color(e["col"], 0.40)
 		draw_string(font, Vector2(pr.end.x + 8.0, ly + 4.5), T.ellipsize(font, nm, 13, size.x - pr.end.x - 14.0), HORIZONTAL_ALIGNMENT_LEFT, size.x - pr.end.x - 12.0, 13, lbl_col)

@@ -2,7 +2,7 @@ extends SceneTree
 ## Screenshots of the menu-side screens (Phase 29 "no scrolling" check), plus a scroll audit:
 ##   xvfb-run -a godot --path . --rendering-driver opengl3 --script res://tools/ui_shots.gd -- w=844 h=390 out=/tmp/s lang=en
 ## Writes <out>_menu.png, _settings_<tab>.png, _help_<page>.png, _records.png and prints, for every screen, whether any
-## visible ScrollContainer exists and whether every visible button / label lies inside the screen.
+## visible ScrollContainer actually scrolls (shows its bar) and whether every visible button / label lies inside the screen.
 ## Exit code 1 when a scroll area is shown or something lies off screen.
 
 const Settings = preload("res://ui/settings.gd")
@@ -40,8 +40,11 @@ func _shot(name: String) -> void:
 		root.get_texture().get_image().save_png("%s_%s.png" % [out, name])
 	# scroll audit: no visible scroll area, nothing visible outside the screen
 	var screen := Rect2(Vector2.ZERO, Vector2(root.get_visible_rect().size))
+	# v15: ModalFrame keeps a ScrollContainer as a safety net on purpose; what must never happen is that it actually has to
+	# scroll (a visible scroll bar = content taller than the screen)
 	for n in root.find_children("*", "ScrollContainer", true, false):
-		if (n as Control).is_visible_in_tree():
+		var sc := n as ScrollContainer
+		if sc.is_visible_in_tree() and sc.get_v_scroll_bar().visible:
 			problems.append("%s: scroll area %s" % [name, n.get_path()])
 	for n in root.find_children("*", "Control", true, false):
 		var c := n as Control

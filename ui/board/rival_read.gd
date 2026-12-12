@@ -43,7 +43,15 @@ func show_for(state: Dictionary, human_id: String, rect: Rect2, u: float) -> voi
 	col.add_theme_constant_override("separation", int(6 * u))
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(col)
-	var head := W.label(T.t("라이벌 성향 · 최근 4라운드 공개 기록"), int(round(maxf(12.0, 12.0 * u))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
+	# v15: plus where each rival went last round (public: the cards were revealed) - a clue, not an answer
+	var last := {}
+	var evs: Array = state.get("events", [])
+	for i in range(evs.size() - 1, -1, -1):
+		if str(evs[i].get("type", "")) == "CARDS_REVEALED":
+			for pc in evs[i].get("cards", []):
+				last[str(pc.get("playerId", ""))] = pc
+			break
+	var head := W.label(T.t("라이벌 성향 · 최근 4라운드 공개 기록 · 아이콘 = 지난 판 행선지"), int(round(maxf(12.0, 12.0 * u))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
 	col.add_child(head)
 	var row := HFlowContainer.new()
 	row.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -59,7 +67,19 @@ func show_for(state: Dictionary, human_id: String, rect: Rect2, u: float) -> voi
 		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		chip.add_theme_stylebox_override("panel", W.sb(Color(0.05, 0.04, 0.03, 0.78), Color(T.FRAME_MUTED, 0.8), 1, 6, Vector4(10, 5, 10, 5) * u))
 		var txt := "%s  ·  %s" % [str(p["name"]), " / ".join(tags_for(mem.get(pid, {})))]
-		chip.add_child(W.label(txt, int(round(maxf(13.0, 13.0 * u))), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600))
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", int(6 * u))
+		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_child(W.label(txt, int(round(maxf(13.0, 13.0 * u))), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600))
+		if last.has(pid):
+			var lc: Dictionary = last[pid]
+			var bid := str(lc.get("barId", ""))
+			var ico: Texture2D = T.police_icon() if str(lc.get("type", "")) == "RAZZIA" else T.venue_icon(bid)
+			if ico != null:
+				var ir := W.icon_rect(ico, Vector2(16, 16) * u, T.bar_color(bid).lightened(0.3))
+				ir.tooltip_text = ("%s · %s" % [T.t("단속"), T.bar_name(bid)]) if str(lc.get("type", "")) == "RAZZIA" else T.bar_name(bid)
+				hb.add_child(ir)
+		chip.add_child(hb)
 		row.add_child(chip)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	position = rect.position

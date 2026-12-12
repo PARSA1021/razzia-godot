@@ -567,7 +567,11 @@ func _build_ascension_row() -> Control:
 	asc_desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var update_asc := func():
 		asc_lbl.text = (T.t("열기 Lv.%d / %d") % [ascension, max_asc_u]) if max_asc_u > 0 else T.t("열기 Lv.0")
-		if ascension <= 0:
+		var stage := Rec.relic_intro_stage(Settings.relic_all_rules)
+		if ascension <= 0 and stage < 2:
+			# v15 step-by-step introduction: say what this run has, and what comes next
+			asc_desc.text = T.t("입문 1판째 · 유물만 · 다음 판에 호외가 열려요") if stage == 0 else T.t("입문 2판째 · 유물과 호외 · 다음 판에 보스가 와요")
+		elif ascension <= 0:
 			asc_desc.text = T.t("기본 신디케이트 런 · 제3막 보스 반칙 활성화") + ("" if max_asc_u > 0 else "  ·  " + T.t("우승하면 다음 열기 단계가 열려요"))
 		else:
 			var ainfo: Dictionary = RelicManager.ASCENSION_INFO[clampi(ascension - 1, 0, RelicManager.ASCENSION_INFO.size() - 1)]
@@ -586,6 +590,19 @@ func _build_ascension_row() -> Control:
 	asc_row.add_child(asc_plus)
 	asc_box.add_child(asc_row)
 	asc_box.add_child(asc_desc)
+	if Rec.relic_intro_stage(false) < 2:
+		# returning players (or anyone who wants it) can skip the introduction
+		var all_btn := W.button("", "ghost", 12, Vector2(0, 32))
+		all_btn.name = "AllRulesToggle"
+		var sync_all := func():
+			all_btn.text = T.t("모든 규칙 켜짐 ✓") if Settings.relic_all_rules else T.t("모든 규칙으로 시작")
+		all_btn.pressed.connect(func():
+			Settings.relic_all_rules = not Settings.relic_all_rules
+			Settings.save_settings()
+			sync_all.call()
+			update_asc.call())
+		sync_all.call()
+		asc_box.add_child(all_btn)
 	asc_box.custom_minimum_size = Vector2(0, 36)
 	update_asc.call()
 	return asc_box
@@ -630,7 +647,7 @@ func _show_settings() -> void:
 	if has_node("SettingsModal"):
 		return
 	var mf := _open_modal_frame("SettingsModal", T.t("환경 설정"), T.t("게임 진행, 소리, 화면, 저장 슬롯 설정"), ModalFrame.SizePreset.LARGE)
-	var tabs := SettingsPanel.build(1.0, {"menu": true, "tree": get_tree(), "max_size": Vector2(size.x - 160.0, size.y - 260.0)})
+	var tabs := SettingsPanel.build(1.0, {"menu": true, "tree": get_tree(), "max_size": Vector2(size.x - 160.0, maxf(140.0, size.y * 0.9 - 330.0))})          # v15: pages fit the modal body, so it never shows a scroll bar
 	mf.body_box.add_child(tabs)
 	var hint := W.label(KoreanWrap.wrap_text(_sound_hint()), 13, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -713,6 +730,7 @@ func _config() -> Dictionary:
 	if game_mode == "RELIC":
 		cfg["relics"] = []
 		cfg["ascension"] = ascension
+		cfg.merge(Rec.relic_intro_flags(Settings.relic_all_rules or ascension > 0), true)
 	return cfg
 
 
