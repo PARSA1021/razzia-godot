@@ -497,6 +497,8 @@ func _ev_game_ended(ev: Dictionary) -> void:
 	if autosave_enabled:
 		meta_res = Records.record_game(state, human_id, combo_meter.game_best if (combo_meter != null and is_instance_valid(combo_meter)) else 0)
 		new_achievements = meta_res.get("new", [])
+		# v16: one anonymous, device-only line for the play log (ui/playlog.gd)
+		preload("res://ui/playlog.gd").record(state, human_id, int((Time.get_ticks_msec() - _session_ms) / 1000), _resumed_session)
 	_set_felt("end")
 	_now("")
 

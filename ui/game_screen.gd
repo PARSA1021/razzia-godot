@@ -63,6 +63,8 @@ func begin_tutorial() -> void:
 
 func begin(new_state: Dictionary, resume: bool = false, ai_rng_state = null, actions: Array = []) -> void:
 	Characters.reset_runs()                  # every character starts the night without a winning or losing streak
+	_session_ms = Time.get_ticks_msec()
+	_resumed_session = resume
 	state = new_state
 	_seen_plays = {}
 	_shown_discard = {}

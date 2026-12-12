@@ -97,6 +97,8 @@ var final_badge: Label
 # ---- flow flags
 var skip := false: set = _set_skip
 var _alive := true
+var _session_ms := 0                 # v16 play log: when this session of the game began
+var _resumed_session := false
 var _grid_bottom := 0.0
 var _land_x0 := 0.0
 var _land_x1 := 0.0

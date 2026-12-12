@@ -5,7 +5,7 @@ Run: python3 tools/subset_fonts.py
 import glob, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FONT_IN = os.path.join(ROOT, "assets", "fonts", "Hahmlet.ttf")
+FONT_IN = os.path.join(ROOT, "tools", "font_src", "Hahmlet.ttf")  # v16: master moved out of the game build
 FONT_OUT = os.path.join(ROOT, "assets", "fonts", "Hahmlet-Subset.ttf")
 CHARS_TXT = os.path.join(ROOT, "assets", "fonts", "used_chars.txt")
 

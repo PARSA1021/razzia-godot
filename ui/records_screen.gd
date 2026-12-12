@@ -70,6 +70,25 @@ func _build_tab_bar() -> void:
 
 func _build_footer() -> void:
 	_frame.footer_left.add_child(InputPrompt.make("close", T.t("닫기"), 12))
+	# v16: the local play log - what it is, and a way to delete it (two presses, like other destructive actions here)
+	var Playlog = preload("res://ui/playlog.gd")
+	var log_btn := W.button("", "ghost", 12, Vector2(0, 40))
+	log_btn.name = "PlaylogClear"
+	log_btn.tooltip_text = T.t("이 기기에만 저장되는 익명 플레이 기록이에요. 이름 없이 판별 숫자만 남고, 어디로도 보내지 않아요.")
+	var armed := [false]
+	var sync_log := func():
+		var n: int = Playlog.load_log().size()
+		log_btn.text = (T.t("한 번 더 누르면 지워요")) if armed[0] else (T.t("플레이 기록 %d판 · 지우기") % n)
+		log_btn.disabled = n == 0 and not armed[0]
+	log_btn.pressed.connect(func():
+		if armed[0]:
+			Playlog.clear()
+			armed[0] = false
+		else:
+			armed[0] = true
+		sync_log.call())
+	sync_log.call()
+	_frame.footer_left.add_child(log_btn)
 	_close_btn = W.button(T.t("닫기"), "secondary", 16, Vector2(140, 44))
 	_close_btn.name = "RecordsClose"
 	_close_btn.pressed.connect(close)

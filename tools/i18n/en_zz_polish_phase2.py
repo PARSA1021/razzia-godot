@@ -23,3 +23,8 @@ T.update({
     "모든 규칙으로 시작": "Start with all rules",
     "라이벌 성향 · 최근 4라운드 공개 기록 · 아이콘 = 지난 판 행선지": "Rival habits · last 4 rounds, public · icon = where they went last round",
 })
+T.update({
+    "이 기기에만 저장되는 익명 플레이 기록이에요. 이름 없이 판별 숫자만 남고, 어디로도 보내지 않아요.": "An anonymous play log kept on this device only: numbers per game, no names, never sent anywhere.",
+    "한 번 더 누르면 지워요": "Press again to delete",
+    "플레이 기록 %d판 · 지우기": "Play log: %d games · delete",
+})

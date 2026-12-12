@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://ehbnbyjp6e42"
-path="res://.godot/imported/AbrilFatface.ttf-6ad42565274071b3c0c0150942bd238e.fontdata"
+uid="uid://cxq0ft72skaxi"
+path="res://.godot/imported/Hahmlet-Rare.ttf-7c988e426da28352f064d1ec46c4b88c.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/AbrilFatface.ttf"
-dest_files=["res://.godot/imported/AbrilFatface.ttf-6ad42565274071b3c0c0150942bd238e.fontdata"]
+source_file="res://assets/fonts/Hahmlet-Rare.ttf"
+dest_files=["res://.godot/imported/Hahmlet-Rare.ttf-7c988e426da28352f064d1ec46c4b88c.fontdata"]
 
 [params]
 

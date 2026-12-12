@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://b6wrontjeptk2"
-path="res://.godot/imported/SpecialElite.ttf-a8516b4bdf51183cc79d21586e36cf94.fontdata"
+uid="uid://dhd1mxxbm7ft7"
+path="res://.godot/imported/Pretendard-HangulExtra.ttf-b798829eaa484a031b29906522bbbafd.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/SpecialElite.ttf"
-dest_files=["res://.godot/imported/SpecialElite.ttf-a8516b4bdf51183cc79d21586e36cf94.fontdata"]
+source_file="res://assets/fonts/Pretendard-HangulExtra.ttf"
+dest_files=["res://.godot/imported/Pretendard-HangulExtra.ttf-b798829eaa484a031b29906522bbbafd.fontdata"]
 
 [params]
 

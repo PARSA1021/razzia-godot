@@ -82,10 +82,12 @@ HUD 순위표 및 미니 카드 모서리에 렌더링되는 원형 초상화 (�
 
 | 폰트 파일명 | 서체명 | 라이선스 | 용량 | 용도 |
 |---|---|---|---:|---|
-| `StintUltraExpanded-Regular.ttf` | Stint Ultra Expanded | SIL OFL 1.1 | 42 KB | 메인 로고 및 영문 대형 타이틀 |
-| `PlayfairDisplay.ttf` | Playfair Display | SIL OFL 1.1 | 300 KB | 고정폭 판돈 금액 렌더링 |
-| `SpecialElite.ttf` | Special Elite | Apache 2.0 | 166 KB | 타자기 폰트, 단속 스탬프 |
-| `NotoSansKR.ttf` | Noto Sans KR | SIL OFL 1.1 | 10.4 MB | 범용 UI 및 시스템 한글 텍스트 |
-| `Lora.ttf` | Lora | SIL OFL 1.1 | 212 KB | 영문 컷씬 대사 및 서사 |
-| `Hahmlet-Subset.ttf` | Hahmlet (Subset) | SIL OFL 1.1 | 679 KB | 한글 컷씬 대사 (빈출 음절 경량화) |
-| `Hahmlet.ttf` | Hahmlet (Master) | SIL OFL 1.1 | 3.55 MB | 서브셋 재생성용 마스터 폰트 (보존) |
+| `Pretendard-Regular.ttf` / `-SemiBold.ttf` | Pretendard (서브셋, v16) | SIL OFL 1.1 | 557 / 546 KB | 기본 UI. 라틴·기호 + KS X 1001 한글 2,350자 + 게임 텍스트의 모든 글자 |
+| `Pretendard-HangulExtra.ttf` | Pretendard (나머지 한글, v16) | SIL OFL 1.1 | 1.66 MB | 모든 글꼴의 마지막 대체 글꼴. 드문 음절(예: 똠·햏) 이름용 |
+| `PlayfairDisplay.ttf` | Playfair Display | SIL OFL 1.1 | 294 KB | 금액 숫자, 메뉴 영화 제목 |
+| `NanumMyeongjo-ExtraBold-KS.ttf` | 나눔명조 ExtraBold | SIL OFL 1.1 | 1.03 MB | 메뉴 제목 한글 |
+| `Lora.ttf` | Lora | SIL OFL 1.1 | 207 KB | 영문 대사 |
+| `Hahmlet-Subset.ttf` | Hahmlet (서브셋) | SIL OFL 1.1 | 680 KB | 한글 대사, display |
+| `Hahmlet-Rare.ttf` | Hahmlet (KS 밖 438자, v16) | SIL OFL 1.1 | 520 KB | 제목 글꼴의 드문 음절 대체 |
+
+원본(마스터) `Pretendard-*.ttf`, `Hahmlet.ttf`는 v16부터 `tools/font_src/`에 있으며 게임 빌드에 들어가지 않습니다. 재생성: `python3 tools/subset_pretendard.py`, `python3 tools/subset_fonts.py`. v16에서 쓰이지 않던 `SpecialElite`, `JosefinSans`, `AbrilFatface`를 삭제했습니다. 글꼴 합계 11.06 MB → 5.39 MB.
