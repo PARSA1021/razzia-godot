@@ -3,6 +3,13 @@
 > **상위 포털:** [`docs/README.md`](README.md)  
 > **상세 개발 이력 (Phases 1 ~ 29+):** [`docs/development/CHANGELOG.md`](development/CHANGELOG.md)
 
+## [v17: 최적화 Phase 1 — 리소스 조사와 출시 빌드 분리] — 2026-12-13
+- 전수 조사: 리소스 177개의 참조·중복·용량. 게임 에셋 중 미사용·중복 0건.
+- 삭제: 쓰이지 않던 카드 씬 4개와 스크립트 2개(`ui/cards/`), 옛 `ui/modal_screen.gd`.
+- `export_presets.cfg` 추가 (Windows / Linux / Steam Deck). `tests/ tools/ themes/ docs/`와 `*.md *.py *.sh`는 빌드에서 제외.
+- PCK 28.70 MB → 25.20 MB (측정). 텍스처가 무손실로 들어가는 문제(14.9 MB)는 Phase 2에서 다룸.
+- `tools/pck_report.py`로 내보낸 PCK 구성 확인. 보고서 `docs/OPTIMIZATION_P1_V17.md`.
+
 ## [v16: Phase 4 — 측정, 테스트, 글꼴] — 2026-12-12
 - 익명 로컬 플레이 기록(`ui/playlog.gd`): 기기 안에만, 이름·시드 없음, 최대 300판, 기록 화면에서 지우기. 요약은 `tools/playlog_report.py`. 문서 `docs/PLAYLOG.md`.
 - `FAST=1 tools/run_all_tests.sh`: 19개 테스트, 1분 33초. 전체 72개는 11분 25초(측정), 모두 통과.
