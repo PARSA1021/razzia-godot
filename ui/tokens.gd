@@ -6,6 +6,9 @@ const BG_PANEL := Color("15110c")
 const BG_PANEL_2 := Color("1f1810")
 const FELT := Color("0f1a14")
 const BRASS := Color("be9858")
+## v20: the controller / keyboard focus ring. Cream, not gold: gold already means "primary" (a gold button) and
+## "selected" (a gold-outlined segment), so a gold focus frame vanished on the one and looked like the other.
+const FOCUS := Color("fff1c4")
 const GOLD := Color("f0c869")
 const GOLD_DIM := Color("9e8455")
 ## Muted neutral card/UI frames so GOLD is reserved strictly for selectable / active / important emphasis.

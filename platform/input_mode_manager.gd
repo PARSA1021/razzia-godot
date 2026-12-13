@@ -56,6 +56,7 @@ func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
 	ensure_bindings()
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+	get_viewport().gui_focus_changed.connect(_on_focus_changed)
 
 
 ## ---------------------------------------------------------------- 입력 맵
@@ -112,6 +113,7 @@ static func _add_key(action: String, key: int) -> void:
 ## ---------------------------------------------------------------- 입력 모드
 
 func _input(event: InputEvent) -> void:
+	_note_nav(event)
 	var next: int = mode
 	if event is InputEventJoypadButton:
 		if (event as InputEventJoypadButton).pressed:
@@ -224,6 +226,85 @@ func _on_joy_connection_changed(device: int, connected: bool) -> void:
 				_set_mode(Mode.KEYBOARD_MOUSE, -1)
 			else:
 				_set_mode(Mode.GAMEPAD, int(rest[0]))
+
+
+## ---------------------------------------------------------------- 포커스 범위 (v19 → v20)
+
+## A D-pad / arrow press that would move focus somewhere a pad player cannot use is corrected right away:
+##  * out of the open modal or panel ("focus scope") to the screen behind it  -> focus stays where it was
+##  * onto a disabled or hidden control                                       -> it keeps going the same way to the next
+##                                                                               usable control, or stays where it was
+## Only focus changes caused by navigation are touched; a mouse click or a screen's own grab_focus() is never undone.
+## Scope: ModalStack's top modal, else the topmost visible node in the group "focus_scope" (pause panel, negotiation).
+const NAV_SIDES := [["ui_up", SIDE_TOP], ["ui_down", SIDE_BOTTOM], ["ui_left", SIDE_LEFT], ["ui_right", SIDE_RIGHT], ["ui_focus_next", -1], ["ui_focus_prev", -1]]
+var _nav_frame := -100
+var _nav_side := -1
+var _prev_focus: Control = null
+var corrections := 0                     # how many moves the guard corrected (tests, diagnostics)
+
+
+func _note_nav(event: InputEvent) -> void:
+	if event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag:
+		return
+	for pair in NAV_SIDES:
+		if event.is_action_pressed(pair[0], true):
+			_nav_frame = Engine.get_process_frames()
+			_nav_side = int(pair[1])
+			return
+
+
+static func _usable(c: Control) -> bool:
+	return c != null and is_instance_valid(c) and c.is_inside_tree() and c.is_visible_in_tree() and c.focus_mode != Control.FOCUS_NONE \
+		and not (c is BaseButton and (c as BaseButton).disabled)
+
+
+func focus_scope() -> Control:
+	var ms: Node = get_tree().root.get_node_or_null("ModalStack") if is_inside_tree() else null
+	if ms != null and ms.has_method("top"):
+		var t = ms.call("top")
+		if t != null and is_instance_valid(t) and (t as Control).is_visible_in_tree():
+			return t
+	var best: Control = null
+	var best_z := -100000
+	for n in get_tree().get_nodes_in_group("focus_scope"):
+		var c := n as Control
+		if c == null or not c.is_visible_in_tree():
+			continue
+		var z := effective_z(c)
+		if best == null or z > best_z or (z == best_z and c.is_greater_than(best)):
+			best = c
+			best_z = z
+	return best
+
+
+func _on_focus_changed(c: Control) -> void:
+	if Engine.get_process_frames() - _nav_frame > 1 or c == null:
+		_prev_focus = c
+		return
+	var scope := focus_scope()
+	var outside := scope != null and not (scope == c or scope.is_ancestor_of(c))
+	if not outside and _usable(c):
+		_prev_focus = c
+		return
+	var fix: Control = null
+	if not outside and _nav_side >= 0:
+		# a disabled / hidden control inside the scope: keep going the same way
+		var n: Control = c
+		for i in range(12):
+			n = n.find_valid_focus_neighbor(_nav_side) if n != null else null
+			if n == null or n == c:
+				break
+			if _usable(n) and (scope == null or scope.is_ancestor_of(n)):
+				fix = n
+				break
+	if fix == null and _usable(_prev_focus) and (scope == null or scope.is_ancestor_of(_prev_focus)):
+		fix = _prev_focus
+	if fix == null and scope != null:
+		fix = find_focus_target(scope)
+	if fix != null and fix != c:
+		corrections += 1
+		_nav_frame = -100                    # the correction itself is not a navigation step
+		fix.grab_focus.call_deferred()
 
 
 ## ---------------------------------------------------------------- 포커스 복구

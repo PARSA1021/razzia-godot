@@ -377,6 +377,7 @@ func _on_exit_pressed() -> void:
 		return
 	var panel := PanelContainer.new()
 	panel.name = "ExitConfirm"
+	panel.add_to_group("focus_scope")         # v20: the D-pad stays inside the pause panel (InputModeManager guard)
 	panel.add_theme_stylebox_override("panel", W.deco(Color("120e09fa"), T.GOLD, Vector4(30, 22, 30, 24), u))
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH

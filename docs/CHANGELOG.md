@@ -3,6 +3,12 @@
 > **상위 포털:** [`docs/README.md`](README.md)  
 > **상세 개발 이력 (Phases 1 ~ 29+):** [`docs/development/CHANGELOG.md`](development/CHANGELOG.md)
 
+## [v20: 최적화 Phase 4 — 컨트롤러 포커스] — 2026-12-13
+- `tools/focus_audit.gd`: 화면마다 실제 십자키로 돌아다니며 닿지 않는 버튼, 모달 밖으로 빠지는 포커스, 비활성 버튼에 멈추는 포커스, 닫은 뒤 돌아가는 곳을 측정. 수정 전 14개 화면에서 44건 → 수정 후 22개 화면(3개 해상도) 0건.
+- `InputModeManager`의 포커스 범위 지킴이: 십자키 이동이 열린 모달이나 패널(일시정지, 협상) 밖으로 나가지 않고, 비활성 버튼을 건너뜀. 마우스 클릭은 건드리지 않음.
+- 포커스 표시: 금색 바깥 테두리 → 버튼 안쪽 고리(어두운 버튼은 크림색, 금색 주요 버튼은 잉크색). 주요 버튼에서 안 보이고 선택 상태와 구분되지 않던 문제 해결.
+- 테스트 `tests/focus_guard_test.gd`, 감사 도구를 전체 테스트에 포함. 보고서 `docs/OPTIMIZATION_P4_V20.md`.
+
 ## [v19: 최적화 Phase 3 — 입력 시스템 통합] — 2026-12-13
 - InputMap을 한 곳에서 정의: 새 액션 tab_prev/tab_next (Q/E, LB/RB), peek (Tab, 왼쪽 트리거). 화면마다 따로 하던 어깨 버튼·Q/E 검사를 없앰.
 - 패드 종류 판별: 마지막으로 누른 패드의 USB 제조사 ID와 이름으로 Xbox / PlayStation / Steam Deck / 알 수 없음을 구분. 알 수 없는 패드와 Nintendo 패드는 글자 대신 버튼 위치로 안내.

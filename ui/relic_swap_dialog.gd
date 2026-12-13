@@ -136,7 +136,7 @@ func _row(opt: Dictionary) -> Button:
 	b.add_theme_stylebox_override("normal", _box(ROW, ROW, 2, 12))
 	b.add_theme_stylebox_override("hover", _box(ROW.lightened(0.06), BRASS.darkened(0.3), 2, 12))
 	b.add_theme_stylebox_override("pressed", _box(ROW.darkened(0.2), BRASS, 2, 12))
-	b.add_theme_stylebox_override("focus", _box(Color(0, 0, 0, 0), BRASS, 2, 12))
+	b.add_theme_stylebox_override("focus", preload("res://ui/widgets.gd").focus_ring(12))
 	b.add_theme_stylebox_override("disabled", _box(ROW.darkened(0.3), ROW.darkened(0.3), 2, 12))
 	b.pressed.connect(_choose.bind(rid))
 

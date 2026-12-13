@@ -173,6 +173,23 @@ static func rule(u: float = 1.0, weight: int = 1, color: Color = T.BRASS) -> Con
 	return c
 
 
+## v20: focus is a second ring drawn INSIDE the control, a few pixels in from its edge: it never gets cut off by a
+## clipping list or tab row (an outer ring was), and it never looks like the "selected" state, which is the gold edge
+## itself. Cream on dark buttons; ink on a gold (primary) button, where cream would vanish.
+static func focus_ring(radius: int = 7, inset: float = 4.0, on_gold := false) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.draw_center = false
+	s.border_color = Color("17130e") if on_gold else T.FOCUS
+	s.set_border_width_all(2)
+	s.set_corner_radius_all(maxi(2, radius - int(inset)))
+	s.expand_margin_left = -inset
+	s.expand_margin_right = -inset
+	s.expand_margin_top = -inset
+	s.expand_margin_bottom = -inset
+	s.anti_aliasing = true
+	return s
+
+
 static func label(text: String, size: int, color: Color = T.TEXT, kind: String = "ui", align: int = HORIZONTAL_ALIGNMENT_LEFT, weight: int = 600) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -222,7 +239,7 @@ static func set_kind(b: Button, kind: String, size: int = -1) -> void:
 	b.add_theme_stylebox_override("normal", sb(bg, border, 2, 6, Vector4(18, 8, 18, 8)))
 	b.add_theme_stylebox_override("hover", sb(bg.lightened(0.14), border.lightened(0.2), 2, 6, Vector4(18, 8, 18, 8)))
 	b.add_theme_stylebox_override("pressed", sb(bg.darkened(0.2), border, 2, 6, Vector4(18, 9, 18, 7)))
-	b.add_theme_stylebox_override("focus", sb(Color(0, 0, 0, 0), T.GOLD, 3, 7, Vector4(18, 8, 18, 8)))
+	b.add_theme_stylebox_override("focus", focus_ring(7, 4.0, kind == "primary"))
 	b.add_theme_stylebox_override("disabled", sb(T.DISABLED_BG, T.DISABLED_BORDER, 2, 6, Vector4(18, 8, 18, 8)))
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(c, fg)

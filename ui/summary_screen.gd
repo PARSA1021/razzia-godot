@@ -201,7 +201,7 @@ func _build_flow_tab(body: VBoxContainer, sc: float) -> void:
 		lb.add_theme_color_override("font_color", col)
 		lb.add_theme_stylebox_override("normal", W.sb(Color("171513"), Color(col, 0.55), 1, 4, Vector4(8, 3, 8, 3)))
 		lb.add_theme_stylebox_override("hover", W.sb(Color("221e18"), col, 2, 4, Vector4(8, 3, 8, 3)))
-		lb.add_theme_stylebox_override("focus", W.sb(Color("221e18"), T.GOLD, 2, 4, Vector4(8, 3, 8, 3)))
+		lb.add_theme_stylebox_override("focus", W.focus_ring(4, 3.0))
 		lb.custom_minimum_size = Vector2(0, 30.0)
 		lb.mouse_entered.connect(func(): _chart.set_highlight(pid))
 		lb.mouse_exited.connect(func(): _chart.set_highlight(""))
@@ -448,7 +448,7 @@ func _rebuild_players_table(sc: float) -> void:
 		var bg := Color("241e12") if is_me else (Color("181614") if idx % 2 == 0 else Color("131210"))
 		row_btn.add_theme_stylebox_override("normal", W.sb(bg, Color(T.GOLD, 0.5) if is_me else Color(0, 0, 0, 0), 1 if is_me else 0, 4, Vector4(8, 4, 8, 4)))
 		row_btn.add_theme_stylebox_override("hover", W.sb(bg.lightened(0.08), T.FRAME_MUTED, 1, 4, Vector4(8, 4, 8, 4)))
-		row_btn.add_theme_stylebox_override("focus", W.sb(bg.lightened(0.08), T.GOLD, 2, 4, Vector4(8, 4, 8, 4)))
+		row_btn.add_theme_stylebox_override("focus", W.focus_ring(4, 3.0))
 		row_btn.pressed.connect(func():
 			_expanded_pid = "" if _expanded_pid == pid else pid
 			_rebuild_players_table(sc))

@@ -49,7 +49,7 @@ check() {   # check <name> <command...>   (non-Godot checks)
 if [ "${FAST:-0}" = "1" ]; then
   echo "== fast"
   run engine 900 X=1 -- --headless --path . --script res://tests/run_tests.gd
-  for t in nego_model_test relic_mode_cleanup_test relic_v12_test phase3_test black_market_test playlog_test font_coverage_test perf_guard_test input_system_test \
+  for t in nego_model_test relic_mode_cleanup_test relic_v12_test phase3_test black_market_test playlog_test font_coverage_test perf_guard_test input_system_test focus_guard_test \
            records_test ui_duel_flow_test ui_ux_audit_test i18n_slots_test; do
     run "$t" 600 X=1 -- "${H[@]}" --script "res://tests/$t.gd"
   done
@@ -75,6 +75,9 @@ run playlog 300 X=1 -- "${H[@]}" --script res://tests/playlog_test.gd
 run font_coverage 120 X=1 -- "${H[@]}" --script res://tests/font_coverage_test.gd
 run perf_guard 120 X=1 -- "${H[@]}" --script res://tests/perf_guard_test.gd
 run input_system 120 X=1 -- "${H[@]}" --script res://tests/input_system_test.gd
+run focus_guard 120 X=1 -- "${H[@]}" --script res://tests/focus_guard_test.gd
+run focus_audit_menu 300 X=1 -- "${H[@]}" --script res://tools/focus_audit.gd -- only=menu out=$OUT/focus_menu.json
+run focus_audit_game 600 X=1 -- "${H[@]}" --script res://tools/focus_audit.gd -- only=classic out=$OUT/focus_game.json
 run black_market 300 X=1 -- "${H[@]}" --script res://tests/black_market_test.gd
 echo "== core UI"
 for t in ui_pause_test ui_venue_info_test ui_extra_money_census_test ui_scene_story_test voice_test ui_dialogue_test ui_coach_test ui_duel_flow_test i18n_slots_test audio_cue_test ui_character_alive_test ui_ux_audit_test; do

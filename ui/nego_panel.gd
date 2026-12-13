@@ -86,6 +86,7 @@ var _proposal_hint_label: Label = null
 
 
 func _ready() -> void:
+	add_to_group("focus_scope")               # v20: while the negotiation is open, the D-pad stays inside it
 	var imm: Node = get_tree().root.get_node_or_null("InputModeManager") if get_tree() != null else null
 	if imm != null and imm.has_signal("input_mode_changed"):
 		imm.input_mode_changed.connect(_on_input_mode_changed)
