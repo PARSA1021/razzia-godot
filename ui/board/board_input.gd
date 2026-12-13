@@ -5,6 +5,11 @@ extends "res://ui/board/board_info.gd"
 
 
 func _input(event: InputEvent) -> void:
+	# v19: "테이블 보기" was promised as [Tab] / (LT) on the round board but only the mouse could hold its button.
+	if _peek_frame != null and is_instance_valid(_peek_frame) and event.is_action("peek") and not (event is InputEventKey and event.echo):
+		_peek_frame.set_peek_hidden(event.is_action_pressed("peek"))
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and (event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel")):
 		var fo := get_viewport().gui_get_focus_owner()
 		Trace.log("key", "%s echo=%s  select=%s bar=%s skip_btn=%s focus=%s selected=%s" % [OS.get_keycode_string(event.keycode), event.echo, _awaiting_select, _awaiting_bar, skip_btn.visible, fo.name if fo != null else "-", selected_view != null])

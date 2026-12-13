@@ -376,15 +376,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if allow_cancel_close and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		close_requested.emit()
-	elif event is InputEventJoypadButton and event.pressed:
-		if event.button_index == JOY_BUTTON_LEFT_SHOULDER:
-			get_viewport().set_input_as_handled()
-			tab_step.emit(-1)
-		elif event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
-			get_viewport().set_input_as_handled()
-			tab_step.emit(1)
-	elif event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_Q:
-			tab_step.emit(-1)
-		elif event.keycode == KEY_E:
-			tab_step.emit(1)
+	elif event.is_action_pressed("tab_prev") and not (event is InputEventKey and event.echo):
+		get_viewport().set_input_as_handled()      # v19: one action for Q and LB (was two raw checks)
+		tab_step.emit(-1)
+	elif event.is_action_pressed("tab_next") and not (event is InputEventKey and event.echo):
+		get_viewport().set_input_as_handled()
+		tab_step.emit(1)

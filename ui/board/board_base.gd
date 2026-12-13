@@ -88,6 +88,7 @@ var nego
 var fx_layer: Control
 var combo_meter: Control = null
 var modal_layer: Control
+var _peek_frame: Node = null          # v19: the open round board, which the "peek" action (Tab / LT / L2) lifts while held
 var toast_label: Label
 var toast_mgr: ToastManager = null
 var _overflow_checker: OverflowChecker = null

@@ -388,6 +388,7 @@ func _show_round_result(ev: Dictionary) -> void:
 	peek_btn.button_down.connect(func(): frame.set_peek_hidden(true))
 	peek_btn.button_up.connect(func(): frame.set_peek_hidden(false))
 	frame.footer_left.add_child(peek_btn)
+	_peek_frame = frame
 
 	var is_relic: bool = RelicManager.is_relic_mode(state) and not bool(ev.get("finalRound", false))
 	var btn_txt := tr("최종 결과 →") if bool(ev.get("finalRound", false)) else (tr("암시장 방문 →") if is_relic else tr("다음 라운드로 →"))
@@ -414,6 +415,7 @@ func _show_round_result(ev: Dictionary) -> void:
 		await btn.pressed
 	Audio.reading(false)
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_peek_frame = null
 	frame.queue_free()
 
 

@@ -38,3 +38,23 @@ T.update({
     "자동은 기기에 맞춰 골라요. 균형(60fps)·핸드헬드(40fps)·배터리(30fps+대기 시 절전)로 발열과 배터리를 조절해요. 수직 동기화를 끄면 화면 주사율에 맞춘 상한이 걸려요.":
         "Auto picks for your device. Balanced (60 fps), Handheld (40 fps) and Battery (30 fps + idle sleep) trade smoothness for heat and battery. With VSync off, the frame rate is capped at your screen's refresh rate.",
 })
+
+# v19 (optimization phase 3): input prompts
+T.update({
+    "아래 버튼": "Bottom button",
+    "오른쪽 버튼": "Right button",
+    "왼쪽 버튼": "Left button",
+    "위 버튼": "Top button",
+    "시작 버튼": "Start button",
+    "선택 버튼": "Select button",
+    "왼쪽·오른쪽 어깨 버튼": "Left / right shoulder",
+    "왼쪽 트리거": "Left trigger",
+    "방향 버튼": "D-pad",
+    "오른쪽 스틱": "Right stick",
+    "마우스 휠": "Mouse wheel",
+    "탭 누르기": "Tap a tab",
+    "누르고 있기": "Press and hold",
+    "끌어서 넘기기": "Drag to scroll",
+    "만들기": "Create",
+    "슬라이더 · %s ±$5,000 · [Enter] 확정": "Slider · %s ±$5,000 · [Enter] to confirm",
+})

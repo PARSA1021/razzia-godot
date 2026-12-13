@@ -148,13 +148,12 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_right"):
 		if _page < _titles.size() - 1:
 			_go(_page + 1)
-	elif event is InputEventJoypadButton and event.pressed:
-		if event.button_index == JOY_BUTTON_LEFT_SHOULDER:
-			_step_category(-1)
-		elif event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
-			_step_category(1)
-		else:
-			return
+	elif event.is_action_pressed("tab_prev"):
+		_step_category(-1)                 # v19: LB / L1 and, new, Q on the keyboard (the hint always said "Q / E")
+	elif event.is_action_pressed("tab_next"):
+		_step_category(1)
+	elif event is InputEventJoypadButton:
+		return
 	elif event is InputEventKey and event.pressed and event.keycode in [KEY_UP, KEY_DOWN, KEY_ENTER, KEY_SPACE]:
 		return
 	else:

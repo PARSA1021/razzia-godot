@@ -115,7 +115,8 @@ func _proposal_hint_text() -> String:
 		var ok_g := InputPrompt.glyph_for("confirm_btn", get_tree() if is_inside_tree() else null)
 		var b_g := InputPrompt.glyph_for("close", get_tree() if is_inside_tree() else null)
 		return T.t("D-패드 프리셋 · %s ±$5,000 · %s 확정 · %s 취소 불가") % [tab_g, ok_g, b_g]
-	return T.t("슬라이더 · ±$5K로 금액 조절 · [Enter] 확정")
+	var kb_tab := InputPrompt.glyph_for("tabs", get_tree() if is_inside_tree() else null)
+	return T.t("슬라이더 · %s ±$5,000 · [Enter] 확정") % kb_tab
 
 
 func _on_input_mode_changed(_mode: int, _dev: int) -> void:
@@ -164,20 +165,30 @@ func _init() -> void:
 	vb.add_child(_action_box)
 
 
+## v19: the old check read only joypad device 0, so only the first pad counted. A pad that connects as device 1 (a second
+## controller, a Steam Deck with a pad plugged in, Steam Input's virtual pad after a reconnect) could not fast-forward.
+func _any_pad_a() -> bool:
+	for pad in Input.get_connected_joypads():
+		if Input.is_joy_button_pressed(pad, JOY_BUTTON_A):
+			return true
+	return false
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if _proposal_active:
+		# v19: the amount steps are the tab actions (LB / RB, and on the keyboard Q / E, as the hint shows)
+		if event.is_action_pressed("tab_prev", true) and _proposal_adjust.is_valid():
+			_proposal_adjust.call(-Eng.MONEY_STEP)
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("tab_next", true) and _proposal_adjust.is_valid():
+			_proposal_adjust.call(Eng.MONEY_STEP)
+			get_viewport().set_input_as_handled()
+			return
 		if event is InputEventJoypadButton and event.pressed:
 			match event.button_index:
-				JOY_BUTTON_LEFT_SHOULDER:
-					if _proposal_adjust.is_valid():
-						_proposal_adjust.call(-Eng.MONEY_STEP)
-						get_viewport().set_input_as_handled()
-				JOY_BUTTON_RIGHT_SHOULDER:
-					if _proposal_adjust.is_valid():
-						_proposal_adjust.call(Eng.MONEY_STEP)
-						get_viewport().set_input_as_handled()
 				JOY_BUTTON_DPAD_UP:
 					if not _proposal_presets.is_empty():
 						_proposal_preset_idx = (_proposal_preset_idx - 1 + _proposal_presets.size()) % _proposal_presets.size()
@@ -1197,7 +1208,7 @@ func set_rolls(ev: Dictionary) -> void:
 		var t := 0.0
 		var fast_forward := false
 		while t < ta + 0.15 and not _skip() and is_instance_valid(def_die) and not fast_forward:
-			if t > 0.1 and (Input.is_action_just_pressed("ui_accept") or Input.is_key_pressed(KEY_SPACE) or Input.is_joy_button_pressed(0, JOY_BUTTON_A)):
+			if t > 0.1 and (Input.is_action_just_pressed("ui_accept") or Input.is_key_pressed(KEY_SPACE) or _any_pad_a()):
 				fast_forward = true
 				break
 			await get_tree().process_frame
@@ -1555,7 +1566,7 @@ func ask_roll() -> void:
 		if rolled[0] or not is_instance_valid(b):
 			break
 		var dt: float = get_process_delta_time()
-		var key_or_pad_held := Input.is_action_pressed("ui_accept") or Input.is_joy_button_pressed(0, JOY_BUTTON_A) or Input.is_key_pressed(KEY_SPACE)
+		var key_or_pad_held := Input.is_action_pressed("ui_accept") or _any_pad_a() or Input.is_key_pressed(KEY_SPACE)
 		if b.focus_mode == Control.FOCUS_ALL and not key_or_pad_held:
 			key_armed[0] = true
 		if key_armed[0] and key_or_pad_held and not holding[0] and not rolled[0]:

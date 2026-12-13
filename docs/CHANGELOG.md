@@ -3,6 +3,13 @@
 > **상위 포털:** [`docs/README.md`](README.md)  
 > **상세 개발 이력 (Phases 1 ~ 29+):** [`docs/development/CHANGELOG.md`](development/CHANGELOG.md)
 
+## [v19: 최적화 Phase 3 — 입력 시스템 통합] — 2026-12-13
+- InputMap을 한 곳에서 정의: 새 액션 tab_prev/tab_next (Q/E, LB/RB), peek (Tab, 왼쪽 트리거). 화면마다 따로 하던 어깨 버튼·Q/E 검사를 없앰.
+- 패드 종류 판별: 마지막으로 누른 패드의 USB 제조사 ID와 이름으로 Xbox / PlayStation / Steam Deck / 알 수 없음을 구분. 알 수 없는 패드와 Nintendo 패드는 글자 대신 버튼 위치로 안내.
+- 버튼 안내 표를 하나로 통합(6개 장치 × 10개 액션). `InputPrompt`가 버튼을 직접 그림(키캡·원형·PS 기호·어깨·트리거·십자키·스틱·메뉴·보기). 장치를 바꿀 때 노드를 다시 만들지 않음.
+- 수정: 게임 글꼴에 없던 PS ✕ 기호, Steam Deck의 L1/R1 표기, 동작하지 않던 "테이블 보기" 단축키, 도움말·협상에서 안 되던 키보드 Q/E, 패드 0번만 보던 주사위 빨리감기, 화면 배율에 따라 달라지던 마우스 전환 기준.
+- 테스트 `tests/input_system_test.gd`, 확인용 시트 `tools/prompt_sheet.gd`, 보고서 `docs/OPTIMIZATION_P3_V19.md`.
+
 ## [v18: 최적화 Phase 2 — 성능 측정과 병목 수정] — 2026-12-13
 - `tools/perf_probe.gd`: 실제 보드를 돌리며 화면 상태별 프레임 시간, 드로우콜, 메모리, 다시 그린 횟수를 기록.
 - 한글 라벨이 트리에 들어갈 때마다 시스템 글꼴을 검색하던 문제 수정 (프로젝트 기본 글꼴 = Pretendard). 협상·정산판이 열릴 때의 멈춤: 33 ms 넘는 프레임 9~10 → 0, 정산판 최대 116~135 → 42 ms.

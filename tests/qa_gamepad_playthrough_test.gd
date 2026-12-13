@@ -258,7 +258,9 @@ func _run() -> void:
 	await _frames(40)
 	if imm != null:
 		_ok("input mode is GAMEPAD after controller presses", imm.mode_name() == "GAMEPAD", imm.mode_name())
-		_ok("button prompts read as controller buttons", imm.prompt("accept") == "A" and imm.prompt("cancel") == "B", "%s/%s" % [imm.prompt("accept"), imm.prompt("cancel")])
+		# v19: the synthetic pad has no name / USB id -> GENERIC: buttons named by position ("아래 버튼"), not keyboard keys
+		var I18n = preload("res://ui/i18n.gd")
+		_ok("button prompts read as controller buttons", imm.glyph_set() == "GENERIC" and imm.prompt("accept") == I18n.t("아래 버튼") and imm.prompt("cancel") == I18n.t("오른쪽 버튼"), "%s/%s" % [imm.prompt("accept"), imm.prompt("cancel")])
 	var game = main.current
 	_ok("A on NEW GAME starts a game", game != null and game.get("state") != null and not game.state.is_empty())
 	if game == null or game.get("state") == null or game.state.is_empty():
