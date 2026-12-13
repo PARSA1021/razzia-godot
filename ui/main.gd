@@ -45,6 +45,7 @@ func _swap(n: Control) -> void:
 
 
 func show_menu() -> void:
+	ThemeAssets.warm()            # v18: decode the table's art in the background while the player is in the menu
 	var m := Menu.new()
 	m.start_requested.connect(_start_new)
 	m.continue_requested.connect(_continue)

@@ -28,3 +28,13 @@ T.update({
     "한 번 더 누르면 지워요": "Press again to delete",
     "플레이 기록 %d판 · 지우기": "Play log: %d games · delete",
 })
+
+# v18 (optimization phase 2): frame settings
+T.update({
+    "자동": "Auto",
+    "수직 동기화": "VSync",
+    "켜기": "On",
+    "끄기": "Off",
+    "자동은 기기에 맞춰 골라요. 균형(60fps)·핸드헬드(40fps)·배터리(30fps+대기 시 절전)로 발열과 배터리를 조절해요. 수직 동기화를 끄면 화면 주사율에 맞춘 상한이 걸려요.":
+        "Auto picks for your device. Balanced (60 fps), Handheld (40 fps) and Battery (30 fps + idle sleep) trade smoothness for heat and battery. With VSync off, the frame rate is capped at your screen's refresh rate.",
+})

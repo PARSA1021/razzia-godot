@@ -28,6 +28,10 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=6
 
+[gui]
+
+theme/custom_font="res://assets/fonts/Pretendard-SemiBold.ttf"
+
 [internationalization]
 
 locale/fallback="ko"

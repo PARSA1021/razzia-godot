@@ -35,6 +35,27 @@ static func get_art(kind: String, id: String = "") -> Texture2D:
 	return tex
 
 
+## v18: starts decoding every venue / card illustration and portrait on worker threads while the menu is up. Without it the
+## first game built the board and decoded ~28 textures in one frame (a 0.2-0.7 s freeze at "game start"); now load()
+## finds them ready (or waits only for what is still in flight). Exported builds list "<file>.import": the suffix is cut.
+static var _warmed := false
+
+
+static func warm() -> void:
+	if _warmed:
+		return
+	_warmed = true
+	for dir in ["res://assets/art/bars", "res://assets/art/cards", "res://assets/characters", "res://assets/characters_full"]:
+		for f in DirAccess.get_files_at(dir):
+			var file: String = f.trim_suffix(".import").trim_suffix(".remap")
+			if not (file.ends_with(".jpg") or file.ends_with(".png")):
+				continue
+			var path: String = str(dir) + "/" + file
+			if ResourceLoader.has_cached(path) or not ResourceLoader.exists(path):
+				continue
+			ResourceLoader.load_threaded_request(path, "", false, ResourceLoader.CACHE_MODE_REUSE)
+
+
 ## Returns the best existing resource path for the requested art piece from res://assets/.
 static func resolve_art_path(kind: String, id: String = "") -> String:
 	var noir_candidates: Array[String] = _get_candidates("res://assets", kind, id)

@@ -66,6 +66,7 @@ static var seen_tips: Array = []      # one-time tips already shown (e.g. the fi
 static var tutorial_done := false   # Sal's tutorial finished or skipped once (the first NEW GAME stops offering it)
 static var display_mode := ""      # "" 자동 | "fullscreen" | "borderless" | "windowed"
 static var quality := ""           # "" 자동 | "HIGH" | "BALANCED" | "DECK_40" | "BATTERY"
+static var vsync := true           # v18: 수직 동기화. 끄면 프레임 상한이 대신 과열을 막아요 (SteamDeckManager.apply_quality)
 static var language := "ko"         # "ko" | "en" (ui/i18n.gd). A new player gets the system language; a test run is always "ko"
 static var player_name := ""        # the human player's name; "" = the default ("나" / "You"), see display_name()
 static var quality_effective := "HIGH"   # 실제로 적용된 프리셋 (저장하지 않음, 매니저가 채움)
@@ -121,6 +122,7 @@ static func load_settings() -> void:
 		quality = str(cf.get_value("display", "quality", ""))
 		if not quality in ["", "HIGH", "BALANCED", "DECK_40", "BATTERY"]:
 			quality = ""
+		vsync = bool(cf.get_value("display", "vsync", true))
 		last_player_count = clampi(int(cf.get_value("general", "last_player_count", 4)), 3, 8)
 		last_difficulty = str(cf.get_value("general", "last_difficulty", "ADAPTIVE"))
 		if not last_difficulty in ["ADAPTIVE", "EASY", "NORMAL", "HARD"]:
@@ -170,6 +172,7 @@ static func save_settings() -> void:
 	cf.set_value("display", "ui_scale", ui_scale)
 	cf.set_value("display", "mode", display_mode)
 	cf.set_value("display", "quality", quality)
+	cf.set_value("display", "vsync", vsync)
 	cf.set_value("display", "screen_shake", screen_shake)
 	cf.save(path)
 

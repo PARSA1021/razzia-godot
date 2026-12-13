@@ -155,9 +155,18 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 	var sdm: Node = tree.root.get_node_or_null("SteamDeckManager") if tree != null else null
 	if sdm != null:
 		var d := _page(u)
-		var qkeys := ["HIGH", "BALANCED", "DECK_40", "BATTERY"]
-		d.add_child(_row(u, "성능", W.segmented(["고품질", "균형 (60)", "핸드헬드 (40)", "배터리 절약"], maxi(0, qkeys.find(Settings.quality_effective)), func(i):
+		# v18: "자동" (the device decides: handheld → 균형, desktop → 고품질); 40 fps only where it paces evenly
+		var qkeys: Array = ["", "HIGH", "BALANCED"]
+		var qnames: Array = ["자동", "고품질", "균형 (60)"]
+		if sdm.call("forty_fps_paces_evenly") or Settings.quality == "DECK_40":
+			qkeys.append("DECK_40")
+			qnames.append("핸드헬드 (40)")
+		qkeys.append("BATTERY")
+		qnames.append("배터리 절약")
+		d.add_child(_row(u, "성능", W.segmented(qnames, maxi(0, qkeys.find(Settings.quality)), func(i):
 			sdm.set_quality(qkeys[i]), int(14 * u))))
+		d.add_child(_row(u, "수직 동기화", W.segmented(["켜기", "끄기"], 0 if Settings.vsync else 1, func(i):
+			sdm.set_vsync(i == 0), int(14 * u))))
 		var dkeys := ["fullscreen", "borderless", "windowed"]
 		var d_idx := 2
 		if Settings.display_mode in dkeys:
@@ -176,7 +185,7 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 			Settings.save_settings()
 			if tree != null:
 				tree.call_group("quality_listeners", "on_quality_changed", Settings.quality_effective), int(15 * u))))
-		var dh := W.label(KoreanWrap.wrap_text(T.t("균형(60fps)·핸드헬드(40fps)·배터리(30fps+대기 시 절전)로 발열과 배터리를 조절해요.")), maxi(12, int(13 * u)), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+		var dh := W.label(KoreanWrap.wrap_text(T.t("자동은 기기에 맞춰 골라요. 균형(60fps)·핸드헬드(40fps)·배터리(30fps+대기 시 절전)로 발열과 배터리를 조절해요. 수직 동기화를 끄면 화면 주사율에 맞춘 상한이 걸려요.")), maxi(12, int(13 * u)), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
 		dh.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		dh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		d.add_child(dh)

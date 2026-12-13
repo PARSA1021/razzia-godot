@@ -199,10 +199,12 @@ func apply_quality() -> void:
 	quality = resolve_quality()
 	Settings.quality_effective = QUALITY_KEYS[quality]
 	if not headless:
-		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if Settings.vsync else DisplayServer.VSYNC_DISABLED)
 		match quality:
 			Quality.HIGH:
-				Engine.max_fps = 0
+				# v18: with VSync on the monitor paces the frames. With it off, an uncapped card table would render
+				# hundreds of identical frames a second (heat, fan noise): cap it at the screen's refresh rate instead.
+				Engine.max_fps = 0 if Settings.vsync else maxi(60, refresh_rate())
 				OS.low_processor_usage_mode = false
 			Quality.BALANCED:
 				Engine.max_fps = 60
@@ -218,6 +220,26 @@ func apply_quality() -> void:
 	if is_inside_tree():
 		get_tree().call_group("quality_listeners", "on_quality_changed", Settings.quality_effective)
 	_log("quality: %s (max_fps=%d, low_processor=%s, headless=%s)" % [Settings.quality_effective, Engine.max_fps, OS.low_processor_usage_mode, headless])
+
+
+## The screen's refresh rate (Hz), rounded; 60 when the platform cannot tell (headless, some Linux / Wayland setups).
+func refresh_rate() -> int:
+	if headless:
+		return 60
+	var hz := DisplayServer.screen_get_refresh_rate(DisplayServer.window_get_current_screen())
+	return int(round(hz)) if hz > 1.0 else 60
+
+
+## v18: 40 fps paces evenly only on a screen whose refresh rate is a multiple of 40 (Steam Deck at 40/80 Hz, 120 Hz
+## panels). On a 60 Hz monitor 40 fps alternates 1- and 2-refresh frames: it judders, so the option is not offered there.
+func forty_fps_paces_evenly() -> bool:
+	return is_handheld() or refresh_rate() % 40 == 0
+
+
+func set_vsync(on: bool) -> void:
+	Settings.vsync = on
+	Settings.save_settings()
+	apply_quality()
 
 
 func set_quality(key: String) -> void:

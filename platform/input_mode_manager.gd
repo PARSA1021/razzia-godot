@@ -196,6 +196,9 @@ static func effective_z(ci: CanvasItem) -> int:
 ## ---------------------------------------------------------------- 오른쪽 스틱 스크롤
 
 ## 도움말·기록·요약처럼 긴 화면은 오른쪽 스틱으로 스크롤합니다(방향키는 버튼 사이 이동에 씁니다).
+var _scroll_rest := 0.0
+
+
 func _process(delta: float) -> void:
 	var pads := Input.get_connected_joypads()
 	if pads.is_empty():
@@ -206,10 +209,16 @@ func _process(delta: float) -> void:
 		if absf(a) > absf(v):
 			v = a
 	if absf(v) < SCROLL_DEADZONE:
+		_scroll_rest = 0.0
 		return
 	var sc := _scroll_target()
 	if sc != null:
-		sc.scroll_vertical += int(v * SCROLL_SPEED * delta)
+		# v18: keep the fraction. int() of a per-frame step dropped up to a pixel every frame, so the same stick push
+		# scrolled slower the higher the frame rate (about half speed at 144 Hz for a light push).
+		_scroll_rest += v * SCROLL_SPEED * delta
+		var step := int(_scroll_rest)
+		_scroll_rest -= step
+		sc.scroll_vertical += step
 
 
 func _scroll_target() -> ScrollContainer:
