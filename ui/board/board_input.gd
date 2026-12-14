@@ -370,6 +370,8 @@ func _on_confirm() -> void:
 	confirm_btn.disabled = true            # processing: no second submit from a double tap / second Enter
 	W.set_kind(confirm_btn, "primary", int(round(22.0 * u)))
 	confirm_btn.text = tr("제출 완료")
+	_i_submitted = true
+	_now("카드를 냈어요 — 다른 사람을 기다리는 중")       # v25: at once, not when the engine's event is replayed a moment later
 	for v in hand_views:
 		if is_instance_valid(v):
 			v.sibling_dim = false

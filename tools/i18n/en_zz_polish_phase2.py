@@ -75,3 +75,6 @@ T.update({
     "단속 허탕": "Raid busted",
     "판돈 %s 유지": "Pot stays %s",
 })
+T.update({
+    "제출 %d / %d": "Played %d / %d",
+})

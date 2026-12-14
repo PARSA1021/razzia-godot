@@ -180,7 +180,8 @@ func _add_strip_back(pid: String, _animate: bool) -> void:
 	cv.face_up = false
 	cv.caption = "" if compact else _nm(pid)
 	# Keep face-down backs hidden while thinking (left rail ✓ already shows who is ready); revealed cleanly at flip time
-	cv.visible = false
+	# v25: portrait has no rail and no ✓, so there the face-down card IS the "this player is in" signal: shown at once
+	cv.visible = not landscape
 	_add_below_overlays(cv)
 	strip_views[pid] = cv
 	cv.size = _strip_metrics["card"]

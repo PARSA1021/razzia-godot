@@ -277,6 +277,7 @@ func _ask_human(pending: Dictionary) -> Dictionary:
 			confirm_btn.text = "PLAY"
 			confirm_btn.disabled = selected_view == null
 			_awaiting_select = true
+			_i_submitted = false
 			_update_hint()
 			_show_rival_read(true)
 			_coach("card", "카드 고르기", tr("카드 한 장을 골라 그 술집에 내요. 돈이 많은 술집일수록 경쟁도 치열해요. 술집을 누르면(또는 %s) 아직 안 나온 카드를 볼 수 있어요.") % IMM.prompt_for(get_tree(), "venue_info"))

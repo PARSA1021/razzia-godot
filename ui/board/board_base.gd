@@ -252,6 +252,7 @@ var _now_fn: Callable = Callable()        # how the current narration line was b
 ## v23: the line has two voices. A prompt (what to do now) stays bright; a narration (what just happened, from the
 ## engine replay) is dimmer, because the venue itself now shows the outcome (BarView.stamp) and the line is only a log.
 var _now_narration := false
+var _i_submitted := false          # v25: PLAY pressed this round (the engine's CARD_SELECTED comes a moment later)
 var _rank_at_round_start := {}      # v23: places when the round began (board_results._show_rank_shifts)
 
 
@@ -656,7 +657,7 @@ func _pop(c) -> void:
 	tw.tween_property(c, "scale", Vector2.ONE, Settings.dur(0.2) + 0.001).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-func _float_text(text: String, from_global: Vector2, color: Color, size_k: float = 1.0) -> void:
+func _float_text(text: String, from_global: Vector2, color: Color, size_k: float = 1.0, drift: float = 60.0) -> void:
 	var l := W.label(text, int(round(26.0 * u * size_k)), color, "money", HORIZONTAL_ALIGNMENT_CENTER, 800)
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	l.add_theme_constant_override("outline_size", 6)
@@ -669,7 +670,7 @@ func _float_text(text: String, from_global: Vector2, color: Color, size_k: float
 		return
 	var tw := _tween()
 	tw.set_parallel(true)
-	tw.tween_property(l, "position:y", l.position.y - 60.0 * u, Settings.dur(0.9) + 0.001)
+	tw.tween_property(l, "position:y", l.position.y - drift * u, Settings.dur(0.9) + 0.001)
 	tw.tween_property(l, "modulate:a", 0.0, Settings.dur(0.9) + 0.001).set_delay(Settings.dur(0.5))
 	tw.chain().tween_callback(l.queue_free)
 

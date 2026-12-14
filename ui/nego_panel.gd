@@ -36,6 +36,16 @@ var side := ""                # landscape: "left" / "right" = park the panel at 
 ## venue). The contested venue stays lit above the dim, and the panel's own header carries its art, name and pot.
 var anchored := false
 var _anchor_w := 0.0
+var venue_order: Array = []       # v25: the board's venue order, for the little venue map in the header (anchored only)
+const VenueMap = preload("res://ui/components/venue_map.gd")
+
+
+func _venue_map(bar_id: String) -> Control:
+	var mp := VenueMap.new()
+	mp.setup(venue_order, bar_id, _fs(10) / 10.0)
+	mp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	mp.tooltip_text = ""
+	return mp
 var side_x0 := 0.0
 var side_x1 := 0.0
 var skipping: Callable = Callable()    # returns true while the player asked to skip
@@ -544,6 +554,8 @@ func open(ev: Dictionary) -> void:
 		hrow.add_child(prize_pill)
 		_header.add_child(hrow)
 	else:
+		if anchored and venue_order.size() > 1:
+			_header.add_child(_venue_map(str(ev["barId"])))
 		_header.add_child(title_row)
 		_header.add_child(prize_pill)
 	var kind_text := "도박꾼들이 이 술집의 돈을 두고 다퉈요"
@@ -925,6 +937,8 @@ func begin_duel(ev: Dictionary) -> void:
 	title.add_theme_constant_override("outline_size", 6)
 	title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	hdr_row.add_child(title)
+	if anchored and venue_order.size() > 1:
+		_duel_box.add_child(_venue_map(bar_id_d))
 	_duel_box.add_child(hdr_row)
 	var stake := 0
 	if proposal.has(ev["playerA"]) and proposal.has(ev["playerB"]):

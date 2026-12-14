@@ -1139,6 +1139,7 @@ const EN := {
 	"제안자": "Proposer",
 	"제안할 때는 상대가 결투를 걸었을 때의 기대값(화면에 표시)보다 후하게 주면 수락될 가능성이 높아요.": "When you offer, give more than what a duel is worth to them (shown on screen) and they will likely accept.",
 	"제압 ×%d": "Defeated ×%d",
+	"제출 %d / %d": "Played %d / %d",
 	"제출 %d / %d · ★ = 가장 큰 판돈": "Played %d / %d · ★ = biggest pot",
 	"제출 완료": "Played",
 	"젠장! 이게 말이 돼?": "Damn it! How?",

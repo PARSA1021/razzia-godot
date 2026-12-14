@@ -351,6 +351,16 @@ func global_center() -> Vector2:
 	return get_global_transform_with_canvas() * (size / 2.0)
 
 
+## v25: where the pot readout sits (bottom plate of the poster). Payouts leave from here, so they never cross the
+## outcome stamp in the middle of the art, and the eye sees the money leave the pot.
+func global_pot() -> Vector2:
+	if mode != "card" or venue_h <= 20.0:
+		return global_center()
+	var k := size.x / 190.0
+	var bot_h := 48.0 * k
+	return get_global_transform_with_canvas() * Vector2(size.x * 0.5, venue_h - 4.0 * k - bot_h * 0.5)
+
+
 ## ---------- drawing ----------
 
 func _sb(bg: Color, border: Color, bw: float, radius: float) -> StyleBoxFlat:

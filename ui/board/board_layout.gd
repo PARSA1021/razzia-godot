@@ -268,6 +268,7 @@ func _draw() -> void:
 			var sx := 1.0 if c.x <= tr_.position.x + 1.0 else -1.0
 			var sy := 1.0 if c.y <= tr_.position.y + 1.0 else -1.0
 			draw_polyline(PackedVector2Array([c + Vector2(sx * st * 2.2, sy * 2.0 * u), c + Vector2(sx * st, sy * 2.0 * u), c + Vector2(sx * st, sy * st), c + Vector2(sx * 2.0 * u, sy * st), c + Vector2(sx * 2.0 * u, sy * st * 2.2)]), gold, maxf(1.0, 1.5 * u), true)
+	_draw_seat_slots()
 	# Subtle guidance backdrop behind prompt line only when prompt text is active
 	if now_label != null and now_label.visible and now_label.text.strip_edges() != "":
 		var nr := Rect2(now_label.position - Vector2(6.0, 2.0), now_label.size + Vector2(12.0, 4.0))
@@ -702,6 +703,8 @@ func _venue_census(_bar_id: String) -> Dictionary:
 func _update_hint() -> void:
 	if not _awaiting_select:
 		return
+	if _i_submitted or bool(disp.get("ready", {}).get(human_id, false)):
+		return            # v25: my card is in; a late hover / focus update must not bring the card rules back over "기다리는 중"
 	var hovered_cv: Control = null
 	for v in hand_views:
 		if is_instance_valid(v) and v.get("hovering") and v.interactive and not v.locked:
@@ -907,3 +910,40 @@ func _confirm_text_w() -> float:
 	for t in ["PLAY", "RAID", tr("제출 완료"), "PLACED"]:
 		w = maxf(w, f.get_string_size(tr(t), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
 	return w
+
+
+## v25 (portrait): while the round's cards are going in, every seat in the played-cards row shows where its card will land
+## (a dashed outline with the player's name) and the row says how many are in. Before, an empty band of felt.
+var _seats_open := false
+
+
+func _draw_seat_slots() -> void:
+	if not _seats_open or landscape or _strip_metrics.is_empty() or _strip_metrics.get("rail", false) or state.is_empty():
+		return
+	var card: Vector2 = _strip_metrics["card"]
+	var f := T.font("ui", 700)
+	var fs := maxi(10, int(12.0 * u))
+	var ready_n := 0
+	var n := 0
+	for p in state["players"]:
+		var pid := str(p["id"])
+		n += 1
+		var in_ := bool(disp.get("ready", {}).get(pid, false))
+		if in_:
+			ready_n += 1
+		var sv = strip_views.get(pid)
+		if sv != null and is_instance_valid(sv):
+			continue
+		var r := Rect2(strip_slot_pos(pid), card)
+		var col := Color(T.GOLD, 0.45) if _is_me(pid) else Color(T.FRAME_MUTED, 0.75)
+		draw_rect(r, Color(0, 0, 0, 0.18))
+		var pts := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position]
+		for i in 4:
+			draw_dashed_line(pts[i], pts[i + 1], col, maxf(1.0, 1.4 * u), 5.0 * u, true)
+		var nm := _nm(pid)
+		draw_string(f, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + fs * 0.35), nm, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, col.lightened(0.2))
+	var row_y: float = float(_strip_metrics["y"])
+	var txt := tr("제출 %d / %d") % [ready_n, n]
+	var tfs := maxi(11, int(13.0 * u))
+	var card_top: float = row_y + (float(_strip_metrics["h"]) - card.y) / 2.0
+	draw_string(f, Vector2(0, card_top - 3.0), txt, HORIZONTAL_ALIGNMENT_CENTER, size.x, tfs, Color(T.TEXT_DIM, 0.95))

@@ -128,7 +128,7 @@ func _play_event(ev: Dictionary) -> void:
 				if pot > 0 and bar_views.has(bar_id):
 					var bv: BarView = bar_views[bar_id]
 					var win_id: String = ev["winnerId"]
-					var start_pos := bv.global_center()
+					var start_pos := bv.global_pot()
 					var target_pos := start_pos + Vector2(0, -60.0 * u)
 					if chips.has(win_id) and is_instance_valid(chips[win_id]):
 						var ch: Control = chips[win_id]
@@ -385,6 +385,8 @@ func _ev_round_started(ev: Dictionary) -> void:
 	_relic_combo = 0
 	_duel_winner.clear()
 	_barks_this_round = 0
+	_seats_open = true
+	queue_redraw()
 	for pid in chips:
 		if is_instance_valid(chips[pid]):
 			chips[pid].clear_shift(0.0 if skip else Settings.dur(0.2))
@@ -440,6 +442,7 @@ func _ev_card_selected(ev: Dictionary) -> void:
 	var pid: String = ev["playerId"]
 	Audio.play("take")
 	disp["ready"][pid] = true
+	queue_redraw()
 	var hv: Control = _hand_view_by_id(my_selected_id) if _is_me(pid) else null
 	if hv == null:
 		_add_strip_back(pid, not skip)
@@ -493,6 +496,8 @@ func _ev_card_selected(ev: Dictionary) -> void:
 
 
 func _ev_cards_revealed(ev: Dictionary) -> void:
+	_seats_open = false
+	queue_redraw()
 	_round_plays = ev["cards"].duplicate()
 	_now(tr("모두 제출 완료"))          # (was English-only text on a Korean screen)
 	await _wait(0.5)
@@ -751,6 +756,7 @@ func _ev_negotiation_started(ev: Dictionary) -> void:
 	var ti := bar_order.find(tid)
 	nego.anchored = landscape and not compact          # v23: PC / Deck / UMPC: one fixed place (phones keep the old docking)
 	nego.side = "" if not landscape else ("right" if (nego.anchored or ti < bar_order.size() / 2) else "left")
+	nego.venue_order = bar_order.duplicate()
 	nego.side_x0 = _land_x0
 	nego.side_x1 = _land_x1
 	if not skip and Settings.dur(0.25) > 0.0:
@@ -858,12 +864,13 @@ func _ev_money_awarded(ev: Dictionary) -> void:
 			# my money flies from the venue INTO the combo meter (one motion: payout -> combo step), then the HUD below it
 			_feed_combo(bv.global_center() if (bv != null and is_instance_valid(bv)) else Vector2.INF, amount, ("%s  +%s" % [src, T.money(amount)]) if src != "" else "+" + T.money(amount))
 	if bv != null and is_instance_valid(bv):
-		_float_text("+" + T.money(amount), bv.global_center(), T.OK if _is_me(pid) else T.GOLD)
+		# v25: from the pot plate, a short rise: it stays under the outcome stamp instead of crossing it
+		_float_text("+" + T.money(amount), bv.global_pot() - Vector2(0, 18.0 * u), T.OK if _is_me(pid) else T.GOLD, 1.0, 22.0)
 		var cascade_min := 40000     # (my own payouts fly into the combo meter instead: _feed_combo)
 		if not _is_me(pid) and amount >= cascade_min and chips.has(pid) and is_instance_valid(chips[pid]) and chips[pid].is_visible_in_tree():
 			var dst_ch: Control = chips[pid]
 			var dst_pos := dst_ch.get_global_transform_with_canvas() * (dst_ch.size * 0.5)
-			_spawn_chip_cascade(bv.global_center(), dst_pos, clampi(amount / 12000, 3 if amount < 40000 else 4, 12 if amount >= JACKPOT_AT else 9))
+			_spawn_chip_cascade(bv.global_pot(), dst_pos, clampi(amount / 12000, 3 if amount < 40000 else 4, 12 if amount >= JACKPOT_AT else 9))
 	if chips.has(pid) and is_instance_valid(chips[pid]) and chips[pid].is_visible_in_tree():
 		var ch: Control = chips[pid]
 		# Float outside the right edge of the chip so it NEVER covers adjacent rivals' portraits or balances
