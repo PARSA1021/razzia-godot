@@ -552,9 +552,11 @@ class PlayerChip extends Control:
 			bx -= 4.0
 
 		# Bottom row: Money + compact AI rival relic icons strictly inside [x0 .. content_end]
-		var rel_n := mini(relic_ids.size(), 3) if not is_me else 0
-		var ico_sz := clampf(h * 0.27, 11.0, 15.0)
-		var extra_n := maxi(0, relic_ids.size() - 3) if not is_me else 0
+		# v27: my own chip shows my relics too (up to 4; it is wider) — "which relics do I have?" at a glance
+		var rel_cap := 4 if is_me else 3
+		var rel_n := mini(relic_ids.size(), rel_cap)
+		var ico_sz := clampf(h * (0.30 if is_me else 0.27), 11.0, 18.0 if is_me else 15.0)
+		var extra_n := maxi(0, relic_ids.size() - rel_cap)
 		var rel_w := (float(rel_n) * (ico_sz + 3.0) + (16.0 if extra_n > 0 else 0.0)) if rel_n > 0 else 0.0
 		var money_w := maxf(46.0, content_w - (rel_w + 4.0 if rel_w > 0.0 else 0.0))
 		var disp_m := int(round(shown / 1000.0)) * 1000 if (money % 1000 == 0 and absf(shown - float(money)) > 1.0) else int(round(shown))

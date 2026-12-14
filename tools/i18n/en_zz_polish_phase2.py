@@ -98,3 +98,20 @@ T.update({
     "사용 중": "In use",
     "잠김": "Locked",
 })
+T.update({
+    "내 유물 보기": "My relics",
+    "내 유물 %d": "My relics %d",
+    "이 유물을 살까요?": "Buy this relic?",
+    "가격": "Price",
+    "지금": "Now",
+    "구매 후": "After",
+    "그만두기": "Not now",
+    "사기 · %s": "Buy · %s",
+    "내 유물  %d / %d": "My relics  %d / %d",
+    "아직 유물이 없어요. 라운드가 끝나면 열리는 암시장에서 살 수 있어요.": "No relics yet. Buy them in the black market that opens after each round.",
+    "이번 게임 유물 수익 합계 +%s": "Relic earnings this game +%s",
+    "%d번 발동": "Triggered %d×",
+    "내 차례 · 딜러": "Your move · Dealer",
+    "추가 머니카드 %s — 술집 하나를 누르세요": "Extra money card %s — tap a venue",
+    "술집을 누르세요": "Tap a venue",
+})

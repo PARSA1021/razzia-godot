@@ -166,7 +166,9 @@ func _run() -> void:
 		await _real(1.0)
 		_structure(g4, "4")
 		_ok("4 bar choice is active", g4._awaiting_bar)
-		_ok("4 button reads PLAY (disabled), not PLAYED", g4.confirm_btn.text == "PLAY" and g4.confirm_btn.disabled, "('%s')" % g4.confirm_btn.text)
+		# v27: the dealer's turn says what to do ("술집을 누르세요"); it must still not read as already done
+		_ok("4 button asks for a venue (disabled), not PLAYED", g4.confirm_btn.text == g4.tr("술집을 누르세요") and g4.confirm_btn.disabled, "('%s')" % g4.confirm_btn.text)
+		_ok("4 the turn banner is up", g4._turn_banner != null and is_instance_valid(g4._turn_banner))
 		_ok("4 narration names the extra money card", g4.now_label.text.contains("추가 머니카드"), "('%s')" % g4.now_label.text)
 		_hud_matches_engine(g4, "4")
 		g4.queue_free()

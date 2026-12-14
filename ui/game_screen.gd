@@ -229,10 +229,13 @@ func _ask_human(pending: Dictionary) -> Dictionary:
 		"PLACE_EXTRA_MONEY":
 			var extra: int = int(state["extraMoneyCard"]["value"]) if state["extraMoneyCard"] != null else 0
 			_now_live(func(): return tr("내가 딜러 — 추가 머니카드 %s를 놓을 술집을 고르세요") % T.money(extra), true)
+			# v27: a banner that stays until I choose, the hand dimmed (it is not a card move), a turn chime
+			_show_turn_banner(tr("내 차례 · 딜러"), tr("추가 머니카드 %s — 술집 하나를 누르세요") % T.money(extra), extra)
 			if not bot.is_valid() and tutorial == null:
-				_toast(tr("내가 딜러 — 추가 머니카드 %s를 놓을 술집을 고르세요") % T.money(extra), 3.6)
+				Audio.play("your_turn")
+			_dim_hand(true)
 			W.set_kind(confirm_btn, "primary", int(round(22.0 * u)))
-			confirm_btn.text = "PLAY"
+			confirm_btn.text = tr("술집을 누르세요")
 			confirm_btn.disabled = true
 			_show_held_extra(extra)
 			for id in bar_order:
@@ -250,6 +253,8 @@ func _ask_human(pending: Dictionary) -> Dictionary:
 			if tutorial != null:
 				tutorial.prompt_done(pending)
 			_awaiting_bar = false
+			_hide_turn_banner()
+			_dim_hand(false)
 			_coach_hide()
 			_hide_toast()
 			Audio.play("chip_clink")

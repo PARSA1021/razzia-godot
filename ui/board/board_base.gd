@@ -421,7 +421,35 @@ func _update_hud() -> void:
 		else:
 			c.vendetta = false
 			c.relic_ids = []
+	if me_chip != null and is_instance_valid(me_chip):
+		var mine: Array = state.get("relics", {}).get(human_id, []) if (RelicManager.is_relic_mode(state) and state.get("relics", null) is Dictionary and state["relics"].get(human_id, null) is Array) else []
+		me_chip.relic_ids = mine
+		me_chip.tooltip_text = (tr("내 유물 보기") + " · " + str(mine.size())) if not mine.is_empty() else ""
 	_update_relic_tray()
+
+
+## v27: the list of my relics (ui/board/my_relics_dialog.gd), above every modal layer.
+var _my_relics_open := false
+
+
+func _open_my_relics() -> void:
+	if _my_relics_open or not RelicManager.is_relic_mode(state):
+		return
+	_my_relics_open = true
+	_close_relic_popup()
+	var layer := CanvasLayer.new()
+	layer.layer = 12
+	add_child(layer)
+	var dlg = preload("res://ui/board/my_relics_dialog.gd").new()
+	layer.add_child(dlg)
+	var focus_back: Control = get_viewport().gui_get_focus_owner()
+	dlg.tree_exited.connect(func():
+		_my_relics_open = false
+		layer.queue_free()
+		if focus_back != null and is_instance_valid(focus_back) and focus_back.is_visible_in_tree():
+			focus_back.grab_focus())
+	Audio.play("page")
+	dlg.open(state, human_id)
 
 
 func _close_relic_popup() -> void:
@@ -479,6 +507,15 @@ func _update_relic_tray() -> void:
 			"text": hl_title, "tip": hl_desc,
 			"bg": Color("29200e"), "border": T.GOLD, "fg": Color("ffe7a3"),
 			"on_click": func(): _toast("%s — %s" % [hl_title, hl_desc], 3.2),
+		})
+	if not relics.is_empty():
+		# v27: the head of the tray says what I own and opens the full list (playtest: "which relics did I buy?")
+		var r_ico: Texture2D = T.relic_icon(str(relics[0].get("id", "")))
+		specs.append({
+			"priority": -1, "group": "mine", "icon": r_ico,
+			"text": tr("내 유물 %d") % relics.size(), "tip": tr("내 유물 보기") + " (E / RB)",
+			"bg": Color("2a2110"), "border": T.GOLD, "fg": Color("ffe7a3"),
+			"on_click": func(): _open_my_relics(),
 		})
 	for r in relics:
 		var rid: String = str(r.get("id", ""))
@@ -808,3 +845,67 @@ func _on_exit_pressed() -> void:
 
 func _set_hand(cards: Array, animate: bool) -> void:
 	pass
+
+
+## ===================================================================== v27: "내 차례" banner (dealer's extra money)
+const TurnBanner = preload("res://ui/board/turn_banner.gd")
+var _turn_banner: Control = null
+
+
+func _show_turn_banner(title: String, line: String, amount: int) -> void:
+	_hide_turn_banner()
+	var b := TurnBanner.new()
+	b.title = title
+	b.line = line
+	b.amount = amount
+	b.u = u
+	b.z_index = 30
+	add_child(b)
+	_turn_banner = b
+	_place_turn_banner()
+	_coach_below_banner()
+
+
+## a first-time note that was already open moves under the banner (it never covers "내 차례")
+func _coach_below_banner() -> void:
+	if _coach_panel == null or not is_instance_valid(_coach_panel) or _turn_banner == null or not is_instance_valid(_turn_banner):
+		return
+	var cr := Rect2(_coach_panel.position, _coach_panel.size)
+	var br := Rect2(_turn_banner.position, _turn_banner.size)
+	if cr.intersects(br):
+		_coach_panel.position.y = br.end.y + 8.0 * u
+
+
+func _place_turn_banner() -> void:
+	if _turn_banner == null or not is_instance_valid(_turn_banner):
+		return
+	var h := clampf(84.0 * u, 64.0, 120.0)
+	var r: Rect2
+	if landscape and _table_rect.size.x > 200.0:
+		# the top of the centre stage, right under the venues the player is about to touch (first-time notes go
+		# under it: board_input._coach)
+		h = clampf(70.0 * u, 58.0, 100.0)
+		var w := minf(_table_rect.size.x - 24.0 * u, 620.0 * u)
+		r = Rect2(_table_rect.get_center().x - w * 0.5, _table_rect.position.y + 8.0 * u, w, h)
+	else:
+		# portrait / small: just above the hand, the place the eye goes for "my move"
+		var w := minf(size.x - 24.0 * u, 640.0 * u)
+		var hy: float = float(_hand_metrics.get("y", size.y * 0.7)) if not _hand_metrics.is_empty() else size.y * 0.7
+		h = maxf(h, 110.0)
+		r = Rect2((size.x - w) * 0.5, hy - h - 16.0 * u, w, h)
+	_turn_banner.position = r.position
+	_turn_banner.size = r.size
+	_coach_below_banner()
+
+
+func _hide_turn_banner() -> void:
+	if _turn_banner != null and is_instance_valid(_turn_banner):
+		_turn_banner.queue_free()
+	_turn_banner = null
+
+
+## the hand steps back while the move is somewhere else (the dealer's extra money)
+func _dim_hand(on: bool) -> void:
+	for v in hand_views:
+		if is_instance_valid(v):
+			v.modulate = Color(1, 1, 1, 0.38) if on else Color.WHITE

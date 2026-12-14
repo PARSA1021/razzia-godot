@@ -50,6 +50,11 @@ func _input(event: InputEvent) -> void:
 				return
 	if not (_awaiting_select or _awaiting_bar) or _overlay_open():
 		return
+	# v27: E / RB opens "내 유물" in the relic mode (mouse / touch: my chip or the tray's head chip)
+	if InputMap.has_action("tab_next") and event.is_action_pressed("tab_next") and RelicManager.is_relic_mode(state) and not (nego != null and nego.visible):
+		get_viewport().set_input_as_handled()
+		_open_my_relics()
+		return
 	# Y / I: the venue card for the card under the cursor (a mouse user taps the venue; this is the same card)
 	if _awaiting_select and InputMap.has_action("venue_info") and event.is_action_pressed("venue_info") and not _overlay_open():
 		var bar_id := ""
@@ -206,6 +211,8 @@ func _coach(key: String, title: String, body: String, at_top: bool = false) -> v
 	var lane_w: float = (_land_x1 - _land_x0) if (landscape and _land_x1 > _land_x0 + 120.0) else size.x
 	var px := lane_x0 + (lane_w - pw) * 0.5
 	var py := (8.0 * u) if at_top else (_grid_bottom + 10.0 * u)
+	if _turn_banner != null and is_instance_valid(_turn_banner):
+		py = maxf(py, _turn_banner.position.y + _turn_banner.size.y + 8.0 * u)     # v27: never over "내 차례"
 	if beside_nego:                     # v23: left of the fixed negotiation frame, under the venue row
 		px = _land_x0 + (nego_free_w - pw) * 0.5
 		py = _grid_bottom + 10.0 * u

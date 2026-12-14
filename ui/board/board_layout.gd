@@ -113,7 +113,14 @@ func _build_ui() -> void:
 	add_child(final_badge)
 
 	me_chip = _make_chip(human_id, true)
-	add_child(me_chip)    # (was never added to the tree: the player's own money was not shown anywhere)
+	add_child(me_chip)
+	# v27: my chip opens "내 유물" (its relic icons are the hint); nothing happens outside the relic mode
+	me_chip.mouse_filter = Control.MOUSE_FILTER_STOP
+	me_chip.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and RelicManager.is_relic_mode(state):
+			_open_my_relics()
+		elif e is InputEventScreenTouch and e.pressed and RelicManager.is_relic_mode(state):
+			_open_my_relics())    # (was never added to the tree: the player's own money was not shown anywhere)
 	relic_tray = HBoxContainer.new()
 	relic_tray.add_theme_constant_override("separation", int(6 * u))
 	relic_tray.name = "RelicTray"
@@ -333,6 +340,7 @@ func _relayout() -> void:
 	_layout_hand()
 	_layout_opp()          # before the strip: in the phone layout the played cards sit next to the rail chips
 	_layout_strip()
+	_place_turn_banner()
 	queue_redraw()
 
 
@@ -504,8 +512,6 @@ func _layout_portrait(W_: float, H: float, m: float) -> void:
 	_place(exit_btn, Vector2(m, y), Vector2(p_exit_w, h1))
 	_place(stat_round, Vector2(m + p_exit_w + 8.0 * u, y), Vector2(maxf(40.0 * u, W_ - 2.0 * m - p_exit_w - 232.0 * u - 16.0 * u), h1))
 	_place(me_chip, Vector2(W_ - m - 232.0 * u, y), Vector2(232.0 * u, h1 + 4.0 * u))
-	if relic_tray != null and is_instance_valid(relic_tray):
-		_place(relic_tray, Vector2(W_ - m - 232.0 * u, y + h1 + 6.0 * u), Vector2(232.0 * u, 24.0 * u))
 	var y2 := y + h1 + 8.0 * u
 	var h2 := 46.0 * u
 	var half := (W_ - 2.0 * m - 12.0 * u) / 2.0
@@ -514,8 +520,13 @@ func _layout_portrait(W_: float, H: float, m: float) -> void:
 	_place(stat_deck, Vector2(m, y2), Vector2(half, h2))
 	_place(stat_table, Vector2(m + half + 12.0 * u, y2), Vector2(half, h2))
 	final_badge.position = Vector2((W_ - 120.0 * u) / 2.0, y + h1 - 2.0 * u)
-	_place(opp_btn, Vector2((W_ - 290.0 * u) / 2.0, y2 + h2 + 8.0 * u), Vector2(290.0 * u, 32.0 * u))
-	var y0 := y2 + h2 + 8.0 * u + 32.0 * u + 10.0 * u
+	# v27: the relic / event tray gets its own row under the stats (it used to sit on top of the table-pot stat)
+	var tray_h := 0.0
+	if relic_tray != null and is_instance_valid(relic_tray) and relic_tray.visible:
+		tray_h = 30.0 * u
+		_place(relic_tray, Vector2(m, y2 + h2 + 6.0 * u), Vector2(W_ - 2.0 * m, 26.0 * u))
+	_place(opp_btn, Vector2((W_ - 290.0 * u) / 2.0, y2 + h2 + 8.0 * u + tray_h), Vector2(290.0 * u, 32.0 * u))
+	var y0 := y2 + h2 + 8.0 * u + tray_h + 32.0 * u + 10.0 * u
 
 	# v24: the hand is the thing you touch, so it gets the room: ~4 card widths across the screen (was 5 with gaps), and a
 	# 5-card hand overlaps a little like a real hand of cards (the picked / focused card comes to the front, full size).

@@ -369,7 +369,7 @@ func _build_relic_card(item: Dictionary) -> Control:
 		btn.disabled = true
 	elif can_afford:
 		btn = W.button(tr("구매"), "secondary", int(round(maxf(14.0, 14.0 * u))), Vector2(0, 44.0))
-		btn.pressed.connect(func(): _on_buy_pressed(rid))
+		btn.pressed.connect(func(): _on_buy_pressed(rid, price))
 	elif bool(item.get("slotsFull", false)):
 		# All relic slots taken: offer a trade (sell one, buy this) instead of a dead "not enough cash" button
 		btn = W.button(tr("교체하기"), "secondary", int(round(maxf(13.0, 13.0 * u))), Vector2(0, 44.0))
@@ -551,7 +551,25 @@ func _on_sell_clicked(rid: String) -> void:
 		_money_fx(m0)
 
 
-func _on_buy_pressed(relic_id: String) -> void:
+## v27: a purchase is asked once first ("이 유물을 살까요?"), with price, money now and money after.
+func _on_buy_pressed(relic_id: String, price: int = -1) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 11            # ModalFrame draws on layer 10
+	add_child(layer)
+	var dlg = preload("res://ui/board/buy_confirm_dialog.gd").new()
+	layer.add_child(dlg)
+	dlg.tree_exited.connect(layer.queue_free)
+	var focus_back: Control = get_viewport().gui_get_focus_owner()
+	dlg.confirmed.connect(func(): _do_buy(relic_id))
+	dlg.cancelled.connect(func():
+		Audio.play("click")
+		if focus_back != null and is_instance_valid(focus_back) and focus_back.is_visible_in_tree():
+			focus_back.grab_focus())
+	var m_now: int = RelicManager.get_player_money(state, human_id)
+	dlg.open(relic_id, price if price >= 0 else 0, m_now)
+
+
+func _do_buy(relic_id: String) -> void:
 	var m0: int = RelicManager.get_player_money(state, human_id)
 	var res: Dictionary = RelicManager.buy_relic(state, human_id, relic_id)
 	if not res.get("ok", false):

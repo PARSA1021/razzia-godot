@@ -273,7 +273,8 @@ func _fx_razzia(ev: Dictionary = {}) -> void:
 	layer.add_child(fx)
 	var siren_end := 0.18 + 0.12 * 4.0
 	Audio.siren_start()
-	Audio.play("police_whistle")
+	# v27: no whistle here any more. Playtest: the siren is right, the harsh "지지직" on top of it was too loud. That was
+	# police_whistle.wav (a broadband noise burst, no tone, the loudest raid sound). The siren alone says "police".
 	# v3 timeline (NORMAL): street goes dark -> siren lamps rotate in -> the police card flies up from below the table and
 	# SLAMS onto the venue (door-bust boom, one white flash, shockwave, splinters, heavy jolt) -> short beat -> stamp + gavel
 	# -> one handcuff click per busted gambler -> the pot counts up into the cops' hands.
