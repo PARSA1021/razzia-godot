@@ -19,12 +19,12 @@ const HAND_SIZE := 5                 # RULE-006
 const MONEY_STEP := 5000             # ASSUMPTION-STEP: proposals use multiples of the smallest money card
 
 const BAR_DEFS := [                  # RULE-004
-	{"id": "COLIBRI", "name": "Colibri", "order": 1},
-	{"id": "COTTON_CLUB", "name": "Cotton Club", "order": 2},
-	{"id": "HAVANA_BAR", "name": "Havana Bar", "order": 3},
-	{"id": "THE_JUNGLE", "name": "The Jungle", "order": 4},
-	{"id": "LINCOLNS", "name": "Lincoln's", "order": 5},
-	{"id": "JAZZ_HOUSE", "name": "Jazz House", "order": 6},
+	{"id": "COLIBRI", "name": "The Raincheck", "order": 1},
+	{"id": "COTTON_CLUB", "name": "Scarlet Alibi", "order": 2},
+	{"id": "HAVANA_BAR", "name": "Greased Palm", "order": 3},
+	{"id": "THE_JUNGLE", "name": "Snitch Garden", "order": 4},
+	{"id": "LINCOLNS", "name": "Violet Bluff", "order": 5},
+	{"id": "JAZZ_HOUSE", "name": "Smoke & Brass", "order": 6},
 ]
 
 # RULE-003 (84 cards). Keys are listed in ascending order on purpose: the JS engine iterates integer keys
@@ -289,6 +289,7 @@ static func create_game(config: Dictionary = {}) -> Dictionary:
 		"rngState": seed_v, "events": [], "seq": 0,
 	}
 
+	var ai_diffs: Array = config.get("aiDifficulties", [])
 	var ai_seat := 0
 	for i in range(n):
 		var id := "P%d" % (i + 1)
@@ -302,7 +303,7 @@ static func create_game(config: Dictionary = {}) -> Dictionary:
 			"id": id, "name": nm, "isHuman": is_human, "seatIndex": i, "money": 0, "hand": [], "selectedCardId": null,
 		}
 		if not is_human:
-			p["aiDifficulty"] = difficulty
+			p["aiDifficulty"] = str(ai_diffs[ai_seat]) if (ai_seat < ai_diffs.size() and str(ai_diffs[ai_seat]) != "") else difficulty
 			p["personality"] = PERSONALITIES[ai_seat % PERSONALITIES.size()]
 			ai_seat += 1
 		s["players"].append(p)
@@ -328,8 +329,17 @@ static func create_game(config: Dictionary = {}) -> Dictionary:
 		s["croupierId"] = first
 	else:    # RULE-007: the "coolest gambler" is chosen at random
 		s["croupierId"] = s["players"][Rng.rng_int(s, 0, n - 1)]["id"]
+	if config.has("dailyDate"):
+		s["config"]["dailyDate"] = str(config["dailyDate"])
+	if config.has("ascension"):
+		s["config"]["ascension"] = int(config["ascension"])
+	for intro_flag in ["noHeadlines", "noBoss"]:          # v15: kept in the state so saves and "play again" remember them
+		if bool(config.get(intro_flag, false)):
+			s["config"][intro_flag] = true
 	if config.has("relics"):
 		RelicManager.init_game_relics(s, config["relics"], str(human_id) if human_id != null else "P1")
+		if not bool(config.get("noBoss", false)):          # v15: a first Syndicate Run meets the boss later (ui/records.gd)
+			RelicManager.init_boss(s, int(config.get("ascension", 0)))
 	s["phase"] = "ROUND_START"
 	_advance(s)
 	return s
@@ -450,7 +460,8 @@ static func _reveal(s: Dictionary) -> void:
 		var c: Dictionary = s["cards"][p["selectedCardId"]]
 		p["hand"].erase(c["id"])
 		p["selectedCardId"] = null
-		played.append({"cardId": c["id"], "playerId": p["id"], "barId": c["barId"], "type": c["type"], "dieSymbol": c["dieSymbol"]})
+		var eff_sym: int = RelicManager.effective_play_symbol(s, p["id"], c["type"], int(c["dieSymbol"]))
+		played.append({"cardId": c["id"], "playerId": p["id"], "barId": c["barId"], "type": c["type"], "dieSymbol": eff_sym})
 	s["playedCards"] = played
 	_emit(s, "CARDS_REVEALED", {"cards": Util.clone(played)})
 	s["phase"] = "GROUP_BY_BAR"
@@ -506,9 +517,10 @@ static func _resolve_bar(s: Dictionary, bar: Dictionary, cards: Array) -> String
 		return "CONTINUE"
 	if zs.size() == 1 and rs.is_empty():    # RULE-011
 		_emit(s, "BAR_RESOLVED", {"barId": bar["id"], "kind": "SINGLE_ZOCKER", "money": bar["money"], "winnerId": zs[0]["playerId"]})
-		award_money(s, zs[0]["playerId"], int(bar["money"]), bar["id"])
+		var solo_prize := int(bar["money"])
+		award_money(s, zs[0]["playerId"], solo_prize, bar["id"])
 		if RelicManager.is_relic_mode(s):
-			RelicManager.handle_solo_bar_bonus(s, zs[0]["playerId"], bar["id"])
+			RelicManager.handle_solo_bar_bonus(s, zs[0]["playerId"], bar["id"], solo_prize)
 		return "CONTINUE"
 
 	var claimants: Array
@@ -517,6 +529,8 @@ static func _resolve_bar(s: Dictionary, bar: Dictionary, cards: Array) -> String
 		kind = "RAZZIA"
 		claimants = rs
 		_emit(s, "RAZZIA_ACTIVATED", {"barId": bar["id"], "razzias": _ids(rs), "shutOut": _ids(zs), "money": bar["money"]})
+		if RelicManager.is_relic_mode(s):
+			RelicManager.handle_raid_success(s, bar, _ids(rs), _ids(zs))
 	else:    # RULE-012
 		kind = "ZOCKER"
 		claimants = zs
@@ -524,9 +538,10 @@ static func _resolve_bar(s: Dictionary, bar: Dictionary, cards: Array) -> String
 	if claimants.size() == 1:
 		# ASSUMPTION-SOLE-RAZZIA: a single Razzia player is the only claimant and takes the whole bar.
 		_emit(s, "BAR_RESOLVED", {"barId": bar["id"], "kind": "RAZZIA_SOLE_CLAIMANT", "money": bar["money"], "winnerId": claimants[0]["playerId"]})
-		award_money(s, claimants[0]["playerId"], int(bar["money"]), bar["id"])
+		var sole_prize := int(bar["money"])
+		award_money(s, claimants[0]["playerId"], sole_prize, bar["id"])
 		if RelicManager.is_relic_mode(s):
-			RelicManager.handle_solo_bar_bonus(s, claimants[0]["playerId"], bar["id"])
+			RelicManager.handle_solo_bar_bonus(s, claimants[0]["playerId"], bar["id"], sole_prize)
 		return "CONTINUE"
 
 	# RULE-021 (four or more claimants): proposal/response is unchanged; duels become a tournament in _resolve_negotiation.
@@ -603,7 +618,10 @@ static func _validate_proposal(neg: Dictionary, allocations) -> Dictionary:
 		var v = allocations[pid]
 		if not (v is int or v is float) or v < 0 or v != floor(v):
 			return rule_err("proposal amounts must be non-negative whole numbers")
-		if int(v) % MONEY_STEP != 0:
+		# Relic effects could leave an uneven pot (e.g. old saves). The proposer may then keep the odd remainder,
+		# otherwise no legal proposal would exist and the game would lock up.
+		var odd_remainder_ok: bool = int(neg["prize"]) % MONEY_STEP != 0 and pid == neg["proposerId"]
+		if int(v) % MONEY_STEP != 0 and not odd_remainder_ok:
 			return rule_err("ASSUMPTION-STEP: amounts must be multiples of %d" % MONEY_STEP)
 		total += int(v)
 	# ASSUMPTION-019: RULE-019 allows paying from already-won money, 03_GAME_FLOW §15 caps the total at the prize.
@@ -675,9 +693,10 @@ static func _run_duel(s: Dictionary, a_id: String, b_id: String, challenger_id: 
 		roll_b = RelicManager.apply_duel_die_bonus(s, b_id, roll_b)
 	var score_a: int = int(card_a["dieSymbol"]) + roll_a
 	var score_b: int = int(card_b["dieSymbol"]) + roll_b
+	var pot_val: int = int(s["activeNegotiation"]["prize"]) if s.get("activeNegotiation", null) is Dictionary else int(get_bar(s, bar_id).get("money", 0))
 	if RelicManager.is_relic_mode(s):
-		score_a += RelicManager.apply_duel_score_bonus(s, a_id)
-		score_b += RelicManager.apply_duel_score_bonus(s, b_id)
+		score_a += RelicManager.apply_duel_score_bonus(s, a_id, pot_val, challenger_id == b_id)
+		score_b += RelicManager.apply_duel_score_bonus(s, b_id, pot_val, challenger_id == a_id)
 	var d: Dictionary = s["activeDuel"]
 	d["rollA"] = roll_a
 	d["rollB"] = roll_b
@@ -696,6 +715,10 @@ static func _run_duel(s: Dictionary, a_id: String, b_id: String, challenger_id: 
 		"barId": bar_id, "playerA": a_id, "playerB": b_id, "rollA": roll_a, "rollB": roll_b, "scoreA": score_a, "scoreB": score_b,
 		"tie": score_a == score_b, "challengerId": challenger_id, "winnerId": winner,
 	})
+	if RelicManager.is_relic_mode(s):
+		var loser: String = b_id if winner == a_id else a_id
+		var w_roll: int = roll_a if winner == a_id else roll_b
+		RelicManager.handle_duel_outcome(s, winner, loser, bar_id, w_roll, pot_val)
 	s["activeDuel"] = null
 	return winner
 
@@ -721,6 +744,8 @@ static func _resolve_negotiation(s: Dictionary) -> void:
 		outcome = "DEAL"
 		for pid in neg["claimantIds"]:
 			award_money(s, pid, int(neg["proposal"][pid]), bar["id"])
+		if RelicManager.is_relic_mode(s):
+			RelicManager.handle_deal_outcome(s, neg["claimantIds"], bar["id"])
 	elif neg["claimantIds"].size() == 2:
 		outcome = "DUEL"
 		var w2 := _run_duel(s, proposer, rejecters[0], rejecters[0], bar["id"])
@@ -788,6 +813,8 @@ static func _round_cleanup(s: Dictionary) -> void:
 
 ## RULE-001, RULE-028
 static func _final_score(s: Dictionary) -> void:
+	if RelicManager.is_relic_mode(s):
+		RelicManager.liquidate_relics_at_game_end(s)
 	var ranking := []
 	for p in s["players"]:
 		ranking.append({"playerId": p["id"], "money": p["money"]})
@@ -869,6 +896,79 @@ static func get_pending_input(s: Dictionary):
 
 ## What a player may legitimately know (docs/06 §9): own hand, revealed cards, discards, bar money, public money,
 ## public actions. Never the draw pile order, other hands, or other players' hidden selections or responses.
+## Pure public-log summary of each player's observable tendencies over the last `window_rounds` rounds.
+## Never inspects hidden hands or draw piles — strictly derived from public events in `s["events"]`.
+static func _compute_table_memory(s: Dictionary, window_rounds: int = 4) -> Dictionary:
+	var cur_r := int(s.get("round", 1))
+	var min_r := maxi(1, cur_r - window_rounds)
+	var mem := {}
+	for p in s.get("players", []):
+		mem[str(p["id"])] = {
+			"raidCount": 0,
+			"duelCalls": 0,
+			"accepts": 0,
+			"totalPlays": 0,
+			"topBarPlays": 0,
+			"duelCallRate": 0.0,
+			"raidRate": 0.0,
+			"topBarRate": 0.0,
+			"samples": 0,
+		}
+	# Track public bar pots as events unfold so we know which bar was the top pot when cards were revealed
+	var bar_money := {}
+	for b in s.get("bars", []):
+		bar_money[str(b["id"])] = 0
+	for e in s.get("events", []):
+		var et: String = str(e.get("type", ""))
+		var er: int = int(e.get("round", 0))
+		match et:
+			"MONEY_PLACED":
+				var bid2 := str(e.get("barId", ""))
+				bar_money[bid2] = int(bar_money.get(bid2, 0)) + int(e.get("value", 0))
+			"CARDS_REVEALED":
+				if er >= min_r:
+					var top_pot := -1
+					for k in bar_money:
+						top_pot = maxi(top_pot, int(bar_money[k]))
+					for pc in e.get("cards", []):
+						var pid := str(pc.get("playerId", ""))
+						if not mem.has(pid):
+							continue
+						mem[pid]["totalPlays"] = int(mem[pid]["totalPlays"]) + 1
+						var bid3 := str(pc.get("barId", ""))
+						if top_pot > 0 and int(bar_money.get(bid3, 0)) >= top_pot:
+							mem[pid]["topBarPlays"] = int(mem[pid]["topBarPlays"]) + 1
+			"RAZZIA_ACTIVATED":
+				if er >= min_r:
+					for pid_v in e.get("razzias", []):
+						var pid := str(pid_v)
+						if mem.has(pid):
+							mem[pid]["raidCount"] = int(mem[pid]["raidCount"]) + 1
+			"PROPOSAL_ACCEPTED":
+				if er >= min_r:
+					var pid := str(e.get("playerId", ""))
+					if mem.has(pid):
+						mem[pid]["accepts"] = int(mem[pid]["accepts"]) + 1
+			"DUEL_CALLED":
+				if er >= min_r:
+					var pid := str(e.get("playerId", ""))
+					if mem.has(pid):
+						mem[pid]["duelCalls"] = int(mem[pid]["duelCalls"]) + 1
+			"BAR_RESOLVED":
+				var bid4 := str(e.get("barId", ""))
+				if not (str(e.get("kind", "")) in ["RAZZIA_NO_ZOCKER", "EMPTY"]):    # that money stays at the bar
+					bar_money[bid4] = 0
+	for pid in mem:
+		var m: Dictionary = mem[pid]
+		var plays: int = int(m["totalPlays"])
+		var resps: int = int(m["duelCalls"]) + int(m["accepts"])
+		m["duelCallRate"] = float(m["duelCalls"]) / float(maxi(1, resps))
+		m["raidRate"] = float(m["raidCount"]) / float(maxi(1, plays))
+		m["topBarRate"] = float(m["topBarPlays"]) / float(maxi(1, plays))
+		m["samples"] = plays + resps
+	return mem
+
+
 static func get_public_view(s: Dictionary, pid: String) -> Dictionary:
 	var me := get_player(s, pid)
 	var revealed: bool = s["phase"] != "CARD_SELECTION" and s["phase"] != "MONEY_DISTRIBUTION"
@@ -908,6 +1008,7 @@ static func get_public_view(s: Dictionary, pid: String) -> Dictionary:
 		"playedCards": Util.clone(s["playedCards"]) if revealed else [],
 		"extraMoneyCard": Util.clone(s["extraMoneyCard"]),
 		"moneyDeckCount": s["moneyDeck"].size(), "unseen": unseen, "negotiation": null,
+		"tableMemory": _compute_table_memory(s),
 	}
 	if neg != null:
 		view["negotiation"] = {
@@ -915,6 +1016,18 @@ static func get_public_view(s: Dictionary, pid: String) -> Dictionary:
 			"symbols": Util.clone(neg["symbols"]), "proposerId": neg["proposerId"], "prize": neg["prize"],
 			"proposal": Util.clone(neg["proposal"]), "myResponse": neg["responses"].get(pid, null),
 		}
+	if RelicManager.is_relic_mode(s):
+		view["relics"] = Util.clone(s["relics"])
+		if s.get("activeHeadline", null) is Dictionary:
+			view["activeHeadline"] = Util.clone(s["activeHeadline"])
+		if s.get("vendettas", null) is Dictionary:
+			view["vendettas"] = Util.clone(s["vendettas"])
+		if s.get("bloodPactStacks", null) is Dictionary:
+			view["bloodPactStacks"] = Util.clone(s["bloodPactStacks"])
+		if s.get("boss", null) is Dictionary:
+			view["boss"] = Util.clone(s["boss"])
+		view["act"] = int(s.get("act", 1))
+		view["ascension"] = int(s.get("ascension", 0))
 	return view
 
 
@@ -982,4 +1095,6 @@ static func load_game(json) -> Dictionary:
 	o = Util.normalize(o)
 	if o.get("version", null) != VERSION or not (o.get("gameState", null) is Dictionary):
 		return {"ok": false, "error": err("SAVE_ERROR", "unsupported save version %s" % str(o.get("version", null)))}
-	return {"ok": true, "state": o["gameState"], "error": {}}
+	var st: Dictionary = o["gameState"]
+	var migrated: Array = RelicManager.migrate_retired_relics(st)          # v12: retired relics (Phantom Badge) in old saves
+	return {"ok": true, "state": st, "error": {}, "migratedRelics": migrated}

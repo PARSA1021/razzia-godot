@@ -19,21 +19,22 @@ const CUES := {
 	"table": "res://assets/audio/noir_jazz_loop.ogg",      # a normal round
 	"final": "res://assets/audio/final_round_loop.ogg",    # the last round: faster, tighter
 }
-const XFADE_IN_DB_S := 30.0          # the new cue comes up at this rate (dB / s) ...
-const XFADE_OUT_DB_S := 22.0         # ... while the old one goes down a little slower: a short overlap, never a gap
+const XFADE_IN_DB_S := 30.0          # legacy rate reference
+const XFADE_OUT_DB_S := 22.0
+const XFADE_DURATION := 1.25         # smooth equal-power crossfade duration (no mid-fade volume dip)
 const TENSION_PATH := "res://assets/audio/tension_loop.ogg"
 const AMBIENCE_PATH := "res://assets/audio/ambience_loop.ogg"
 const MUSIC_DB := -14.0
 const AMBIENCE_DB := -36.0
 const TENSION_DB := -19.0
-const FOCUS_CUT_HZ := 1500.0           # music low-pass while a negotiation / duel is open
-const THINK_CUT_HZ := 3200.0           # gentler muffle while the player is deciding
-const FOCUS_DUCK_DB := -3.0
-const SIREN_DUCK_DB := -12.0
-const STINGER_DUCK_DB := -7.0
-const READ_DUCK_DB := -8.0             # a cutscene / result board is on screen: let the text be read
-const THINK_DUCK_DB := -5.0            # the player's own move: the room goes quiet around them
-const AMBIENCE_THINK_DB := -4.0        # the room tone steps back with the music while deciding
+const FOCUS_CUT_HZ := 2200.0           # warm low-pass while a negotiation / duel is open
+const THINK_CUT_HZ := 4200.0           # gentler top-end softening while the player is deciding
+const FOCUS_DUCK_DB := -2.5
+const SIREN_DUCK_DB := -9.0
+const STINGER_DUCK_DB := -4.5
+const READ_DUCK_DB := -5.0             # a cutscene / result board is on screen: gentle step back without dropping out
+const THINK_DUCK_DB := -3.5            # subtle calm while deciding
+const AMBIENCE_THINK_DB := -3.0        # the room tone steps back gently with the music
 ## name -> [path, volume dB, minimum gap in seconds, group ("sfx" | "ui"), pitch variation (+-fraction)]
 ## Level policy (Phase 16): cues the player hears many times a round sit low (clicks, cards, coins); the rare dramatic ones
 ## (duel, raid, round / game end, achievement) keep their weight. That headroom is what makes a long session restful.
@@ -84,13 +85,20 @@ const SFX := {
 	"police_whistle": ["res://assets/audio/police_whistle.wav", -3.0, 0.5, "sfx", 0.0],
 	"tutorial_bell": ["res://assets/audio/tutorial_bell.wav", -6.0, 0.3, "ui", 0.0],
 	"relic_chime": ["res://assets/audio/relic_chime.wav", -4.0, 0.5, "sfx", 0.0],
+	# v3 impact set (tools/generate_sfx_v3.py)
+	"door_bust": ["res://assets/audio/door_bust.wav", -2.0, 0.4, "sfx", 0.0],
+	"cuffs": ["res://assets/audio/cuffs.wav", -6.0, 0.08, "sfx", 0.03],
+	"card_slam": ["res://assets/audio/card_slam.wav", -5.0, 0.04, "sfx", 0.05],
+	"seize": ["res://assets/audio/seize.wav", -6.0, 0.4, "sfx", 0.02],
+	"spend": ["res://assets/audio/spend.wav", -6.0, 0.15, "sfx", 0.03],
+	"dice_hit": ["res://assets/audio/dice_hit.wav", -7.0, 0.03, "sfx", 0.08],
 }
 ## `play("coin")` picks one of these at random (never the same one twice in a row)
 const VARIANTS := {"coin": ["coin", "coin2", "coin3", "coin4"]}
 ## these duck the music for a moment so they are heard in full
-const STINGERS := ["achieve", "round_end", "game_end", "win", "duel_win", "duel_lose", "final_round", "game_start", "cash_big", "tie", "police_whistle", "relic_chime"]
+const STINGERS := ["achieve", "round_end", "game_end", "win", "duel_win", "duel_lose", "final_round", "game_start", "cash_big", "tie", "police_whistle", "relic_chime", "door_bust"]
 ## Cues that were more distracting than useful (constant UI chatter) are switched off here; the SFX table stays so they can be re-enabled by deleting an entry.
-const MUTED := ["hover", "tick", "toggle_on", "toggle_off", "panel_open", "panel_close", "page", "stage", "drumroll", "your_turn", "pick", "nego_open", "game_start", "cash_big"]
+const MUTED := ["hover", "tick", "toggle_on", "toggle_off", "panel_open", "panel_close", "page", "stage", "drumroll", "your_turn", "pick", "nego_open", "game_start"]
 const SIREN_PATH := "res://assets/audio/police_siren.mp3"
 const SIREN_DB := -3.0
 const POOL := 10
@@ -115,11 +123,14 @@ var _focus := false                # negotiation / duel open
 var _thinking := false             # the player has a decision in front of them (card, bar, offer)
 var _reading := false              # a cutscene / round-result / game-over board is on screen
 var _intensity := 0                # 0 normal, 1 final round (its own music cue, see CUES)
+var _act := 1                      # 1..3 Syndicate Run act progression (Act 3 escalates smoothly to tension cue)
 var _tension_on := false
 var _stinger_left := 0.0
 var _duck_db := 0.0                # current (smoothed) duck offset applied on top of the base music level
 var _music_target := MUSIC_DB      # volume changes run in _process (no Tween objects: they would show up as running UI tweens)
-var _siren_fade := 0.0              # dB per second while the siren fades out (0 = not fading)
+var _xfade_t := 1.0                # 0..1 equal-power crossfade progress (1 = settled)
+var _xfade_old_base := MUSIC_DB    # starting dB of _music_old when crossfade began
+var _siren_fade := 0.0             # dB per second while the siren fades out (0 = not fading)
 var _lp: AudioEffectLowPassFilter
 var _rng := RandomNumberGenerator.new()
 
@@ -147,6 +158,11 @@ static func group_vol(group: String) -> float:
 
 
 static func play(sfx_name: String) -> void:
+	play_pitched(sfx_name, -1.0)
+
+
+## Play an SFX with an explicit pitch multiplier (e.g. escalating Balatro-style semitone chimes on combo chains).
+static func play_pitched(sfx_name: String, pitch: float = 1.0, extra_db: float = 0.0) -> void:
 	if sfx_name in MUTED:
 		return
 	Settings.load_settings()
@@ -160,7 +176,23 @@ static func play(sfx_name: String) -> void:
 		return
 	var h := _host()
 	if h != null:
-		h._play(sfx_name)
+		h._play(sfx_name, pitch, extra_db)
+
+
+## Musical semitone staircase for chained relic procs and coin cascades: each step climbs 1 semitone + slight gain lift.
+static func play_combo(sfx_name: String, step: int) -> void:
+	var s := clampi(step, 0, 12)
+	var pitch := pow(1.059463, float(s))
+	var boost := minf(float(s) * 0.35, 2.4)
+	play_pitched(sfx_name, pitch, boost)
+
+
+## Layered stinger for Boss Counter-Play victories: heavy gavel slam + bright high-pitched chime.
+static func play_boss_counter(player_won: bool = true) -> void:
+	play("gavel")
+	play_pitched("relic_chime", 1.189 if player_won else 1.0, 1.5)
+	if player_won:
+		play("cash_big")
 
 
 static var _last_barks := {}
@@ -206,6 +238,8 @@ static func cue(name: String) -> void:
 	var h := _host()
 	if h != null:
 		h._cue = name if CUES.has(name) else "table"
+		if h._cue != "final":
+			h._intensity = 0
 		h._apply_music()
 
 
@@ -272,6 +306,17 @@ static func intensity(level: int) -> void:
 		h._apply_music()
 
 
+## Act progression hook (Syndicate Run): Act 1-2 stay in jazz lounge ("table"); Act 3 smoothly crossfades into the
+## higher-tension climax piece ("final") without restarting when FINAL_ROUND_ANNOUNCED arrives later.
+static func set_act(act_num: int) -> void:
+	var h := _host()
+	if h != null:
+		h._act = maxi(1, act_num)
+		if h._act >= 3 and h._cue == "table":
+			h._cue = "final"
+			h._apply_music()
+
+
 ## Back to the neutral mix (leaving a game for the menu).
 static func reset_mood() -> void:
 	var h := _host()
@@ -281,6 +326,7 @@ static func reset_mood() -> void:
 		h._focus = false
 		h._tension_on = false
 		h._intensity = 0
+		h._act = 1
 		h._apply_music()
 
 
@@ -321,6 +367,16 @@ func _loop_player(bus: String, db: float) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.bus = bus
 	p.volume_db = db
+	p.finished.connect(func():
+		# Safety net: if a looping OGG ever finishes (e.g. stale .import cache), seamlessly replay immediately
+		if not is_inside_tree() or not _want_music or not Settings.music_on:
+			return
+		if p == _music and _cue_path != "":
+			p.play(0.0)
+		elif p == _ambience and _cue != "menu":
+			p.play(0.0)
+		elif p == _tension and _tension_on:
+			p.play(0.0))
 	add_child(p)
 	return p
 
@@ -351,6 +407,14 @@ static var mute_feedback: Callable = Callable()
 
 
 func _ready() -> void:
+	# Pre-warm looping BGM streams once so cue switches never hitch the audio buffer on disk load
+	for p in [CUES["menu"], CUES["table"], CUES["final"], AMBIENCE_PATH, TENSION_PATH]:
+		var st := _stream(p)
+		if st != null:
+			if "loop" in st:
+				st.loop = true
+			if "loop_offset" in st:
+				st.loop_offset = 0.0
 	_apply_music()
 
 
@@ -395,12 +459,12 @@ func _pick_variant(base: String) -> String:
 	return pick
 
 
-func _play(sfx_name: String) -> void:
+func _play(sfx_name: String, forced_pitch: float = -1.0, extra_db: float = 0.0) -> void:
 	if not is_inside_tree() or not SFX.has(sfx_name):
 		return
 	var spec: Array = SFX[sfx_name]
 	var now := Time.get_ticks_msec() / 1000.0
-	if now - float(_last.get(sfx_name, -10.0)) < float(spec[2]):
+	if forced_pitch <= 0.0 and now - float(_last.get(sfx_name, -10.0)) < float(spec[2]):
 		return
 	_last[sfx_name] = now
 	var st := _stream(spec[0])
@@ -413,9 +477,12 @@ func _play(sfx_name: String) -> void:
 		_next = 2 + (_next + 1) % (POOL - 2)
 		p = _pool[_next]
 	p.stream = st
-	var jit: float = float(spec[4])
-	p.pitch_scale = 1.0 + _rng.randf_range(-jit, jit) if jit > 0.0 else 1.0
-	p.volume_db = float(spec[1]) + _db(group_vol(spec[3]))
+	if forced_pitch > 0.0:
+		p.pitch_scale = clampf(forced_pitch, 0.5, 2.2)
+	else:
+		var jit: float = float(spec[4])
+		p.pitch_scale = 1.0 + _rng.randf_range(-jit, jit) if jit > 0.0 else 1.0
+	p.volume_db = float(spec[1]) + extra_db + _db(group_vol(spec[3]))
 	p.play()
 	if STINGERS.has(sfx_name):
 		_stinger_left = maxf(_stinger_left, 1.4)
@@ -472,12 +539,16 @@ func _play_cue() -> void:
 	if want == _cue_path and _music.playing:
 		return                                   # the same piece keeps playing: never restart it
 	if _music.playing:
-		# swap the players: the old piece fades out from where it is, the new one starts low and comes up
+		# swap the players: the old piece fades out smoothly on an equal-power curve while the new one rises (no volume dip)
 		var tmp := _music_old
 		_music_old = _music
 		_music = tmp
 		if _music.playing:
 			_music.stop()
+		_xfade_old_base = minf(_music_old.volume_db, _music_target)
+		_xfade_t = 0.0
+	else:
+		_xfade_t = 1.0
 	_music.stream = null
 	_cue_path = want
 	_start_loop(_music, want, true)
@@ -490,11 +561,13 @@ func _start_loop(pl: AudioStreamPlayer, path: String, fade_in: bool) -> void:
 			return
 		if "loop" in st:
 			st.loop = true
+		if "loop_offset" in st:
+			st.loop_offset = 0.0
 		pl.stream = st
 	if not pl.playing:
 		if fade_in:
-			pl.volume_db = -45.0               # fades up in _process
-		pl.play()
+			pl.volume_db = -45.0               # fades up smoothly in _process
+		pl.play(0.0)
 
 
 func _process(d: float) -> void:
@@ -511,36 +584,46 @@ func _process(d: float) -> void:
 	elif _thinking:
 		want_duck = THINK_DUCK_DB
 	_stinger_left = maxf(0.0, _stinger_left - d)
-	_duck_db = move_toward(_duck_db, want_duck, 30.0 * d)
+	_duck_db = move_toward(_duck_db, want_duck, 24.0 * d)
 	_music_target = _music_base() + _duck_db
-	if _music.playing and not is_equal_approx(_music.volume_db, _music_target):
-		_music.volume_db = move_toward(_music.volume_db, _music_target, (XFADE_IN_DB_S if _music_old.playing else 40.0) * d)
 	if _music_old.playing:
-		_music_old.volume_db = move_toward(_music_old.volume_db, -60.0, XFADE_OUT_DB_S * d)
-		if _music_old.volume_db <= -59.0:
+		# Equal-power crossfade (sin / cos gain curve): constant perceived loudness with zero gap and never exceeding _music_target
+		_xfade_t = minf(1.0, _xfade_t + d / XFADE_DURATION)
+		var g_in := sin(_xfade_t * PI * 0.5)
+		var g_out := cos(_xfade_t * PI * 0.5)
+		if _music.playing:
+			_music.volume_db = clampf(_music_target + _db(maxf(0.002, g_in)), -60.0, _music_target)
+		_music_old.volume_db = clampf(_xfade_old_base + _db(maxf(0.001, g_out)), -60.0, _music_target)
+		if _xfade_t >= 1.0 or _music_old.volume_db <= -58.5:
 			_music_old.stop()
 			_music_old.stream = null
+			_xfade_t = 1.0
+	elif _music.playing and absf(_music.volume_db - _music_target) > 0.05:
+		_music.volume_db = move_toward(_music.volume_db, _music_target, 32.0 * d)
 	# ambience follows the music level; tension layer fades in / out
 	if _ambience.playing:
 		var amb := AMBIENCE_DB + _db(Settings.music_vol) + _db(Settings.master_eff())
 		if _thinking or _reading:
 			amb += AMBIENCE_THINK_DB
-		_ambience.volume_db = move_toward(_ambience.volume_db, amb, 40.0 * d)
+		if absf(_ambience.volume_db - amb) > 0.05:
+			_ambience.volume_db = move_toward(_ambience.volume_db, amb, 30.0 * d)
 	if _tension.playing:
 		var tt := -60.0
 		if _tension_on:
 			tt = TENSION_DB + _db(Settings.music_vol) + _db(Settings.master_eff())
-		_tension.volume_db = move_toward(_tension.volume_db, tt, 14.0 * d)
+		if absf(_tension.volume_db - tt) > 0.05:
+			_tension.volume_db = move_toward(_tension.volume_db, tt, 14.0 * d)
 		if not _tension_on and _tension.volume_db <= -58.0:
 			_tension.stop()
-	# muffle the music while a negotiation / duel is open, lightly while the player decides (the cutoff glides: never a click)
+	# Smooth low-pass glide (only touches the DSP parameter when cutoff actually shifts, preventing audio buffer glitches)
 	if _lp != null:
 		var cut := 20000.0
 		if _focus or _ducked or _reading:
 			cut = FOCUS_CUT_HZ
 		elif _thinking:
 			cut = THINK_CUT_HZ
-		_lp.cutoff_hz = clampf(exp(move_toward(log(_lp.cutoff_hz), log(cut), 5.0 * d)), FOCUS_CUT_HZ, 20000.0)
+		if absf(_lp.cutoff_hz - cut) > 25.0:
+			_lp.cutoff_hz = clampf(exp(move_toward(log(_lp.cutoff_hz), log(cut), 5.0 * d)), FOCUS_CUT_HZ, 20000.0)
 	if _siren_fade > 0.0 and _siren.playing:
 		_siren.volume_db -= _siren_fade * d
 		if _siren.volume_db <= -40.0:

@@ -1,11 +1,11 @@
 extends Control
-## HOW TO PLAY (Phase 10): a paged, illustrated rules guide. Used by the title screen and by the in-game menu.
+## HOW TO PLAY (Phase 10): a paged, illustrated rules guide, unified onto ModalFrame + ModalStack.
 ## Rules text follows docs/02_RULEBOOK (RULE-001..028). Pure presentation; opens as an overlay and emits `closed`.
 
 const T = preload("res://ui/tokens.gd")
 const W = preload("res://ui/widgets.gd")
-const Settings = preload("res://ui/settings.gd")
 const Audio = preload("res://ui/audio.gd")
+const Settings = preload("res://ui/settings.gd")
 const CardView = preload("res://ui/card_view.gd")
 const Eng = preload("res://engine/engine.gd")
 const Characters = preload("res://ui/characters.gd")
@@ -13,104 +13,116 @@ const Portrait = preload("res://ui/portrait.gd")
 
 signal closed
 
+var _frame: ModalFrame
+var _fit = null
+var _details: Array = []           # this page's bullet blocks (folded when the page would not fit at a readable size)
+var _details_open := false
+var _more_btn: Button = null
 var _page := 0
-var _panel: PanelContainer
-var _title: Label
 var _counter: Label
-var _fit_box: Control              # W.FitBox: the page body is never scrolled (Phase 29)
-var _parts: Array = []             # a page taller than the sheet is split into parts: [[child, ...], ...]
-var _part := 0
 var _body: VBoxContainer
 var _dots: Control
 var _built := false
 var _prev: Button
 var _next: Button
-var _titles := ["목표", "한 라운드의 흐름", "카드 고르고 내기", "주사위 눈과 결과 읽기", "혼자면 전부 · RAZZIA", "협상", "결투", "술집에 쌓이는 돈", "예시 한 판", "헷갈리기 쉬운 점", "AI 상대 소개", "유물 모드 (암시장)"]
-
+var _prev_focus: Control = null
+## page builders by id (_page_<id>); the reading order and the eight chapters below decide where each one sits
+const PAGE_TITLES := ["목표", "한 라운드의 흐름", "카드 고르고 내기", "주사위 눈과 결과 읽기", "혼자면 전부 · 단속", "협상", "결투", "술집에 쌓이는 돈", "예시 한 판", "헷갈리기 쉬운 점", "라이벌 소개", "신디케이트 런 (유물 · 호외)", "콤보와 연속 수익"]
+## v10: eight chapters, one idea per page, in the order a new player meets them at the table
+const ORDER := [0, 1, 2, 10, 3, 6, 5, 4, 7, 8, 12, 9, 11]
 const CATEGORIES := [
-	{"name": "기초 & 목표", "pages": [0, 1]},
-	{"name": "카드 & 주사위", "pages": [2, 3]},
-	{"name": "정산 & 협상", "pages": [4, 5]},
-	{"name": "결투 & 판돈", "pages": [6, 7]},
-	{"name": "실전 & 유물", "pages": [8, 9, 10, 11]},
+	{"name": "기초", "pages": [0, 1]},
+	{"name": "카드·인물", "pages": [2, 10]},
+	{"name": "주사위·결투", "pages": [3, 6]},
+	{"name": "협상", "pages": [5]},
+	{"name": "단속", "pages": [4]},
+	{"name": "돈", "pages": [7, 8]},
+	{"name": "콤보·전략", "pages": [12, 9]},
+	{"name": "암시장", "pages": [11]},
 ]
-var _cat_btns: Array = []
+## the one line to remember from each page (shown first, in gold): read only this and you can still play
+const KEY_LINE := {
+	0: "판이 끝날 때 돈이 가장 많은 사람이 이겨요.",
+	1: "모두 한 장씩 동시에 내고, 술집마다 따로 정산해요.",
+	2: "카드에 적힌 술집에만 낼 수 있어요.",
+	3: "카드의 눈은 협상 순서와 결투 점수가 돼요.",
+	4: "혼자면 전부, 경찰이 오면 도박꾼은 빈손.",
+	5: "눈이 가장 높은 사람이 제안, 나머지는 수락 또는 결투.",
+	6: "눈 + 주사위, 높은 쪽이 남은 돈을 전부.",
+	7: "아무도 못 가져간 돈은 술집에 남아 다음 라운드로 쌓여요.",
+	8: "한 판을 처음부터 끝까지 따라가 봐요.",
+	9: "자주 막히는 순간을 모았어요.",
+	10: "라이벌마다 성격과 고유 능력이 있어요.",
+	11: "유물로 규칙을 비틀고, 3막 보스를 넘어서요.",
+	12: "돈을 벌 때마다 콤보 +1, 못 벌면 끊겨요.",
+}
+var _titles: Array = []         # in reading order (tests and the counter read this)
+var _cat_btns: Array[Button] = []
 
 
 func _ready() -> void:
-	Audio.play("panel_open")
+	_titles = ORDER.map(func(id): return PAGE_TITLES[id])
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	z_index = 60
-	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.015, 0.01, 0.82)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(dim)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
-	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", W.deco(Color("15110cf8"), T.GOLD, Vector4(30, 22, 30, 22), 1.0))
-	center.add_child(_panel)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	_panel.add_child(v)
-	# header
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 12)
-	_title = W.label("", 28, T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
-	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(_title)
-	_counter = W.label("", 16, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_RIGHT, 700)
-	head.add_child(_counter)
-	var x := W.button("X", "secondary", 22, Vector2(48, 44))
-	x.pressed.connect(close)
-	head.add_child(x)
-	v.add_child(head)
-	
-	# Category quick navigation bar
-	v.add_child(_build_cat_bar())
-	v.add_child(W.rule(1.0, 1))
-	# Phase 29: no scroll area. A page that is taller than the sheet is split into parts (the arrows walk through them),
-	# and whatever is left over is scaled as one piece by the FitBox.
-	_fit_box = W.FitBox.new()
-	_fit_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_fit_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_fit_box.align_top = false
-	_fit_box.min_scale = 0.75
-	v.add_child(_fit_box)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vp := get_viewport()
+	if vp != null:
+		_prev_focus = vp.gui_get_focus_owner()
+
+	_frame = ModalFrame.create(ModalFrame.SizePreset.LARGE, true, true)
+	_frame.stack_owner = self
+	add_child(_frame)
+	_frame.close_requested.connect(close)
+	_frame.tab_step.connect(_step_category)
+
+	_counter = W.label("", 15, T.GOLD, "ui", HORIZONTAL_ALIGNMENT_RIGHT, 800)
+	_frame.header_right.add_child(_counter)
+
+	# Pinned category quick-navigation bar directly above body_scroll
+	var cat_bar := _build_cat_bar()
+	_frame.layout_box.add_child(cat_bar)
+	_frame.layout_box.move_child(cat_bar, _frame.body_scroll.get_index())
+
+	# v15: every page is built inside a FitBox capped at the room the modal body has, so a long page is scaled down as one
+	# piece instead of scrolling or spilling off small screens (1280x720 pages 4/7, portrait phones)
+	_fit = W.FitBox.new()
+	_fit.min_scale = 0.62
+	_fit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_frame.body_box.add_child(_fit)
 	_body = VBoxContainer.new()
-	_body.alignment = BoxContainer.ALIGNMENT_CENTER     # a short page sits in the middle of the sheet, not pinned to the top
-	_body.add_theme_constant_override("separation", 16)
-	_fit_box.add_child(_body)
-	# footer
-	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 12)
-	_prev = W.button("◀  이전", "secondary", 18, Vector2(140, 48))
+	_body.add_theme_constant_override("separation", 14)
+	_fit.add_child(_body)
+
+	# Footer: Previous | Dots | Next (Primary)
+	_prev = W.button(T.t("◀  이전"), "secondary", 16, Vector2(130, 44))
 	_ko(_prev)
 	_prev.pressed.connect(_back)
-	foot.add_child(_prev)
+	_frame.footer_left.add_child(_prev)
+
 	_dots = Dots.new()
 	_dots.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_dots.custom_minimum_size = Vector2(0, 30)
-	foot.add_child(_dots)
-	_next = W.button("다음  ▶", "primary", 18, Vector2(140, 48))
+	_dots.custom_minimum_size = Vector2(120, 32)          # v15: narrower floor so the footer fits a portrait phone
+	_frame.footer_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_frame.footer_left.add_child(_dots)
+
+	_next = W.button(T.t("다음  ▶"), "primary", 16, Vector2(140, 44))
 	_ko(_next)
 	_next.pressed.connect(func():
-		if _part < _parts.size() - 1:
-			_show_part(_part + 1)
-		elif _page >= _titles.size() - 1:
+		if _page >= _titles.size() - 1:
 			close()
 		else:
 			_go(_page + 1))
-	foot.add_child(_next)
-	v.add_child(foot)
-	resized.connect(_fit)
-	_fit()
+	_frame.footer_right.add_child(_next)
+
 	_go(0)
-	_next.grab_focus()
+	_next.grab_focus.call_deferred()
+
+
+func close() -> void:
+	Audio.play("click")
+	closed.emit()
+	if _prev_focus != null and is_instance_valid(_prev_focus) and _prev_focus.is_inside_tree() and _prev_focus.is_visible_in_tree():
+		_prev_focus.grab_focus.call_deferred()
+	queue_free()
 
 
 ## Korean labels: the title face (Cinzel) has no Hangul, so use the UI face for those buttons
@@ -118,28 +130,13 @@ func _ko(b: Button) -> void:
 	b.add_theme_font_override("font", T.font("ui", 800))
 
 
-func _fit() -> void:
-	var w := minf(980.0, size.x - 40.0)
-	var h := minf(680.0, size.y - 40.0)
-	_panel.custom_minimum_size = Vector2(maxf(280.0, w), maxf(300.0, h))
-
-
-## 모달 포커스: 열릴 때의 포커스를 기억했다가 닫힐 때 되돌립니다(컨트롤러로 연 곳으로 돌아가도록).
-var _prev_focus: Control = null
-
-
-func _enter_tree() -> void:
-	var vp := get_viewport()
-	if vp != null:
-		_prev_focus = vp.gui_get_focus_owner()
-
-
-func close() -> void:
-	closed.emit()
-	var back := _prev_focus
-	if back != null and is_instance_valid(back) and back.is_visible_in_tree() and back.focus_mode != Control.FOCUS_NONE:
-		back.grab_focus.call_deferred()
-	queue_free()
+func _step_category(delta: int) -> void:
+	for i in range(CATEGORIES.size()):
+		if CATEGORIES[i]["pages"].has(ORDER[_page]):
+			var next_cat := clampi(i + delta, 0, CATEGORIES.size() - 1)
+			if next_cat != i:
+				_go(ORDER.find(CATEGORIES[next_cat]["pages"][0]))
+			return
 
 
 func _input(event: InputEvent) -> void:
@@ -149,23 +146,14 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_left"):
 		_back()
 	elif event.is_action_pressed("ui_right"):
-		if _part < _parts.size() - 1:
-			_show_part(_part + 1)
-		else:
+		if _page < _titles.size() - 1:
 			_go(_page + 1)
-	elif event is InputEventJoypadButton and event.pressed:
-		if event.button_index == JOY_BUTTON_LEFT_SHOULDER:
-			for i in range(CATEGORIES.size()):
-				if CATEGORIES[i]["pages"].has(_page) and i > 0:
-					_go(CATEGORIES[i - 1]["pages"][0])
-					break
-		elif event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
-			for i in range(CATEGORIES.size()):
-				if CATEGORIES[i]["pages"].has(_page) and i < CATEGORIES.size() - 1:
-					_go(CATEGORIES[i + 1]["pages"][0])
-					break
-		else:
-			return
+	elif event.is_action_pressed("tab_prev"):
+		_step_category(-1)                 # v19: LB / L1 and, new, Q on the keyboard (the hint always said "Q / E")
+	elif event.is_action_pressed("tab_next"):
+		_step_category(1)
+	elif event is InputEventJoypadButton:
+		return
 	elif event is InputEventKey and event.pressed and event.keycode in [KEY_UP, KEY_DOWN, KEY_ENTER, KEY_SPACE]:
 		return
 	else:
@@ -174,122 +162,126 @@ func _input(event: InputEvent) -> void:
 
 
 func _back() -> void:
-	if _part > 0:
-		_show_part(_part - 1)
-	elif _page > 0:
-		_go(_page - 1, true)
+	if _page > 0:
+		_go(_page - 1)
 
 
-func _go(i: int, last_part: bool = false) -> void:
+func _go(i: int, _last_part: bool = false) -> void:
 	var np := clampi(i, 0, _titles.size() - 1)
 	if np != _page and _built:
 		Audio.play("page")
 	_page = np
 	for c in _body.get_children():
 		c.queue_free()
-	_title.text = _titles[_page]
+	_details.clear()
+	_details_open = false
+	_more_btn = null
+	_frame.body_scroll.scroll_vertical = 0
+	var cat_name := ""
+	var pid: int = ORDER[_page]
+	var chap := 0
+	for ci in range(CATEGORIES.size()):
+		if CATEGORIES[ci]["pages"].has(pid):
+			cat_name = T.t(str(CATEGORIES[ci]["name"]))
+			chap = ci + 1
+			break
+	_frame.configure(T.t(_titles[_page]), T.t("게임 방법 · %d장 %s") % [chap, cat_name])
 	_counter.text = "%d / %d" % [_page + 1, _titles.size()]
 	_prev.disabled = _page == 0
 	_next.text = T.t("시작하기") if _page == _titles.size() - 1 else T.t("다음  ▶")
 	(_dots as Dots).set_state(_titles.size(), _page)
-	call("_page_%d" % _page)
-	_parts = [_body.get_children()]
-	_part = 0
+	_key_line(T.t(str(KEY_LINE.get(pid, ""))))
+	call("_page_%d" % pid)
 	_update_nav()
 	_built = true
-	_split_parts.call_deferred(last_part)
+	_frame.refresh_layout()
+	_fit_page.call_deferred()
 
 
-## After the page is laid out at the sheet's width: if it is taller than the sheet, cut it into parts that each fit.
-func _split_parts(last_part: bool) -> void:
-	await get_tree().process_frame
-	await get_tree().process_frame
-	if not is_inside_tree():
+func _fit_page() -> void:
+	if not is_instance_valid(_fit):
 		return
-	var room: float = _fit_box.size.y
-	var sep := float(_body.get_theme_constant("separation"))
-	var kids: Array = _body.get_children().filter(func(c): return not c.is_queued_for_deletion())
-	var total := 0.0
-	for c in kids:
-		total += (c as Control).size.y + sep
-	total -= sep
-	# a page that fits when drawn a little smaller (>= 85 %) stays one page; the FitBox scales it
-	if total * 0.85 <= room + 1.0 or kids.size() < 2:
+	_frame.refresh_layout()
+	var room := _frame.max_body_h_now - 4.0
+	if room <= 40.0:
 		return
-	# otherwise cut it into parts of about one sheet each; a heading line always stays with the block after it
-	var budget := room / 0.92
-	var parts: Array = [[]]
-	var acc := 0.0
-	var i := 0
-	while i < kids.size():
-		var group: Array = [kids[i]]
-		var gh: float = (kids[i] as Control).size.y
-		if kids[i] is Label and i + 1 < kids.size():
-			group.append(kids[i + 1])
-			gh += sep + (kids[i + 1] as Control).size.y
-			i += 1
-		if not parts[-1].is_empty() and acc + gh > budget:
-			parts.append([])
-			acc = 0.0
-		parts[-1].append_array(group)
-		acc += gh + sep
-		i += 1
-	_parts = parts
-	_show_part(parts.size() - 1 if last_part else 0)
-
-
-func _show_part(i: int) -> void:
-	_part = clampi(i, 0, _parts.size() - 1)
-	for pi in range(_parts.size()):
-		for c in _parts[pi]:
-			if is_instance_valid(c):
-				c.visible = pi == _part
-	_update_nav()
+	# v15: the key line, the lead and the picture always show; when the whole page would have to shrink below a readable
+	# size, the detail bullets fold behind "자세히 보기" (open them and the page scales to fit instead)
+	var need := _body.get_combined_minimum_size().y
+	if not _details_open and not _details.is_empty() and need > room / 0.86:
+		for d in _details:
+			(d as Control).visible = false
+		if _more_btn == null:
+			_more_btn = W.button(T.t("자세히 보기  ▼"), "ghost", 14, Vector2(0, 36))
+			_more_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			_more_btn.pressed.connect(func():
+				_details_open = true
+				for d in _details:
+					(d as Control).visible = true
+				_more_btn.visible = false
+				_fit_page.call_deferred())
+			_body.add_child(_more_btn)
+	_fit.set_max(Vector2(-1.0, room))
+	_frame.refresh_layout()
 
 
 func _build_cat_bar() -> Control:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 6)
+	# v15: a flow row - one line on wide screens, two on a portrait phone (an 8-button row made the modal wider than 430px)
+	var row := HFlowContainer.new()
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 6)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_cat_btns.clear()
 	for i in range(CATEGORIES.size()):
 		var cat: Dictionary = CATEGORIES[i]
-		var b := Button.new()
-		b.text = T.t(cat["name"])
-		b.custom_minimum_size = Vector2(130, 32)
-		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_override("font", T.font("ui", 700))
-		b.add_theme_font_size_override("font_size", 13)
-		var target_page: int = cat["pages"][0]
+		var b := W.button(T.t(cat["name"]), "secondary", 13, Vector2(64, 44))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var target_page: int = ORDER.find(cat["pages"][0])
 		b.pressed.connect(func():
 			Audio.play("page")
-			_go(target_page)
-		)
+			_go(target_page))
 		row.add_child(b)
 		_cat_btns.append(b)
+	var pw := CenterContainer.new()
+	pw.add_child(InputPrompt.make("tabs", "", 12))
+	row.add_child(pw)
 	return row
 
 
 func _update_nav() -> void:
-	var more := _part < _parts.size() - 1
-	_prev.disabled = _page == 0 and _part == 0
-	_next.text = "다음  ▶" if (more or _page < _titles.size() - 1) else "시작하기"
-	_counter.text = ("%d / %d" % [_page + 1, _titles.size()]) + (("  (%d/%d)" % [_part + 1, _parts.size()]) if _parts.size() > 1 else "")
+	_prev.disabled = _page == 0
+	_next.text = T.t("시작하기") if _page >= _titles.size() - 1 else T.t("다음  ▶")
+	_counter.text = "%d / %d" % [_page + 1, _titles.size()]
 	for i in range(CATEGORIES.size()):
 		if i < _cat_btns.size():
-			var b: Button = _cat_btns[i]
-			var is_active: bool = CATEGORIES[i]["pages"].has(_page)
-			if is_active:
-				b.add_theme_color_override("font_color", T.GOLD)
-				b.add_theme_stylebox_override("normal", W.sb(Color("2a1f13"), T.GOLD, 2, 8, Vector4(10, 4, 10, 4)))
-				b.add_theme_stylebox_override("hover", W.sb(Color("352718"), T.GOLD, 2, 8, Vector4(10, 4, 10, 4)))
-			else:
-				b.add_theme_color_override("font_color", T.TEXT_DIM)
-				b.add_theme_stylebox_override("normal", W.sb(Color("16120e"), Color(T.BRASS, 0.4), 1, 8, Vector4(10, 4, 10, 4)))
-				b.add_theme_stylebox_override("hover", W.sb(Color("221a12"), Color(T.BRASS, 0.7), 1, 8, Vector4(10, 4, 10, 4)))
+			var is_active: bool = CATEGORIES[i]["pages"].has(ORDER[_page])
+			W.set_kind(_cat_btns[i], "active" if is_active else "secondary", 13)
 
 
 ## ------------------------------------------------------------------ helpers
+
+## the page's one line to remember, first and in gold (basic level); the illustration and bullets are the "more"
+func _key_line(text: String) -> void:
+	if text == "":
+		return
+	var p := PanelContainer.new()
+	p.name = "KeyLine"
+	p.add_theme_stylebox_override("panel", W.sb(Color("2a1f0e"), T.GOLD, 2, 8, Vector4(16, 8, 16, 8)))
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	var tag := W.label(T.t("핵심"), 13, Color("1a120a"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	var tp := PanelContainer.new()
+	tp.add_theme_stylebox_override("panel", W.sb(T.GOLD, T.GOLD, 0, 10, Vector4(8, 1, 8, 1)))
+	tp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tp.add_child(tag)
+	hb.add_child(tp)
+	var l := W.label(text, 19, Color("f7e3b0"), "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_child(l)
+	p.add_child(hb)
+	_body.add_child(p)
 
 func _lead(text: String) -> void:
 	var l := W.label(text, 21, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
@@ -314,6 +306,8 @@ func _bullets(items: Array) -> void:
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hb.add_child(l)
 		box.add_child(hb)
+	box.name = "Details"
+	_details.append(box)
 	_body.add_child(box)
 
 
@@ -395,7 +389,7 @@ func _bar_scene(bar: String, money: String, cards: Array, out: Array = []) -> Co
 ## ------------------------------------------------------------------ pages
 
 func _page_0() -> void:
-	_lead("가장 돈이 많은 사람이 이깁니다.")
+	_lead("돈이 가장 많은 사람이 이겨요.")
 	var chips: Array = []
 	for amt in ["$5,000", "$20,000", "$50,000"]:
 		chips.append(_chip(amt, T.GOLD, 22))
@@ -403,24 +397,24 @@ func _page_0() -> void:
 	chips.append(_chip("마지막에 가장 부자 = 승리", T.OK, 20))
 	_illus(chips)
 	_bullets([
-		"3~8명이 6개의 술집(COLIBRI · COTTON CLUB · HAVANA BAR · THE JUNGLE · LINCOLN'S · JAZZ HOUSE)에 쌓인 돈을 두고 겨룹니다.",
+		"3~8명이 술집 여섯 곳(THE RAINCHECK · SCARLET ALIBI · GREASED PALM · SNITCH GARDEN · VIOLET BLUFF · SMOKE & BRASS)에 쌓인 돈을 두고 겨뤄요.",
 		"매 라운드 손패 5장 중 카드 1장을 비밀리에 내고, 같은 술집에 낸 사람들끼리 그 술집의 돈을 차지해요.",
-		"머니 덱이 거의 바닥나면 마지막 라운드가 시작됩니다(화면에 FINAL ROUND 표시). 마지막 라운드까지 끝난 뒤 가진 돈이 가장 많은 사람이 승리!",
+		"머니 덱이 거의 바닥나면 마지막 라운드가 시작돼요(화면에 FINAL ROUND 표시). 마지막 라운드가 끝났을 때 돈이 가장 많은 사람이 승리!",
 	])
 
 
 func _page_1() -> void:
-	_lead("한 라운드는 세 단계로 흘러갑니다.")
+	_lead("한 라운드는 세 단계로 흘러가요.")
 	var t: Array = [
-		_tile("① 돈 배치", "딜러가 머니카드를 술집 위에 올려요. 안 가져간 돈은 다음 라운드에도 그 술집에 남아 쌓입니다.", T.GOLD),
+		_tile("① 돈 배치", "딜러가 머니카드를 술집 위에 올려요. 아무도 안 가져간 돈은 다음 라운드에도 그 술집에 남아 쌓여요.", T.GOLD),
 		_arrow(),
 		_tile("② 비밀 선택", "손패 5장 중 1장을 몰래 골라 내요. 다른 사람이 무엇을 냈는지는 공개 전까지 알 수 없어요.", Color("4f8fd0")),
 		_arrow(),
-		_tile("③ 공개 · 정산", "모두 동시에 카드를 공개하고, 술집마다 따로 결판을 내요. 끝나면 카드를 1장 받아 손패를 다시 5장으로 채웁니다.", T.OK),
+		_tile("③ 공개 · 정산", "모두 동시에 카드를 공개하고, 술집마다 따로 결판을 내요. 끝나면 카드를 1장 받아 손패를 다시 5장으로 채워요.", T.OK),
 	]
 	_illus(t, 8)
 	_bullets([
-		"딜러(DEALER 표시)는 라운드마다 다음 사람으로 넘어갑니다.",
+		"딜러(DEALER 표시)는 라운드마다 다음 사람에게 넘어가요.",
 		"내 차례가 되면 손패에서 카드를 눌러 고른 뒤 PLAY CARD를 누르면 확정돼요.",
 	])
 
@@ -472,7 +466,7 @@ func _page_2() -> void:
 		_tile("② 확정하기", "PLAY CARD 버튼(또는 고른 카드를 다시 Enter)을 누르면 확정돼요. 확정 뒤에는 바꿀 수 없어요.", T.OK, 210.0), _arrow(),
 		_tile("③ 공개 대기", "모두 낼 때까지 기다렸다가 한꺼번에 공개돼요. 그 전에는 남의 카드를 알 수 없어요.", Color("4f8fd0"), 210.0)], 8)
 	_bullets([
-		"카드의 술집(색·이름)이 내가 노리는 술집이에요. 같은 술집에 카드를 낸 사람끼리 그 술집의 돈을 두고 겨룹니다.",
+		"카드에 적힌 술집(색·이름)이 내가 노리는 술집이에요. 같은 술집에 카드를 낸 사람끼리 그 돈을 두고 겨뤄요.",
 		"카드는 종류(도박꾼 / 경찰)와 주사위 눈(1~6)이 있어요.",
 	])
 
@@ -493,28 +487,28 @@ func _page_3() -> void:
 
 
 func _page_4() -> void:
-	_lead("술집마다 따로 결판을 냅니다. 먼저 혼자인지, 경찰이 있는지를 봅니다.")
+	_lead("술집마다 따로 결판을 내요. 먼저 혼자인지, 경찰이 있는지를 봐요.")
 	var s1 := _bar_scene("HAVANA_BAR", "$35,000", [["ZOCKER", 4]])
 	var r1 := VBoxContainer.new()
 	r1.add_child(_chip("도박꾼 혼자 → 돈 전부", T.OK, 17))
 	var s2 := _bar_scene("COTTON_CLUB", "$30,000", [["ZOCKER", 4], ["ZOCKER", 2], ["RAZZIA", 3]], [0, 1])
 	var r2 := VBoxContainer.new()
 	r2.add_child(_chip("도박꾼 퇴장", T.DANGER, 17))
-	r2.add_child(_chip("RAZZIA가 돈 차지", T.OK, 17))
+	r2.add_child(_chip("단속한 사람이 돈 차지", T.OK, 17))
 	var s3 := _bar_scene("LINCOLNS", "$20,000", [["RAZZIA", 5]])
 	var r3 := VBoxContainer.new()
 	r3.add_child(_chip("도박꾼 없음 → 돈 그대로", T.TEXT_DIM, 17))
 	_illus([s1, r1, _spacer(20), s2, r2, _spacer(20), s3, r3], 10)
 	_bullets([
 		"도박꾼이 한 명뿐이면 그 술집의 돈이 전부 그 사람 몫이에요.",
-		"RAZZIA와 도박꾼이 함께 있으면 도박꾼은 한 푼도 못 받고, RAZZIA를 낸 사람들이 돈을 두고 겨룹니다(RAZZIA가 여럿이면 눈이 가장 높은 사람이 먼저 제안).",
-		"RAZZIA만 있고 도박꾼이 없으면 아무도 돈을 못 받고 돈은 술집에 남아요.",
+		"경찰 카드와 도박꾼이 함께 있으면 도박꾼은 한 푼도 못 받고, 경찰 카드를 낸 사람들끼리 돈을 두고 겨뤄요(경찰 카드가 여럿이면 눈이 가장 높은 사람이 먼저 제안).",
+		"경찰 카드만 있고 도박꾼이 없으면 아무도 돈을 못 받고 돈은 술집에 남아요.",
 		"아무도 카드를 내지 않은 술집의 돈도 그대로 남아 다음 라운드에 쌓여요.",
 	])
 
 
 func _page_5() -> void:
-	_lead("같은 술집을 두고 겨루는 사람이 둘 이상이면 협상이 열립니다.")
+	_lead("한 술집에 도박꾼이 둘 이상이면 협상이 열려요.")
 	_illus([
 		_tile("① 제안", "눈이 가장 높은 사람이 술집의 돈을 나눠 제안해요. 자기 몫도 정할 수 있어요.", T.GOLD, 200.0),
 		_arrow(),
@@ -523,14 +517,14 @@ func _page_5() -> void:
 		_tile("③ 정산", "모두 수락하면 제안대로 받아요. 거절이 있으면 결투로 남은 돈을 가려요.", T.OK, 200.0),
 	], 8)
 	_bullets([
-		"수락한 사람은 제안받은 금액을 받고 빠져요. 나머지 돈은 결투 승자가 가져갑니다.",
+		"수락한 사람은 제안받은 금액을 받고 빠져요. 나머지 돈은 결투 승자가 가져가요.",
 		"협상 화면은 단계(제안 → 응답 → 결투 → 정산)를 위에 보여주고, 지금 내가 할 일을 한 줄로 알려줘요.",
 		"제안할 때는 상대가 결투를 걸었을 때의 기대값(화면에 표시)보다 후하게 주면 수락될 가능성이 높아요.",
 	])
 
 
 func _page_6() -> void:
-	_lead("결투는 각자 주사위를 한 번 굴려 점수를 비교합니다.")
+	_lead("결투는 각자 주사위를 한 번 굴려 점수를 비교해요.")
 	var a := VBoxContainer.new()
 	a.add_theme_constant_override("separation", 6)
 	a.add_child(_ctr(_card("ZOCKER", "THE_JUNGLE", 5, 96.0)))
@@ -546,7 +540,7 @@ func _page_6() -> void:
 	_bullets([
 		"점수 = 카드의 눈 + 굴린 주사위. 높은 쪽이 이기고, 위 예처럼 동점이면 결투를 선언한 사람이 이겨요(위 그림은 눈 2 쪽이 선언한 경우).",
 		"승자는 그 술집에 남은 돈을 전부 가져가요.",
-		"3명 이상이 거절하면 결투가 이어져요. 셋이 모두 거절하면 눈이 가장 높은 사람과 가장 낮은 사람이 먼저 겨루고, 이긴 쪽이 남은 한 명과 겨뤄요. 넷 이상이면 눈이 낮은 순서대로 도전자가 현재 승자와 차례로 겨룹니다.",
+		"3명 이상이 거절하면 결투가 이어져요. 셋이 모두 거절하면 눈이 가장 높은 사람과 가장 낮은 사람이 먼저 겨루고, 이긴 쪽이 남은 한 명과 겨뤄요. 넷 이상이면 눈이 낮은 순서대로 현재 승자와 차례로 겨뤄요.",
 		"결투 화면은 (1) 누가 왜 겨루는지 (2) 주사위 굴리기 (3) 결과 공개 (4) 점수 계산 (5) 승패 (6) 돈이 어떻게 움직였는지 순서로 보여줘요. 결과를 보기 전에는 넘어가지 않아요.",
 	])
 
@@ -559,7 +553,7 @@ func _page_7() -> void:
 	_illus([before, _arrow(), plus, _arrow(), after], 10)
 	_bullets([
 		"라운드 시작에 딜러가 머니카드를 뽑아 왼쪽 술집부터 한 장씩 올려요(4~8명 기준 6장).",
-		"남는 한 장(총 7장)은 딜러가 고른 술집에 올려요. 화면에는 \"전 → +금액 → 후\"로 표시됩니다.",
+		"남는 한 장(총 7장)은 딜러가 고른 술집에 올려요. 화면에는 \"전 → +금액 → 후\"로 보여요.",
 		"누가 얼마를 얹었는지 기록되는 것은 딜러의 이 한 장뿐이에요. 플레이어들이 따로 돈을 보태는 규칙은 없어서 그런 표시는 하지 않아요.",
 		"3명일 때는 쓰는 술집과 장수가 달라요(활성 술집만 사용).",
 	])
@@ -569,9 +563,9 @@ func _page_8() -> void:
 	_lead("한 라운드를 처음부터 끝까지 따라가 봅시다.")
 	_illus([_bar_scene("THE_JUNGLE", "$30,000", [["ZOCKER", 5], ["ZOCKER", 2]]), _arrow("①"), _chip("눈 5가 제안", T.GOLD, 17)], 10)
 	_bullets([
-		"1. 정글에 $30,000이 쌓였고, 나(눈 5)와 상대(눈 2)가 모두 ZOCKER를 냈어요.",
+		"1. 스니치 가든에 $30,000이 쌓였고, 나(눈 5)와 상대(눈 2)가 모두 ZOCKER를 냈어요.",
 		"2. 눈이 더 높은 내가 제안자예요. 나 $20,000 / 상대 $10,000으로 제안했어요.",
-		"3a. 상대가 수락 → 나 +$20,000, 상대 +$10,000. 정글은 $0.",
+		"3a. 상대가 수락 → 나 +$20,000, 상대 +$10,000. 스니치 가든은 $0.",
 		"3b. 상대가 결투 선언 → 눈 5 + 주사위 대 눈 2 + 주사위. 높은 쪽이 $30,000 전부를 가져가요(동점이면 결투를 선언한 상대 승).",
 		"4. 라운드가 끝나면 카드를 1장 받고 딜러가 다음 사람으로 넘어가요.",
 		"5. 머니 덱이 바닥나는 마지막 라운드까지 끝났을 때 가장 부자가 승리!",
@@ -584,7 +578,7 @@ func _page_9() -> void:
 		["별표가 있나요?", "없어요. 카드의 점(주사위 눈)과 굴린 주사위 숫자만 써요.", T.GOLD],
 		["내 눈이 높으면 항상 이기나요?", "아니에요. 결투 점수에는 주사위(1~6)가 더해져 눈 차이가 작으면 뒤집혀요.", T.DANGER],
 		["동점이면?", "결투를 선언한 사람이 이겨요.", T.OK],
-		["RAZZIA만 내면?", "도박꾼이 없으면 돈을 못 받아요. 돈은 술집에 남아요.", T.POLICE_BLUE.lightened(0.3)],
+		["경찰 카드만 내면?", "도박꾼이 없으면 돈을 못 받아요. 돈은 술집에 남아요.", T.POLICE_BLUE.lightened(0.3)],
 		["건너뛰기는?", "연출만 빠르게 넘겨요. 결과는 바뀌지 않고, 이긴 사람·금액은 항상 화면에 남아요.", T.TEXT_DIM],
 	]
 	var sum := VBoxContainer.new()
@@ -607,8 +601,8 @@ func _spacer(w: float) -> Control:
 
 
 func _page_10() -> void:
-	_lead("AI는 저마다 다른 스타일과 성향을 지니고 있어요. 협상 중 대사와 반응을 통해 상대의 성향을 파악해 보세요.")
-	# duel-call share measured by tools/ai_sim.gd (6 players, all NORMAL, 1500 games): how often the AI answers an offer with DUEL
+	_lead("라이벌들은 저마다 다른 스타일과 성향을 지니고 있어요. 협상 중 대사와 반응을 통해 상대의 성향을 파악해 보세요.")
+	# duel-call share measured by tools/ai_sim.gd (6 players, all NORMAL, 1500 games): how often each archetype answers an offer with DUEL
 	var stat := {"CONSERVATIVE": 51, "OPPORTUNIST": 69, "AGGRESSIVE": 86}
 	var tiles: Array = []
 	var cols := {"CONSERVATIVE": Color("4f8fd0"), "OPPORTUNIST": T.GOLD, "AGGRESSIVE": T.DANGER}
@@ -625,27 +619,27 @@ func _page_10() -> void:
 		tiles.append(col)
 	_illus(tiles, 12)
 	_bullets([
-		"비율은 AI끼리 1500판을 시뮬레이션해 센 값이에요(보통 난이도, 6인). 사람과의 판에서는 달라질 수 있어요.",
-		"난이도는 쉬움 / 보통 / 어려움이에요. 어려움은 실수 없이 확률을 계산하고 과감하게 승부해요.",
-		"성격은 자리(순서)로 정해져 있어 같은 자리의 AI는 늘 같은 성격이에요.",
+		"수치는 6인·보통 난이도 기준 평균이에요. 실제로는 판돈과 상황에 따라 달라져요.",
+		"라이벌 수준은 쉬움 / 보통 / 어려움이에요. 어려움은 확률을 꼼꼼히 읽고 과감하게 승부해요.",
+		"성향은 자리마다 정해져 있어서, 같은 라이벌은 늘 자기 스타일대로 맞서요.",
 	])
 
 
 func _page_11() -> void:
-	_lead("유물 모드는 특별한 암시장 유물을 모아 나만의 전략을 구축하는 로그라이크 모드입니다.")
+	_lead("신디케이트 런은 암시장 유물 18종, 시카고 호외, 3막 보스전, 원한 현상금이 더해진 확장 모드예요.")
 	var t: Array = [
-		_tile("① 시작 유물 선택", "게임 시작 시 결투형·경제형·정보형 3개 중 1개 유물을 무료로 선택합니다.", T.GOLD, 210.0),
+		_tile("① 시작 유물 선택", "게임을 시작할 때 결투형·경제형·정보형 중 유물 하나를 무료로 골라요.", T.GOLD, 210.0),
 		_arrow(),
-		_tile("② 라운드 사이 암시장", "라운드 종료 후 암시장을 방문해 새 유물을 구매하거나 $5,000으로 새로고침합니다.", Color("4f8fd0"), 210.0),
+		_tile("② 암시장 & 시카고 호외", "라운드 사이 암시장에서 유물을 사고팔고, 짝수 라운드의 호외에 대비해요.", Color("4f8fd0"), 210.0),
 		_arrow(),
-		_tile("③ 시너지와 전략 완성", "보유 유물 효과가 매 라운드 패시브/결투에 발동되어 최종 승부를 뒤집습니다.", T.OK, 210.0),
+		_tile("③ 원한 현상금 & 50% 정산", "원한 라이벌을 꺾으면 현상금을 받고, 가진 유물은 게임이 끝날 때 값의 절반으로 돌려받아요.", T.OK, 210.0),
 	]
 	_illus(t, 8)
 	_bullets([
-		"시작 유물 3종: 행운의 동전(결투 점수 +1), 구역 갈취(독점 보너스 +$5,000), 밀고자(AI 목적지 1명 사전 투시).",
-		"고급 유물 5종: 스위스 비밀계좌(이자 10%), 매수한 판사(결투 방어 시 동점승), 눈속임 주사위(1~2눈 → 3), 부패 경찰(단속 실패 시 15% 뇌물), 신디케이트 문장(보유 유물당 +$3,000 배당).",
-		"자금 보존 원칙: 암시장에서 소비된 금액은 금고로 안전하게 이동하며, 전체 자금 보존 법칙(INV-002)을 엄격히 준수합니다.",
-		"클래식 모드 보호: 클래식 모드에서는 유물이 일절 등장하지 않으며 1992년 정통 보드게임 규칙 그대로 진행됩니다.",
+		"시작 유물 3종: 행운의 동전(결투 +1), 보호세 수금원(혼자 차지한 술집 판돈 +15%), 비밀 정보원(라이벌 1명의 행선지).",
+		"유물은 일반·고급·희귀·전설 4등급. 전설은 2막(4라운드)부터 드물게 나와요. 유물 결투 보너스는 합쳐서 최대 +3.",
+		"유물 자산: 유물은 최대 5칸(3인전 4칸)까지 가질 수 있어요. 팔거나 게임이 끝나면 값의 50%를 돌려받으니, 늦게 사는 유물은 신중히 고르세요.",
+		"클래식 모드: 유물과 호외 없이 1992년 보드게임 규칙 그대로 즐겨요.",
 		"크레딧 및 라이선스: 게임 원작 Stefan Dorra (1992) · 벡터 아이콘 game-icons.net (CC BY 3.0: Delapouite, Lorc, Andy Meneely, Skoll). 상세 내용은 CREDITS.md 파일 참조.",
 	])
 
@@ -692,3 +686,32 @@ class PosterView extends Control:
 		var band := Rect2(0, size.y - 24.0, size.x, 24.0)
 		draw_rect(band, Color(0, 0, 0, 0.62))
 		draw_string(f, Vector2(0, size.y - 7.0), name, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, T.GOLD)
+
+
+## v10: the combo meter, shown as the real widget at three moments of a streak
+func _page_12() -> void:
+	_lead("내가 돈을 받을 때마다 콤보가 한 칸씩 쌓여요. 라운드를 넘어 이어지고, 결투·협상·단속 중에도 계속 보여요.")
+	var CM = load("res://ui/combo_meter.gd")
+	var shots := []
+	for spec in [[[[55000, "THE RAINCHECK"]], 0, ""], [[[30000, "거래 성사"], [5000, "부패한 경관"], [20000, "결투 승리"]], 0, ""], [[], 0, "break"]]:
+		var m: Control = CM.new()
+		m.custom_minimum_size = Vector2(206, 104)
+		m.size = m.custom_minimum_size
+		for e in spec[0]:
+			m.add(int(e[0]), "%s  +%s" % [T.t(str(e[1])), T.money(int(e[0]))], true)
+		m.shown_total = float(m.total)
+		if str(spec[2]) == "break":
+			m.set_meta("help_break", true)
+		m.modulate.a = 1.0
+		shots.append(m)
+	shots[2].show_broken_static(4, T.t("결투 패배"))
+	_illus([shots[0], _arrow(), shots[1], _arrow(), shots[2]], 10)
+	_illus([
+		_chip("+1  돈을 받음 (술집 · 거래 · 결투 · 단속 · 유물 현금)", T.OK, 15),
+		_chip("끊김  돈 못 번 라운드 · 결투 패배 · 단속에 걸림", T.DANGER, 15),
+	], 10)
+	_bullets([
+		"미터의 큰 숫자는 이번 라운드 수익이에요. 라운드가 끝나면 라운드 결과 화면과 같은 숫자로 맞춰져요.",
+		"콤보는 보여주는 기록이에요. 돈 계산은 바뀌지 않아요. 3·5·7라운드 연속 수익이면 축하 연출이 나와요.",
+		"한 게임의 최고 콤보는 결과 화면과 기록에 남아요. 지난 기록을 넘으면 신기록!",
+	])

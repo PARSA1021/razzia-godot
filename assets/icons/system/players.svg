@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <!-- Players Committed Count Icon (24px monochrome silhouette) -->
+  <circle cx="9.5" cy="7.5" r="3.5" fill="#ffffff"/>
+  <path fill="#ffffff" d="M3 19.5c0-3.4 2.9-5.8 6.5-5.8s6.5 2.4 6.5 5.8V21H3v-1.5z"/>
+  <circle cx="16.5" cy="8.5" r="2.6" fill="#ffffff"/>
+  <path fill="#ffffff" d="M16.2 13.6c2.6.2 4.8 1.9 4.8 4.9V21h-3.6v-1.5c0-2.1-.6-4-1.2-5.9z"/>
+</svg>
+

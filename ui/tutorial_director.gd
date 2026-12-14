@@ -14,6 +14,7 @@ const Audio = preload("res://ui/audio.gd")
 const Portrait = preload("res://ui/portrait.gd")
 const IMM = preload("res://platform/input_mode_manager.gd")
 const Plan = preload("res://ui/tutorial_plan.gd")
+const Rec = preload("res://ui/records.gd")
 
 signal _advance
 signal finished(choice: String)        # "play" | "menu"
@@ -48,6 +49,11 @@ var _hint: Label
 var _skip_btn: Button
 var _foot: HBoxContainer
 var _choice_row: HBoxContainer
+var _block_table_accept := false
+var _last_guide_rect := Rect2()
+var _last_guide_key := ""
+var _track: LessonTrack           # three lesson badges at the top: they stamp "수료" as each round ends
+var _scene: EntranceCard          # the opening title card / the closing certificate
 
 
 func _init(p_game: Control) -> void:
@@ -65,6 +71,7 @@ func _ready() -> void:
 	guide.add_theme_stylebox_override("panel", W.deco(Color("140f0af6"), T.GOLD, Vector4(20, 14, 22, 14), _u()))
 	add_child(guide)
 	var hb := HBoxContainer.new()
+	hb.mouse_filter = Control.MOUSE_FILTER_PASS
 	hb.add_theme_constant_override("separation", int(16 * _u()))
 	guide.add_child(hb)
 	_face = Portrait.new()
@@ -75,12 +82,14 @@ func _ready() -> void:
 	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hb.add_child(_face)
 	var vb := VBoxContainer.new()
+	vb.mouse_filter = Control.MOUSE_FILTER_PASS
 	vb.add_theme_constant_override("separation", int(6 * _u()))
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(vb)
 	var top := HBoxContainer.new()
+	top.mouse_filter = Control.MOUSE_FILTER_PASS
 	top.add_theme_constant_override("separation", int(10 * _u()))
-	_name = W.label(tr("정보원 살"), int(15 * _u()), T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 800)
+	_name = W.label(tr("정보원 Sal"), int(15 * _u()), T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 800)
 	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_name)
 	_step = W.label("", int(13 * _u()), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_RIGHT, 700)
@@ -91,6 +100,7 @@ func _ready() -> void:
 	_text.custom_minimum_size = Vector2(440, 0) * _u()
 	vb.add_child(_text)
 	_foot = HBoxContainer.new()
+	_foot.mouse_filter = Control.MOUSE_FILTER_PASS
 	_foot.add_theme_constant_override("separation", int(12 * _u()))
 	_hint = W.label("", int(15 * _u()), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
 	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -103,11 +113,21 @@ func _ready() -> void:
 	_foot.add_child(_skip_btn)
 	vb.add_child(_foot)
 	_choice_row = HBoxContainer.new()
+	_choice_row.mouse_filter = Control.MOUSE_FILTER_PASS
 	_choice_row.alignment = BoxContainer.ALIGNMENT_END
 	_choice_row.add_theme_constant_override("separation", int(12 * _u()))
 	_choice_row.visible = false
 	vb.add_child(_choice_row)
 	guide.visible = false
+	# the three lessons ride in the guide's header (never over the venues Sal is talking about)
+	_track = LessonTrack.new()
+	_track.name = "LessonTrack"
+	_track.u = _u()
+	_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_track.custom_minimum_size = Vector2(3.0 * 92.0 + 2.0 * 6.0, 24.0) * _u()
+	_track.visible = false
+	top.add_child(_track)
+	top.move_child(_track, 1)
 
 
 func _u() -> float:
@@ -196,7 +216,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if mode != "talk" or get_tree().paused or not visible:
+	if get_tree().paused or not visible:
 		return
 	if InputMap.has_action("pause") and event.is_action_pressed("pause"):
 		return                     # the game opens its pause panel
@@ -206,6 +226,33 @@ func _input(event: InputEvent) -> void:
 		return
 	var adv: bool = event.is_action_pressed("ui_accept") or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A) \
 		or (event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER])
+	if mode == "choice":
+		var fo := get_viewport().gui_get_focus_owner()
+		var choice_focused: bool = fo != null and _choice_row != null and _choice_row.is_ancestor_of(fo)
+		if not choice_focused:
+			if adv and not (event is InputEventKey and event.echo):
+				get_viewport().set_input_as_handled()
+				finished.emit("play")
+				return
+			for nav in ["ui_left", "ui_right", "ui_up", "ui_down"]:
+				if event.is_action_pressed(nav):
+					for c in _choice_row.get_children():
+						if c is Button and c.visible:
+							c.grab_focus()
+					get_viewport().set_input_as_handled()
+					return
+		return
+	if mode == "do" and _block_table_accept and adv and not (event is InputEventKey and event.echo):
+		if game != null and is_instance_valid(game) and game.modal_layer.has_node("BarInfo"):
+			game.modal_layer.get_node("BarInfo").queue_free()
+			game.modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			Audio.play("panel_close")
+		else:
+			_nudge()
+		get_viewport().set_input_as_handled()
+		return
+	if mode != "talk":
+		return
 	if adv and not (event is InputEventKey and event.echo):
 		_try_advance()
 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
@@ -296,6 +343,11 @@ func _place_guide() -> void:
 			best = r
 	if best == null:
 		best = Rect2(Vector2(cx, mid[1]), Vector2(full_w, gh))
+	var key := "%s|%d|%s|%s" % [mode, _step_round, _text.text, _choice_row.visible]
+	if key == _last_guide_key and best.position.distance_to(_last_guide_rect.position) < 0.5 and best.size.distance_to(_last_guide_rect.size) < 0.5:
+		return
+	_last_guide_key = key
+	_last_guide_rect = best
 	_set_guide_width(best.size.x)
 	guide.size = Vector2(best.size.x, guide.get_combined_minimum_size().y)
 	guide.position = best.position
@@ -306,7 +358,12 @@ func _set_guide_width(w: float) -> void:
 	# a narrow box (beside a panel) drops the long labels so its minimum width really is `w`
 	_skip_btn.text = "건너뛰기" if narrow else "튜토리얼 건너뛰기"
 	_step.text = str(STEPS.get(_step_round, "")).get_slice(" ·", 0) if narrow else str(STEPS.get(_step_round, ""))
-	_name.text = "Sal" if narrow else tr("정보원 살")
+	_name.text = "Sal" if narrow else tr("정보원 Sal")
+	if _track != null:
+		# a narrow box has no room for the three lesson tags: they come back when the box is wide again
+		_track.custom_minimum_size = Vector2.ZERO if narrow else Vector2(3.0 * 92.0 + 2.0 * 6.0, 24.0) * _u()
+		_track.modulate.a = 0.0 if narrow else 1.0
+		_step.visible = narrow or not _track.visible
 	var tw := maxf(160.0, w - (92.0 + 16.0 + 46.0) * _u())
 	if not is_equal_approx(_text.custom_minimum_size.x, tw):
 		_text.custom_minimum_size = Vector2(tw, 0)
@@ -429,6 +486,8 @@ func clear_beat(id: int) -> void:
 func clear() -> void:
 	mode = ""
 	hole = Rect2()
+	_block_table_accept = false
+	_last_guide_key = ""
 	_target_fn = Callable()
 	_hint_fn = Callable()
 	guide.visible = false
@@ -473,14 +532,21 @@ func _nego_btn(needle: String) -> Button:
 	if game.nego == null or not game.nego.visible:
 		return null
 	for b in game.nego._action_box.find_children("*", "Button", true, false):
-		if needle in b.text and b.is_visible_in_tree() and not b.disabled:
+		var up: String = str(b.text).to_upper()
+		var match_roll: bool = needle == "ROLL" and ("ROLL" in up or "주사위" in b.text)
+		var match_offer: bool = needle == "MAKE OFFER" and ("MAKE OFFER" in up or "제안 전달" in b.text or "SEND OFFER" in up)
+		var match_verdict: bool = needle == "결과 확인" and ("결과 확인" in b.text or "CHECK RESULT" in up)
+		if (needle in b.text or match_roll or match_offer or match_verdict) and b.is_visible_in_tree() and not b.disabled:
 			return b
 	return null
 
 
 func _modal_btn(needle: String) -> Button:
 	for b in game.modal_layer.find_children("*", "Button", true, false):
-		if needle in b.text and b.is_visible_in_tree():
+		var up: String = str(b.text).to_upper()
+		var match_next: bool = needle == "NEXT ROUND" and ("NEXT ROUND" in up or "다음 라운드" in b.text)
+		var match_final: bool = needle == "FINAL RESULT" and ("FINAL RESULT" in up or "최종 결과" in b.text)
+		if (needle in b.text or match_next or match_final) and b.is_visible_in_tree():
 			return b
 	return null
 
@@ -503,9 +569,11 @@ func after_event(ev: Dictionary) -> void:
 	var nego_r := func(): return _r(game.nego)
 	if t == "ROUND_STARTED" and r == 1 and not done.has("intro"):
 		done["intro"] = true
+		await _entrance()
+		_track.visible = true
 		await talk("어이, 신입. 난 Sal. 이 거리 술집 여섯 곳 사정은 내가 다 알지.", Callable(), 0)
 		await talk("규칙은 하나. 판이 끝날 때 돈을 제일 많이 쥔 놈이 이긴다.", Callable(), 0)
-		await talk("세 라운드만 같이 돌자. 직접 해 보면 금방 감이 와.", Callable(), 0)
+		await talk("세 판만 같이 돌자. 내 이름 옆 세 칸이 오늘 배울 거야. 해 보면 금방 감 와.", Callable(), 0)
 		clear()
 	elif t == "MONEY_PLACED" and bool(ev.get("extra", false)) and r == 1 and not done.has("money"):
 		done["money"] = true
@@ -518,6 +586,8 @@ func after_event(ev: Dictionary) -> void:
 		Audio.play("tutorial_bell")
 		var x1 := str(ev["barId"])
 		await talk(T.t("봤지? %s엔 너 혼자였어. 그래서 %s 통째로 네 몫이야.") % [T.bar_name(x1), T.money(int(ev["amount"]))], func(): return _r(game.chips.get(Plan.ME)))
+		if game.get("combo_meter") != null and is_instance_valid(game.combo_meter):
+			await talk("돈을 받을 때마다 여기 콤보가 한 칸씩 쌓여. 라운드를 넘어 이어지고, 돈을 못 번 라운드면 끊기지.", func(): return _r(game.combo_meter) if game.combo_meter.visible else _r(game.chips.get(Plan.ME)))
 		clear()
 	elif t == "NEGOTIATION_STARTED" and r == 2 and not done.has("nego"):
 		done["nego"] = true
@@ -527,7 +597,7 @@ func after_event(ev: Dictionary) -> void:
 	elif t == "DUEL_CALLED" and r == 2 and not done.has("duelcall"):
 		done["duelcall"] = true
 		Audio.play("gavel")
-		await talk("Vito가 거절했다. 결투다. 카드 눈 + 주사위, 높은 쪽이 판돈을 다 먹는다.", nego_r, -1, "side")
+		await talk("Vito가 거절했어. 결투야. 카드 눈 + 주사위, 높은 쪽이 판돈을 다 먹어.", nego_r, -1, "side")
 		clear()
 	elif t == "MONEY_AWARDED" and str(ev["playerId"]) == Plan.ME and r == 3 and not done.has("raid"):
 		done["raid"] = true
@@ -588,6 +658,7 @@ func prompt_ready(pending: Dictionary) -> void:
 
 func prompt_done(pending: Dictionary) -> void:
 	prompt_open.erase(str(pending["type"]))
+	_block_table_accept = false
 	for v in game.hand_views:
 		if is_instance_valid(v):
 			v.locked = false
@@ -606,13 +677,17 @@ func _lock_others(cid: String) -> void:
 
 
 func _r1_select(cid: String, x: String) -> void:
+	_block_table_accept = true
 	await do(T.t("%s를 눌러 봐. 이 술집 카드가 얼마나 남았는지 보여 주지.") % T.bar_name(x), func(): return _bar(x),
-		func(): return game.modal_layer.has_node("BarInfo"),
+		func(): return game.modal_layer.has_node("BarInfo") or not prompt_open.has("SELECT_CARD"),
 		func(): return (T.t("▶  %s 버튼") % _p("venue_info")) if _pad() else "▶  술집을 누르세요")
 	await do("나온 카드, 네 손, 아직 안 나온 카드. 남은 눈이 낮을수록 네 카드가 유리해.",
 		func(): return _r(game.modal_layer.get_node_or_null("BarInfo")),
-		func(): return not game.modal_layer.has_node("BarInfo"),
+		func(): return not game.modal_layer.has_node("BarInfo") or not prompt_open.has("SELECT_CARD"),
 		func(): return "▶  %s" % T.t("B 버튼으로 닫기" if _pad() else "닫기"), -1, "side")
+	_block_table_accept = false
+	if not prompt_open.has("SELECT_CARD"):
+		return
 	await _play_card_beat(cid, T.t("이 도박꾼 카드를 %s에 내. 혼자 들어가면 그 돈은 전부 네 거야.") % T.bar_name(x))
 
 
@@ -664,13 +739,15 @@ func _watch() -> void:
 	if verdict != null and not done.has("verdict%d" % r):
 		done["verdict%d" % r] = true
 		Audio.play("tutorial_bell")
-		_run_btn_beat(verdict, "네가 이겼다. 하지만 결투는 도박이야. 거절 못 할 제안이 진짜 기술이지.", "결과 확인", "top", nego_r)
+		_run_btn_beat(verdict, "네가 이겼어. 그래도 결투는 도박이야. 상대가 거절 못 할 제안을 하는 게 진짜 실력이지.", "결과 확인", "top", nego_r)
 		return
 	var nxt := _modal_btn("NEXT ROUND")
 	if nxt == null:
 		nxt = _modal_btn("FINAL RESULT")
 	if nxt != null and not done.has("board%d" % r):
 		done["board%d" % r] = true
+		if r >= 1 and r <= Plan.ROUNDS:
+			_track.stamp(r - 1)          # the lesson of this round is done: badge stamps "수료" with a bell
 		var lines := {1: "라운드가 끝나면 장부가 정리돼. 누가 어디서 얼마 벌었는지 여기서 봐.", 2: "결투로 판돈을 통째로 챙겼군. 다음 라운드.", 3: "마지막 장부야. 넘기면 마무리하자."}
 		_run_btn_beat(nxt, str(lines.get(r, "다음 라운드로.")), "NEXT ROUND")
 
@@ -679,7 +756,7 @@ func _run_btn_beat(btn: Button, text: String, label: String, where: String = "au
 	var bid := btn.get_instance_id()          # never capture the node itself: it is freed when pressed
 	var alive := func() -> Button:
 		var o = instance_from_id(bid)
-		return o if o != null and is_instance_valid(o) and o.is_inside_tree() and not o.is_queued_for_deletion() and o.is_visible_in_tree() else null
+		return o if o != null and is_instance_valid(o) and o.is_inside_tree() and not o.is_queued_for_deletion() and o.is_visible_in_tree() and not o.disabled else null
 	if not avoid.is_valid():
 		# keep clear of the panel the button sits in (the round board), not of a full-screen dim behind it
 		var pid := 0
@@ -706,27 +783,41 @@ func should_halt(ev: Dictionary) -> bool:
 
 func finale() -> void:
 	_halted = true
+	var first := not Settings.tutorial_done
 	Settings.tutorial_done = true
 	Settings.save_settings()
+	for i in range(Plan.ROUNDS):
+		_track.stamp(i, true)
 	Audio.play("tutorial_bell")
 	await talk("이게 전부야. 혼자 먹고, 나누고, 싸우고, 단속하고.", Callable(), 4)
-	await talk("진짜 판은 머니카드가 바닥날 때까지 계속돼. 행운을 빌지, 신입.", Callable(), 4)
+	# the reward: a graduation certificate, an achievement and a little XP (once per profile)
+	var granted := Rec.grant_graduation() if first or not Rec.load_records().get("achievements", {}).has("graduate") else false
+	await _certificate(granted)
+	await talk("진짜 판은 머니카드가 바닥날 때까지 계속돼. 다음 목표는 첫 우승이야. 행운을 빌지, 신입.", Callable(), 4)
 	_offer_choice()
 
 
 func _offer_choice() -> void:
 	mode = "choice"
 	_busy = true
+	_block_table_accept = false
+	_target_fn = Callable()
+	_avoid_fn = Callable()
+	_hole_to = Rect2()
+	hole = Rect2()
 	_foot.visible = false
 	for c in _choice_row.get_children():
 		c.queue_free()
-	var play := W.button("진짜 게임 시작", "primary", int(19 * _u()), Vector2(200, 50) * _u())
+	var play := W.button("진짜 게임 시작 · 첫 우승 노리기", "primary", int(19 * _u()), Vector2(240, 50) * _u())
 	var menu := W.button("메뉴로", "secondary", int(17 * _u()), Vector2(130, 50) * _u())
 	_choice_row.add_child(menu)
 	_choice_row.add_child(play)
 	_choice_row.visible = true
+	menu.focus_neighbor_right = menu.get_path_to(play)
+	play.focus_neighbor_left = play.get_path_to(menu)
 	play.pressed.connect(func(): finished.emit("play"))
 	menu.pressed.connect(func(): finished.emit("menu"))
+	_last_guide_key = ""
 	_place_guide()
 	play.grab_focus.call_deferred()
 
@@ -738,3 +829,176 @@ func _on_skip() -> void:
 	Settings.tutorial_done = true
 	Settings.save_settings()
 	finished.emit("play")
+
+
+## ------------------------------------------------------------------ v10: entrance, lessons, certificate
+
+## The door of the card room: a title card fades up over the darkened table (about 2.4 s; a tap / A / Enter skips it).
+func _entrance() -> void:
+	_scene = EntranceCard.new()
+	_scene.u = _u()
+	_scene.kind = "entrance"
+	_scene.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_scene)
+	Audio.play("tutorial_bell")
+	await _scene.play(2.4 if not Settings.reduce_motion else 1.4)
+	_scene.queue_free()
+	_scene = null
+
+
+## The diploma: three stamped lessons, the achievement and the XP it gave.
+func _certificate(granted: bool) -> void:
+	_scene = EntranceCard.new()
+	_scene.u = _u()
+	_scene.kind = "certificate"
+	_scene.granted = granted
+	_scene.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_scene)
+	Audio.play("achieve")
+	await _scene.play(3.2 if not Settings.reduce_motion else 2.0)
+	_scene.queue_free()
+	_scene = null
+
+
+## the three lessons of the tutorial as badges; each stamps "수료" (done) when its round's ledger opens
+class LessonTrack extends Control:
+	const T = preload("res://ui/tokens.gd")
+	const Audio = preload("res://ui/audio.gd")
+	const Settings = preload("res://ui/settings.gd")
+	const LESSONS := ["혼자 먹기", "협상과 결투", "경찰 단속"]
+	var u := 1.0
+	var done := [false, false, false]
+	var pop := [0.0, 0.0, 0.0]
+
+	func stamp(i: int, quiet := false) -> void:
+		if i < 0 or i >= done.size() or done[i]:
+			return
+		done[i] = true
+		if not quiet:
+			Audio.play_pitched("stamp", 1.1, 0.0)
+			Audio.play("tutorial_bell")
+		pop[i] = 1.0
+		if not Settings.reduce_motion:
+			var tw := create_tween()
+			tw.tween_method(func(v): pop[i] = v; queue_redraw(), 1.0, 0.0, 0.45)
+		else:
+			pop[i] = 0.0
+		queue_redraw()
+
+	func _draw() -> void:
+		var bw := 92.0 * u
+		var gap := 6.0 * u
+		var f := T.font("ui", 800)
+		for i in range(3):
+			var r := Rect2(float(i) * (bw + gap), 0, bw, size.y)
+			var on: bool = done[i]
+			draw_rect(r, Color("1a130b") if not on else Color("2a1f0e"))
+			draw_rect(r, T.GOLD if on else Color(T.BRASS, 0.5), false, 2.0 if on else 1.0)
+			var txt := "%d  %s" % [i + 1, T.t(LESSONS[i])]
+			var px := int(round(12.0 * u))
+			draw_string(f, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + px * 0.36), txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, px, Color("f3ead6") if on else Color("a8957a"))
+			if on:
+				var k: float = 1.0 + 0.8 * float(pop[i])
+				draw_set_transform(r.end - Vector2(14, 6) * u, deg_to_rad(-12.0), Vector2(k, k))
+				var sp := int(round(9.0 * u))
+				var st := T.t("수료")
+				var sw := f.get_string_size(st, HORIZONTAL_ALIGNMENT_LEFT, -1, sp).x + 8.0 * u
+				var sr := Rect2(-sw * 0.5, -sp * 0.75, sw, sp * 1.5)
+				draw_rect(sr, Color(0.75, 0.15, 0.12, 0.9))
+				draw_string(f, Vector2(sr.position.x, sr.position.y + sr.size.y * 0.5 + sp * 0.36), st, HORIZONTAL_ALIGNMENT_CENTER, sr.size.x, sp, Color.WHITE)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## A full-screen card: "entrance" = the title card at the door; "certificate" = the graduation diploma.
+class EntranceCard extends Control:
+	const T = preload("res://ui/tokens.gd")
+	const Settings = preload("res://ui/settings.gd")
+	signal _done
+	var u := 1.0
+	var kind := "entrance"
+	var granted := false
+	var k := 0.0
+	var _skip := false
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	func play(secs: float) -> void:
+		var tw := create_tween()
+		tw.tween_method(func(v): k = v; queue_redraw(), 0.0, 1.0, minf(0.6, secs * 0.3))
+		tw.tween_interval(secs)
+		tw.tween_callback(func(): _done.emit())
+		await _done
+
+	func _gui_input(e: InputEvent) -> void:
+		if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
+			accept_event()
+			_finish()
+
+	func _input(e: InputEvent) -> void:
+		if e.is_action_pressed("ui_accept") or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_A):
+			get_viewport().set_input_as_handled()
+			_finish()
+
+	func _finish() -> void:
+		if _skip or k < 0.5:
+			return
+		_skip = true
+		_done.emit()
+
+	func _serif(text: String, w: int) -> Font:
+		for ch in text:
+			var c := ch.unicode_at(0)
+			if c >= 0xAC00 and c <= 0xD7A3:
+				return T.font("serif", w)
+		return T.font("poster", w)
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		draw_rect(Rect2(0, 0, w, h), Color(0.02, 0.015, 0.01, 0.88 * k))
+		var cy := h * 0.5
+		var al := k
+		if kind == "entrance":
+			var small := T.t("시카고, 1927 · 지하 카드룸")
+			var big := T.t("지하에 오신 걸 환영합니다")
+			var sub := T.t("입문 3라운드  ·  혼자 먹기 → 협상과 결투 → 경찰 단속")
+			draw_string(_serif(small, 600), Vector2(0, cy - 70.0 * u), small, HORIZONTAL_ALIGNMENT_CENTER, w, int(18 * u), Color(T.GOLD, al))
+			var half := minf(w * 0.32, 260.0 * u)
+			draw_line(Vector2(w * 0.5 - half, cy - 54.0 * u), Vector2(w * 0.5 + half, cy - 54.0 * u), Color(T.GOLD, 0.7 * al), 1.0, true)
+			draw_string(_serif(big, 800), Vector2(0, cy + 6.0 * u), big, HORIZONTAL_ALIGNMENT_CENTER, w, int(46 * u), Color(0.94, 0.89, 0.8, al))
+			draw_line(Vector2(w * 0.5 - half, cy + 26.0 * u), Vector2(w * 0.5 + half, cy + 26.0 * u), Color(T.GOLD, 0.7 * al), 1.0, true)
+			draw_string(T.font("ui", 700), Vector2(0, cy + 62.0 * u), sub, HORIZONTAL_ALIGNMENT_CENTER, w, int(17 * u), Color(0.82, 0.75, 0.6, al))
+		else:
+			var cw := minf(w * 0.7, 560.0 * u)
+			var ch := minf(h * 0.62, 330.0 * u)
+			var r := Rect2(w * 0.5 - cw * 0.5, cy - ch * 0.5 - 30.0 * u, cw, ch)
+			var sc := 0.9 + 0.1 * ease(k, 0.4)
+			draw_set_transform(r.get_center(), deg_to_rad(-1.5), Vector2(sc, sc))
+			var rr := Rect2(-r.size * 0.5, r.size)
+			draw_rect(rr, Color(0.93, 0.88, 0.76, al))
+			draw_rect(rr.grow(-8.0 * u), Color(0.55, 0.42, 0.2, al), false, 2.0)
+			draw_rect(rr.grow(-14.0 * u), Color(0.55, 0.42, 0.2, 0.6 * al), false, 1.0)
+			var ink := Color(0.18, 0.12, 0.07, al)
+			var t1 := T.t("수료증")
+			draw_string(_serif(t1, 800), Vector2(rr.position.x, rr.position.y + 64.0 * u), t1, HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, int(34 * u), ink)
+			var t2 := T.t("위 신입은 Sal과 함께 지하 카드룸 입문 3라운드를 마쳤음을 증명함")
+			draw_string(T.font("ui", 600), Vector2(rr.position.x + 24.0 * u, rr.position.y + 100.0 * u), t2, HORIZONTAL_ALIGNMENT_CENTER, rr.size.x - 48.0 * u, int(15 * u), ink)
+			var lessons := [T.t("혼자 먹기"), T.t("협상과 결투"), T.t("경찰 단속")]
+			for i in range(3):
+				var ly := rr.position.y + 140.0 * u + float(i) * 30.0 * u
+				draw_string(T.font("ui", 800), Vector2(rr.position.x + rr.size.x * 0.28, ly), "✓  " + lessons[i], HORIZONTAL_ALIGNMENT_LEFT, -1, int(18 * u), Color(0.2, 0.45, 0.22, al))
+			var rew := (T.t("업적 해금: 지하 입문  ·  +50 XP")) if granted else T.t("복습 완료")
+			draw_string(T.font("ui", 800), Vector2(rr.position.x, rr.end.y - 28.0 * u), rew, HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, int(16 * u), Color(0.55, 0.32, 0.05, al))
+			# the stamp
+			var sk := clampf((k - 0.5) * 2.0, 0.0, 1.0)
+			if sk > 0.0:
+				draw_set_transform(r.get_center() + Vector2(cw * 0.3, ch * 0.12), deg_to_rad(-14.0), Vector2.ONE * (1.0 + 0.6 * (1.0 - sk)))
+				var st := T.t("수료")
+				var sp := int(26 * u)
+				var sf := _serif(st, 800)
+				var sw := sf.get_string_size(st, HORIZONTAL_ALIGNMENT_LEFT, -1, sp).x + 26.0 * u
+				var sr := Rect2(-sw * 0.5, -sp * 0.8, sw, sp * 1.6)
+				draw_rect(sr, Color(0.72, 0.12, 0.1, 0.85 * sk), false, 4.0)
+				draw_string(sf, Vector2(sr.position.x, sr.position.y + sr.size.y * 0.5 + sp * 0.36), st, HORIZONTAL_ALIGNMENT_CENTER, sr.size.x, sp, Color(0.72, 0.12, 0.1, 0.9 * sk))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

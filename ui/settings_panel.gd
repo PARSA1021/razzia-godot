@@ -11,7 +11,6 @@ const T = preload("res://ui/tokens.gd")
 const W = preload("res://ui/widgets.gd")
 const Settings = preload("res://ui/settings.gd")
 const SoundPanel = preload("res://ui/sound_panel.gd")
-const ThemeAssets = preload("res://ui/theme_assets.gd")
 
 
 static func _row(u: float, label_text: String, ctl: Control, translate := true) -> HBoxContainer:
@@ -41,7 +40,7 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 	var labels: Array = []
 	var pages: Array = []
 
-	# --- 게임
+	# --- 게임 (심플 4줄 구성 + 선택적 세부 조정)
 	var g := _page(u)
 	if not menu:
 		var lgseg := W.segmented(["한국어", "English"], 0 if Settings.language == "ko" else 1, func(i):
@@ -56,39 +55,94 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 			if b is Button:
 				b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED     # each language names itself
 		g.add_child(_row(u, "언어", lgseg))
-	if menu:
-		g.add_child(_row(u, "연출 속도", W.segmented(["보통 (1.0x)", "빠르게 (2.0x)"], 1 if Settings.speed_name == "FAST" else 0, func(i):
-			Settings.speed_name = "FAST" if i == 1 else "NORMAL"
-			Settings.save_settings(), int(16 * u))))
-	g.add_child(_row(u, "모션 줄이기", W.segmented(["OFF", "ON  (움직임만 줄임)"], 1 if Settings.reduce_motion else 0, func(i):
-		Settings.reduce_motion = i == 1
+
+	# ① 진행 스타일 1줄 프리셋 (연출 속도 + 컷신 + 상대 결투 + 라운드 정산을 하나로 통합)
+	var style_idx := 1
+	if Settings.speed_name == "FAST" or Settings.nonstop_tempo:
+		style_idx = 2
+	elif Settings.dialogue_on:
+		style_idx = 0
+	var style_desc := W.label("", maxi(12, int(13 * u)), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+	style_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	style_desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var set_style_desc := func(idx: int) -> void:
+		if idx == 0:
+			style_desc.text = KoreanWrap.wrap_text(T.t("스토리: 캐릭터 대화와 결투 연출을 느긋하게 즐겨요."))
+		elif idx == 2:
+			style_desc.text = KoreanWrap.wrap_text(T.t("쾌속: 2배속 연출, 멈춤 없는 라운드 정산으로 빠르게 즐겨요."))
+		else:
+			style_desc.text = KoreanWrap.wrap_text(T.t("표준: 흐름을 끊는 대화 없이 카드 게임 템포로 즐겨요."))
+	set_style_desc.call(style_idx)
+
+	g.add_child(_row(u, "진행 스타일", W.segmented(["스토리", "표준 (추천)", "쾌속"], style_idx, func(i):
+		if i == 0:
+			Settings.speed_name = "NORMAL"
+			Settings.dialogue_on = true
+			Settings.dialogue_mid = true
+			Settings.ai_duel_mode = "FULL"
+			Settings.nonstop_tempo = false
+		elif i == 2:
+			Settings.speed_name = "FAST"
+			Settings.dialogue_on = false
+			Settings.dialogue_mid = false
+			Settings.ai_duel_mode = "COMPACT"
+			Settings.nonstop_tempo = true
+		else:
+			Settings.speed_name = "NORMAL"
+			Settings.dialogue_on = false
+			Settings.dialogue_mid = false
+			Settings.ai_duel_mode = "COMPACT"
+			Settings.nonstop_tempo = false
+		Settings.save_settings()
+		set_style_desc.call(i), int(15 * u))))
+	g.add_child(style_desc)
+
+	# ② 플레이 가이드 (초보자 힌트 + 처음 안내 통합)
+	var guide_on: bool = Settings.beginner_hints or Settings.coach_on
+	g.add_child(_row(u, "플레이 가이드", W.segmented(["ON", "OFF"], 0 if guide_on else 1, func(i):
+		var on: bool = int(i) == 0
+		Settings.beginner_hints = on
+		Settings.coach_on = on
 		Settings.save_settings(), int(15 * u))))
-	g.add_child(_row(u, "대화 장면", W.segmented(["전체", "핵심만", "OFF"], 2 if not Settings.dialogue_on else (0 if Settings.dialogue_mid else 1), func(i):
+
+	# ③ 편안한 화면 (모션 줄이기 + 화면 흔들림 통합)
+	g.add_child(_row(u, "편안한 화면", W.segmented(["기본", "모션 최소"], 1 if Settings.reduce_motion else 0, func(i):
+		var calm: bool = int(i) == 1
+		Settings.reduce_motion = calm
+		Settings.screen_shake = not calm
+		Settings.save_settings()
+		if tree != null:
+			tree.call_group("quality_listeners", "on_quality_changed", Settings.quality_effective), int(15 * u))))
+
+	# 세부 조정 (기본 접힘 — 원할 때만 개별 토글)
+	var adv_box := VBoxContainer.new()
+	adv_box.add_theme_constant_override("separation", int(8 * u))
+	adv_box.visible = false
+	adv_box.add_child(_row(u, "연출 속도", W.segmented(["보통 (1.0x)", "빠르게 (2.0x)"], 1 if Settings.speed_name == "FAST" else 0, func(i):
+		Settings.speed_name = "FAST" if i == 1 else "NORMAL"
+		Settings.save_settings(), int(14 * u))))
+	adv_box.add_child(_row(u, "대화 장면", W.segmented(["전체", "핵심만", "OFF"], 2 if not Settings.dialogue_on else (0 if Settings.dialogue_mid else 1), func(i):
 		Settings.dialogue_on = i != 2
 		Settings.dialogue_mid = i == 0
-		Settings.save_settings(), int(15 * u))))
-	g.add_child(_row(u, "다른 플레이어 결투", W.segmented(["축약", "크게 보기"], 0 if Settings.ai_duel_mode == "COMPACT" else 1, func(i):
+		Settings.save_settings(), int(14 * u))))
+	adv_box.add_child(_row(u, "상대 결투", W.segmented(["축약", "크게 보기"], 0 if Settings.ai_duel_mode == "COMPACT" else 1, func(i):
 		Settings.ai_duel_mode = "COMPACT" if i == 0 else "FULL"
-		Settings.save_settings(), int(15 * u))))
-	g.add_child(_row(u, "화면 흔들림", W.segmented(["ON", "OFF"], 0 if Settings.screen_shake else 1, func(i):
-		Settings.screen_shake = i == 0
-		Settings.save_settings(), int(15 * u))))
-	g.add_child(_row(u, "초보자 힌트", W.segmented(["OFF", "ON"], 1 if Settings.beginner_hints else 0, func(i):
-		Settings.beginner_hints = i == 1
-		Settings.save_settings(), int(15 * u))))
-	if menu:
-		g.add_child(_row(u, "테마", W.segmented(["누아르", "서커스"], 0 if Settings.theme == "noir" else 1, func(i):
-			Settings.theme = "noir" if i == 0 else "circus"
-			ThemeAssets.clear_cache()
-			Settings.save_settings(), int(16 * u))))
-		g.add_child(_row(u, "처음 안내", W.segmented(["ON", "OFF"], 0 if Settings.coach_on else 1, func(i):
-			Settings.coach_on = i == 0
-			Settings.save_settings(), int(16 * u))))
-	var rmh := W.label("모션 줄이기를 켜면 카드 이동·깜빡임 연출이 줄어 진행이 빨라져요. 평소엔 OFF 권장.", int(13 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
-	rmh.autowrap_mode = TextServer.AUTOWRAP_WORD
-	rmh.custom_minimum_size = Vector2(380.0 * u, 0)
-	g.add_child(rmh)
-	labels.append("게임 진행")
+		Settings.save_settings(), int(14 * u))))
+	adv_box.add_child(_row(u, "라운드 정산", W.segmented(["상세 보기", "자동 진행"], 1 if Settings.nonstop_tempo else 0, func(i):
+		Settings.nonstop_tempo = i == 1
+		Settings.save_settings(), int(14 * u))))
+	adv_box.add_child(_row(u, "호외 배너", W.segmented(["3초 자동 닫기", "수동 닫기"], 0 if Settings.headline_auto_close else 1, func(i):
+		Settings.headline_auto_close = i == 0
+		Settings.save_settings(), int(14 * u))))
+
+	var adv_toggle := W.button(T.t("세부 조정 펼치기 ▼"), "ghost", maxi(12, int(13 * u)), Vector2(0, maxf(44.0, 44.0 * u)))
+	adv_toggle.pressed.connect(func():
+		adv_box.visible = not adv_box.visible
+		adv_toggle.text = T.t("세부 조정 접기 ▲") if adv_box.visible else T.t("세부 조정 펼치기 ▼"))
+	g.add_child(adv_toggle)
+	g.add_child(adv_box)
+
+	labels.append("게임")
 	pages.append(g)
 
 	# --- 소리
@@ -101,16 +155,39 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 	var sdm: Node = tree.root.get_node_or_null("SteamDeckManager") if tree != null else null
 	if sdm != null:
 		var d := _page(u)
-		var qkeys := ["HIGH", "BALANCED", "BATTERY"]
-		d.add_child(_row(u, "성능", W.segmented(["고품질", "균형", "배터리 절약"], maxi(0, qkeys.find(Settings.quality_effective)), func(i):
-			sdm.set_quality(qkeys[i]), int(15 * u))))
-		var dkeys := ["fullscreen", "windowed"]
-		var full: bool = DisplayServer.get_name() != "headless" and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
-		d.add_child(_row(u, "화면", W.segmented(["전체 화면", "창"], 0 if full else 1, func(i):
+		# v18: "자동" (the device decides: handheld → 균형, desktop → 고품질); 40 fps only where it paces evenly
+		var qkeys: Array = ["", "HIGH", "BALANCED"]
+		var qnames: Array = ["자동", "고품질", "균형 (60)"]
+		if sdm.call("forty_fps_paces_evenly") or Settings.quality == "DECK_40":
+			qkeys.append("DECK_40")
+			qnames.append("핸드헬드 (40)")
+		qkeys.append("BATTERY")
+		qnames.append("배터리 절약")
+		d.add_child(_row(u, "성능", W.segmented(qnames, maxi(0, qkeys.find(Settings.quality)), func(i):
+			sdm.set_quality(qkeys[i]), int(14 * u))))
+		d.add_child(_row(u, "수직 동기화", W.segmented(["켜기", "끄기"], 0 if Settings.vsync else 1, func(i):
+			sdm.set_vsync(i == 0), int(14 * u))))
+		var dkeys := ["fullscreen", "borderless", "windowed"]
+		var d_idx := 2
+		if Settings.display_mode in dkeys:
+			d_idx = dkeys.find(Settings.display_mode)
+		elif DisplayServer.get_name() != "headless":
+			if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
+				d_idx = 0
+			elif DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_BORDERLESS):
+				d_idx = 1
+		d.add_child(_row(u, "화면", W.segmented(["전체 화면", "테두리 없는 창", "창"], d_idx, func(i):
 			sdm.set_display_mode(dkeys[i]), int(15 * u))))
-		var dh := W.label("배터리 절약은 30fps로 그리고, 화면이 바뀌지 않으면 다시 그리지 않습니다.", int(13 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
-		dh.autowrap_mode = TextServer.AUTOWRAP_WORD
-		dh.custom_minimum_size = Vector2(380.0 * u, 0)
+		var scale_vals := [1.0, 1.15, 1.3]
+		var s_idx := 0 if Settings.ui_scale < 1.08 else (1 if Settings.ui_scale < 1.22 else 2)
+		d.add_child(_row(u, "UI 크기", W.segmented(["100%", "115%", "130%"], s_idx, func(i):
+			Settings.ui_scale = scale_vals[i]
+			Settings.save_settings()
+			if tree != null:
+				tree.call_group("quality_listeners", "on_quality_changed", Settings.quality_effective), int(15 * u))))
+		var dh := W.label(KoreanWrap.wrap_text(T.t("자동은 기기에 맞춰 골라요. 균형(60fps)·핸드헬드(40fps)·배터리(30fps+대기 시 절전)로 발열과 배터리를 조절해요. 수직 동기화를 끄면 화면 주사율에 맞춘 상한이 걸려요.")), maxi(12, int(13 * u)), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+		dh.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		dh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		d.add_child(dh)
 		labels.append("화면")
 		pages.append(d)
@@ -122,20 +199,21 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 	for n in SaveStore.SLOTS:
 		slot_labels.append(T.t("슬롯 %d") % n)
 	var active_slot_idx: int = clampi(SaveStore.slot - 1, 0, slot_labels.size() - 1)
-	var slot_hint := W.label("", int(14 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
-	slot_hint.autowrap_mode = TextServer.AUTOWRAP_WORD
+	var slot_hint := W.label("", maxi(12, int(14 * u)), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+	slot_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	slot_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	
 	var update_slot_hint := func(sn: int) -> void:
 		var info := SaveStore.slot_info(sn)
 		if not info["exists"]:
-			slot_hint.text = T.t("슬롯 %d: 비어 있음 (새 게임 시작 시 여기에 자동 저장됩니다)") % sn
+			slot_hint.text = KoreanWrap.wrap_text(T.t("슬롯 %d: 비어 있음 (새 게임을 시작하면 여기에 저장돼요)") % sn)
 			slot_hint.add_theme_color_override("font_color", T.TEXT_DIM)
 		elif not info["ok"]:
-			slot_hint.text = T.t("슬롯 %d: 읽을 수 없는 저장 파일") % sn
+			slot_hint.text = KoreanWrap.wrap_text(T.t("슬롯 %d: 읽을 수 없는 저장 파일") % sn)
 			slot_hint.add_theme_color_override("font_color", T.DANGER)
 		else:
 			var rnd: String = T.t("마지막 라운드") if info["final"] else (T.t("라운드 %d") % int(info["round"]))
-			slot_hint.text = T.t("슬롯 %d: %d인 · %s · 진행 중") % [sn, int(info["players"]), rnd]
+			slot_hint.text = KoreanWrap.wrap_text(T.t("슬롯 %d: %d인 · %s · 진행 중") % [sn, int(info["players"]), rnd])
 			slot_hint.add_theme_color_override("font_color", T.GOLD)
 			
 	update_slot_hint.call(SaveStore.slot)
@@ -144,11 +222,12 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 		var chosen: int = i + 1
 		SaveStore.use_slot(chosen)
 		update_slot_hint.call(chosen)
-	, int(15 * u))
+	, maxi(12, int(15 * u)))
 	sm.add_child(_row(u, "저장 슬롯", slot_seg))
 	sm.add_child(slot_hint)
-	var sm_desc := W.label(T.t("게임은 활성 슬롯에 자동으로 저장됩니다. 기존 저장 파일은 안전하게 보관됩니다."), int(13 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
-	sm_desc.autowrap_mode = TextServer.AUTOWRAP_WORD
+	var sm_desc := W.label(KoreanWrap.wrap_text(T.t("게임은 사용 중인 슬롯에 자동으로 저장돼요. 기존 저장 파일은 그대로 보관돼요.")), maxi(12, int(13 * u)), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+	sm_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sm_desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sm.add_child(sm_desc)
 	labels.append("저장 관리")
 	pages.append(sm)

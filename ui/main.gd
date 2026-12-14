@@ -45,6 +45,7 @@ func _swap(n: Control) -> void:
 
 
 func show_menu() -> void:
+	ThemeAssets.warm()            # v18: decode the table's art in the background while the player is in the menu
 	var m := Menu.new()
 	m.start_requested.connect(_start_new)
 	m.continue_requested.connect(_continue)
@@ -110,6 +111,8 @@ func _new_game() -> Control:
 		var RelicManager = preload("res://engine/relic_manager.gd")
 		if RelicManager.is_relic_mode(g.state):
 			cfg["relics"] = []
+			cfg["ascension"] = int(g.state.get("ascension", 0))
+			cfg.merge(preload("res://ui/records.gd").relic_intro_flags(preload("res://ui/settings.gd").relic_all_rules or int(cfg["ascension"]) > 0), true)
 		_start_new(cfg))
 	_swap(g)
 	return g

@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/ambience_loop.ogg-130a81229ac58216dbaf6c12e68
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0
 bpm=0
 beat_count=0

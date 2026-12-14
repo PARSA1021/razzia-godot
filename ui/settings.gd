@@ -57,24 +57,30 @@ static var sfx_vol := 1.0
 static var master_vol := 1.0
 static var mute_all := false        # everything silent (M key / the master switch); the volumes themselves are kept
 static var ui_vol := 0.8           # button clicks, sliders, panels
-static var dialogue_on := true     # short character dialogue scenes at key moments (Phase 14)
+static var dialogue_on := false    # full-screen blocking cutscenes OFF by default (non-blocking rival barks run instead)
 static var coach_on := true        # first-game hints at the moments they are needed (Phase 19); off after one finished game
 static var focus_mute := true      # silence everything while the window is in the background
 ## 화면·성능 (Steam Deck 대응). "" = 자동: SteamDeckManager가 실행 환경을 보고 고릅니다.
-static var dialogue_mid := true    # mid-game scenes (big duel, raid, lead change); false = "핵심만": opening, last round, end
+static var dialogue_mid := false   # mid-game blocking cutscenes OFF by default; enable via "스토리" style
+static var seen_tips: Array = []      # one-time tips already shown (e.g. the first black-market visit)
 static var tutorial_done := false   # Sal's tutorial finished or skipped once (the first NEW GAME stops offering it)
-static var display_mode := ""      # "" 자동 | "fullscreen" | "windowed"
-static var quality := ""           # "" 자동 | "HIGH" | "BALANCED" | "BATTERY"
+static var display_mode := ""      # "" 자동 | "fullscreen" | "borderless" | "windowed"
+static var quality := ""           # "" 자동 | "HIGH" | "BALANCED" | "DECK_40" | "BATTERY"
+static var vsync := true           # v18: 수직 동기화. 끄면 프레임 상한이 대신 과열을 막아요 (SteamDeckManager.apply_quality)
 static var language := "ko"         # "ko" | "en" (ui/i18n.gd). A new player gets the system language; a test run is always "ko"
 static var player_name := ""        # the human player's name; "" = the default ("나" / "You"), see display_name()
 static var quality_effective := "HIGH"   # 실제로 적용된 프리셋 (저장하지 않음, 매니저가 채움)
 static var last_player_count := 4
-static var last_difficulty := "NORMAL"
+static var last_difficulty := "ADAPTIVE"
+static var relic_all_rules := false          # v15: skip the Syndicate Run's step-by-step introduction
 static var last_game_mode := "CLASSIC"
 static var beginner_hints := false  # 초보자 힌트: 승률·기대값·추천 버튼 노출 여부 (기본값: false)
 static var screen_shake := true     # 화면 흔들림 효과 (false = 흔들림 0)
 static var ai_duel_mode := "COMPACT" # "COMPACT" (축약) | "FULL" (크게 보기)
-static var theme := "noir"          # "noir" (기본 누아르) | "circus" (서커스)
+static var nonstop_tempo := false   # 라운드 정산 팝업을 생략하고 바로 다음 라운드/암시장으로 진행
+static var headline_auto_close := true # 이벤트 배너 3초 후 자동 닫기
+static var ui_scale := 1.0          # UI 크기 배율: 1.0 (100%) | 1.15 (115%) | 1.30 (130%)
+static var theme := "noir"          # 단일 1920s 누아르 아트 데코 테마 고정
 static var _loaded := false
 
 
@@ -89,14 +95,13 @@ static func load_settings() -> void:
 	language = "ko" if (found or is_test_run()) else I18n.system_default()
 	if found:
 		language = str(cf.get_value("general", "language", "ko"))
-		theme = str(cf.get_value("general", "theme", "noir"))
-		if not theme in ["noir", "circus"]:
-			theme = "noir"
+		theme = "noir"
 		player_name = clean_name(str(cf.get_value("general", "player_name", "")))
 		speed_name = str(cf.get_value("anim", "speed", "NORMAL"))
 		if not SPEEDS.has(speed_name):
 			speed_name = "NORMAL"
 		reduce_motion = bool(cf.get_value("anim", "reduce_motion", false))
+		relic_all_rules = bool(cf.get_value("general", "relic_all_rules", false))
 		music_on = bool(cf.get_value("audio", "music", true))
 		sfx_on = bool(cf.get_value("audio", "sfx", true))
 		music_vol = clampf(float(cf.get_value("audio", "music_vol", 1.0)), 0.0, 1.0)
@@ -105,20 +110,23 @@ static func load_settings() -> void:
 		mute_all = bool(cf.get_value("audio", "mute_all", false))
 		ui_vol = clampf(float(cf.get_value("audio", "ui_vol", 0.8)), 0.0, 1.0)
 		focus_mute = bool(cf.get_value("audio", "focus_mute", true))
-		dialogue_on = bool(cf.get_value("anim", "dialogue", true))
+		dialogue_on = bool(cf.get_value("anim", "dialogue", false))
 		coach_on = bool(cf.get_value("anim", "coach", true))
 		tutorial_done = bool(cf.get_value("anim", "tutorial_done", false))
-		dialogue_mid = bool(cf.get_value("anim", "dialogue_mid", true))
+		var st = cf.get_value("anim", "seen_tips", [])
+		seen_tips = st if st is Array else []
+		dialogue_mid = bool(cf.get_value("anim", "dialogue_mid", false))
 		display_mode = str(cf.get_value("display", "mode", ""))
-		if not display_mode in ["", "fullscreen", "windowed"]:
+		if not display_mode in ["", "fullscreen", "borderless", "windowed"]:
 			display_mode = ""
 		quality = str(cf.get_value("display", "quality", ""))
-		if not quality in ["", "HIGH", "BALANCED", "BATTERY"]:
+		if not quality in ["", "HIGH", "BALANCED", "DECK_40", "BATTERY"]:
 			quality = ""
+		vsync = bool(cf.get_value("display", "vsync", true))
 		last_player_count = clampi(int(cf.get_value("general", "last_player_count", 4)), 3, 8)
-		last_difficulty = str(cf.get_value("general", "last_difficulty", "NORMAL"))
-		if not last_difficulty in ["EASY", "NORMAL", "HARD"]:
-			last_difficulty = "NORMAL"
+		last_difficulty = str(cf.get_value("general", "last_difficulty", "ADAPTIVE"))
+		if not last_difficulty in ["ADAPTIVE", "EASY", "NORMAL", "HARD"]:
+			last_difficulty = "ADAPTIVE"
 		last_game_mode = str(cf.get_value("general", "last_game_mode", "CLASSIC"))
 		if not last_game_mode in ["CLASSIC", "RELIC"]:
 			last_game_mode = "CLASSIC"
@@ -127,6 +135,9 @@ static func load_settings() -> void:
 		ai_duel_mode = str(cf.get_value("anim", "ai_duel_mode", "COMPACT"))
 		if not ai_duel_mode in ["COMPACT", "FULL"]:
 			ai_duel_mode = "COMPACT"
+		nonstop_tempo = bool(cf.get_value("anim", "nonstop_tempo", false))
+		headline_auto_close = bool(cf.get_value("anim", "headline_auto_close", true))
+		ui_scale = clampf(float(cf.get_value("display", "ui_scale", 1.0)), 1.0, 1.3)
 	I18n.apply(language)
 
 
@@ -141,6 +152,7 @@ static func save_settings() -> void:
 	cf.set_value("general", "beginner_hints", beginner_hints)
 	cf.set_value("anim", "speed", speed_name)
 	cf.set_value("anim", "reduce_motion", reduce_motion)
+	cf.set_value("general", "relic_all_rules", relic_all_rules)
 	cf.set_value("audio", "music", music_on)
 	cf.set_value("audio", "sfx", sfx_on)
 	cf.set_value("audio", "music_vol", music_vol)
@@ -152,10 +164,15 @@ static func save_settings() -> void:
 	cf.set_value("anim", "dialogue", dialogue_on)
 	cf.set_value("anim", "coach", coach_on)
 	cf.set_value("anim", "tutorial_done", tutorial_done)
+	cf.set_value("anim", "seen_tips", seen_tips)
 	cf.set_value("anim", "dialogue_mid", dialogue_mid)
 	cf.set_value("anim", "ai_duel_mode", ai_duel_mode)
+	cf.set_value("anim", "nonstop_tempo", nonstop_tempo)
+	cf.set_value("anim", "headline_auto_close", headline_auto_close)
+	cf.set_value("display", "ui_scale", ui_scale)
 	cf.set_value("display", "mode", display_mode)
 	cf.set_value("display", "quality", quality)
+	cf.set_value("display", "vsync", vsync)
 	cf.set_value("display", "screen_shake", screen_shake)
 	cf.save(path)
 
@@ -225,3 +242,12 @@ static func set_language(code: String) -> void:
 	language = code if code in I18n.LANGS else "ko"
 	I18n.apply(language)
 	save_settings()
+
+
+## A one-time tip: true the first time it is asked for `key` (and remembers it), false ever after.
+static func first_time(key: String) -> bool:
+	if key in seen_tips:
+		return false
+	seen_tips.append(key)
+	save_settings()
+	return true

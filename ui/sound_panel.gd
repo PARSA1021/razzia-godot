@@ -123,13 +123,11 @@ static func build(u: float = 1.0, compact: bool = false) -> Control:
 			elif key == "ui":
 				Audio.play("tick"))
 		box.add_child(hb)
-	var fm := W.segmented(["창이 비활성이면 음소거", "계속 재생"], 0 if Settings.focus_mute else 1, func(i):
-		Settings.focus_mute = i == 0
-		Settings.save_settings(), int(14 * u))
-	_ko(fm)
 	if not compact:
+		var fm := W.segmented(["창이 비활성이면 음소거", "계속 재생"], 0 if Settings.focus_mute else 1, func(i):
+			Settings.focus_mute = i == 0
+			Settings.save_settings(), int(14 * u))
+		_ko(fm)
 		box.add_child(fm)
-	else:
-		fm.queue_free()
 	sync.call()
 	return box

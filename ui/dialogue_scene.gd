@@ -20,7 +20,7 @@ const ThemeAssets = preload("res://ui/theme_assets.gd")
 signal finished(skipped: bool)
 
 var lines: Array = []
-var title := ""                      # e.g. "결투 · COLIBRI · $45,000" (optional)
+var title := ""                      # e.g. "결투 · THE RAINCHECK · $45,000" (optional)
 var _i := 0
 var _chars: Array = []              # [{who, personality}] left, right
 var _faces: Array = []              # Dossier cards
@@ -330,7 +330,7 @@ func _show_line(i: int) -> void:
 
 
 func _process(d: float) -> void:
-	if Settings.reduce_motion:
+	if Settings.reduce_motion or Settings.quality_effective == "BATTERY":
 		_arrow.modulate.a = 1.0
 		return
 	_t += d

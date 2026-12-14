@@ -46,7 +46,7 @@ graph TD
 | `ROUND_START` | 현재 크루피에 지정, 7장의 머니 카드를 6개 바에 배치 (7번째 카드는 선택) | `CROUPIER_PLACE_EXTRA` |
 | `CARD_SELECTION` | 모든 플레이어가 5장 손패 중 1장을 비공개 선택 | `CHOOSE_CARD` |
 | `REVEAL` | 모든 플레이어의 선택 카드를 테이블에 동시 공개 | 엔진 내부 전이 |
-| `RESOLVING_BARS` | 1번 바(Colibri)부터 6번 바(Jazz House)까지 순차 정산 | 엔진 내부 전이 |
+| `RESOLVING_BARS` | 1번 바(The Raincheck)부터 6번 바(Smoke & Brass)까지 순차 정산 | 엔진 내부 전이 |
 | `NEGOTIATION` | 동일 바에 복수의 적격 청구자가 존재할 때 협상 제안 | `MAKE_PROPOSAL` |
 | `PROPOSAL_RESPONSE` | 제안을 받은 상대방이 수락 또는 거절 결정 | `ACCEPT_PROPOSAL` / `REJECT_PROPOSAL` |
 | `DUEL` | 제안 거절 시 6면체 주사위를 굴려 승자 판정 | `ROLL_DICE` |

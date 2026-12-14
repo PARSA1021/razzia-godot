@@ -55,13 +55,10 @@
 
 | 폰트 파일 | 서체명 | 라이선스 형태 | 상업용 판매 가능 여부 | 고지 의무 준수 상태 |
 |---|---|:---:|:---:|:---:|
-| `JosefinSans.ttf` | Josefin Sans (Title) | SIL OFL 1.1 | 가능 (무료) | `CREDITS.md` 명시 완료 |
-| `AbrilFatface.ttf` | Abril Fatface (Jackpot) | SIL OFL 1.1 | 가능 (무료) | `CREDITS.md` 명시 완료 |
 | `Pretendard-*.ttf` | Pretendard (UI / Buttons) | SIL OFL 1.1 | 가능 (무료) | `CREDITS.md` 명시 완료 |
 | `PlayfairDisplay.ttf` | Playfair Display (Money) | SIL OFL 1.1 | 가능 (무료) | `OFL-PlayfairDisplay.txt` 동봉 완료 |
 | `Lora.ttf` | Lora (Dialogue EN) | SIL OFL 1.1 | 가능 (무료) | `CREDITS.md` 명시 완료 |
 | `Hahmlet-Subset.ttf` | Hahmlet (Dialogue KR) | SIL OFL 1.1 | 가능 (무료) | `CREDITS.md` 명시 완료 |
-| `SpecialElite.ttf` | Special Elite (Stamp) | Apache 2.0 | 가능 (무료) | `CREDITS.md` 명시 완료 |
 | `StintUltraExpanded-Regular.ttf` | Stint Ultra Expanded | SIL OFL 1.1 | 가능 (무료) | `CREDITS.md` 명시 완료 |
 | `NotoSansKR.ttf` | Noto Sans KR (Fallback) | SIL OFL 1.1 | 가능 (무료) | `OFL-NotoSansKR.txt` 동봉 완료 |
 

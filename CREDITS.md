@@ -43,12 +43,10 @@ The vector icons used in this game are sourced from [game-icons.net](https://gam
 - **Vast Shadow**: Designed by Nicole Fally, licensed under the SIL Open Font License (OFL 1.1).
 - **Sancreek & Rye**: Designed by Vernon Adams & Nicole Fally, licensed under the SIL Open Font License (OFL 1.1).
 - **Satisfy**: Designed by Sideshow, licensed under the SIL Open Font License (OFL 1.1).
-- **Josefin Sans**: Designed by Santiago Orozco, licensed under the SIL Open Font License (OFL 1.1).
-- **Abril Fatface**: Designed by TypeTogether (Veronika Burian, José Scaglione), licensed under the SIL Open Font License (OFL 1.1).
-- **Pretendard**: Designed by orioncactus (Kil Hyung-jin), licensed under the SIL Open Font License (OFL 1.1).
+- **Pretendard**: Designed by orioncactus (Kil Hyung-jin), licensed under the SIL Open Font License (OFL 1.1). Shipped subset (KS X 1001 Hangul + used symbols) with the remaining Hangul in Pretendard-HangulExtra.ttf; modified copies keep the OFL.
 - **Playfair Display**: Designed by Claus Eggers Sørensen, licensed under the SIL Open Font License (OFL 1.1).
 - **Lora**: Designed by Cyreal, licensed under the SIL Open Font License (OFL 1.1).
 - **Hahmlet**: Designed by Min-Jae Lu, licensed under the SIL Open Font License (OFL 1.1).
-- **Special Elite**: Designed by Astigmatic, licensed under the Apache License 2.0.
+- **Nanum Myeongjo ExtraBold** (subset to the 2,350 KS X 1001 syllables, `NanumMyeongjo-ExtraBold-KS.ttf`): © 2010 NHN Corporation, designed by FONTRIX, licensed under the SIL Open Font License (OFL 1.1) — see `assets/fonts/OFL-NanumMyeongjo.txt`. Used for the title screen's Korean serif.
 - **Stint Ultra Expanded**: Designed by Brian J. Bonislawsky (Astigmatic), licensed under the SIL Open Font License (OFL 1.1).
 - **Noto Sans KR**: Designed by Google, licensed under the SIL Open Font License (OFL 1.1).

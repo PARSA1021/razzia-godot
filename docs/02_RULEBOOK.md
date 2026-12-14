@@ -65,12 +65,12 @@ Total money cards: 84.
 
 The original game has six bars:
 
-1. Colibri
-2. Cotton Club
-3. Havana Bar
-4. The Jungle
-5. Lincoln's
-6. Jazz House
+1. The Raincheck
+2. Scarlet Alibi
+3. Greased Palm
+4. Snitch Garden
+5. Violet Bluff
+6. Smoke & Brass
 
 Each bar has a border color.
 
@@ -434,9 +434,9 @@ For 4–6 players:
 
 For 3 players:
 
-1. Remove the Lincoln's and Jazz House bar cards.
-2. Remove all Lincoln's cards.
-3. Remove all Jazz House cards.
+1. Remove the Violet Bluff and Smoke & Brass bar cards.
+2. Remove all Violet Bluff cards.
+3. Remove all Smoke & Brass cards.
 4. Remove money cards:
    - 2 × $5,000
    - 2 × $10,000

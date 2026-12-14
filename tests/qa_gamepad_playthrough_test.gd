@@ -122,9 +122,26 @@ func _focus() -> Control:
 func _btn(from: Node, needle: String) -> Button:
 	if from == null:
 		return null
+	var aliases := {
+		"NEW GAME": ["NEW GAME", "빠른 시작", "QUICK START", "새 게임", "한 판 더", "Rematch"],
+		"MENU": ["MENU", "메인 메뉴", "Main Menu"],
+		"NEXT ROUND": ["NEXT ROUND", "다음 라운드", "Next Round"],
+		"FINAL RESULT": ["FINAL RESULT", "최종 결과", "Final Results"],
+		"게임 요약": ["게임 요약", "Game Summary"],
+	}
+	var terms: Array = aliases.get(needle, [needle])
+	if needle == "NEW GAME" and from.find_child("NewGameButton", true, false) == null:
+		var pb := from.find_child("PlayButton", true, false) as Button
+		if pb != null and pb.is_visible_in_tree():
+			return pb                     # PLAY opens the table setup; _sit_down() then presses "Take a seat"
 	for b in from.find_children("*", "Button", true, false):
-		if (needle in b.text or (needle == "NEW GAME" and (b.name == "NewGameButton" or "빠른 시작" in b.text or "QUICK START" in b.text))) and b.is_visible_in_tree() and not b.disabled:
+		if not (b.is_visible_in_tree() and not b.disabled):
+			continue
+		if needle == "NEW GAME" and b.name == "NewGameButton":
 			return b
+		for t in terms:
+			if t in b.text:
+				return b
 	return null
 
 
@@ -237,10 +254,13 @@ func _run() -> void:
 		return _finish(saved)
 	if not await _pad_to(ng, "menu NEW GAME"):
 		return _finish(saved)
+	await _sit_down_pad()
 	await _frames(40)
 	if imm != null:
 		_ok("input mode is GAMEPAD after controller presses", imm.mode_name() == "GAMEPAD", imm.mode_name())
-		_ok("button prompts read as controller buttons", imm.prompt("accept") == "A" and imm.prompt("cancel") == "B", "%s/%s" % [imm.prompt("accept"), imm.prompt("cancel")])
+		# v19: the synthetic pad has no name / USB id -> GENERIC: buttons named by position ("아래 버튼"), not keyboard keys
+		var I18n = preload("res://ui/i18n.gd")
+		_ok("button prompts read as controller buttons", imm.glyph_set() == "GENERIC" and imm.prompt("accept") == I18n.t("아래 버튼") and imm.prompt("cancel") == I18n.t("오른쪽 버튼"), "%s/%s" % [imm.prompt("accept"), imm.prompt("cancel")])
 	var game = main.current
 	_ok("A on NEW GAME starts a game", game != null and game.get("state") != null and not game.state.is_empty())
 	if game == null or game.get("state") == null or game.state.is_empty():
@@ -301,7 +321,7 @@ func _run() -> void:
 				human_nego[0] = true
 			var box = game.nego._action_box
 			var target: Button = null
-			for want in ["결과 확인", "ROLL", "MAKE OFFER", "ACCEPT", "DUEL"]:
+			for want in ["결과 확인", "Check Result", "ROLL", "주사위", "Roll the Die", "MAKE OFFER", "제안 전달", "Send Offer", "ACCEPT", "수락", "Accept", "DUEL", "결투", "Duel"]:
 				if target != null:
 					break
 				for cand in box.find_children("*", "Button", true, false):
@@ -486,3 +506,15 @@ func _finish(saved: Array = []) -> void:
 	if not fails.is_empty():
 		print("FAILED: ", fails)
 	quit(0 if fails.is_empty() else 1)
+
+
+## PLAY opens the table setup panel with focus on "Take a seat": one more A starts the game
+func _sit_down_pad() -> void:
+	for i in range(30):
+		await process_frame
+		var sit: Button = main.current.find_child("NewGameButton", true, false) if main.current != null else null
+		if sit != null and sit.is_visible_in_tree():
+			await _frames(4)
+			_ok("the table setup opens with focus on Take a seat", _focus() == sit, str(_focus().name if _focus() != null else "none"))
+			await _pad(JOY_BUTTON_A)
+			return

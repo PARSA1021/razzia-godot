@@ -17,8 +17,10 @@ func _money_card_counts_from_log() -> Dictionary:
 				count[id] = int(count.get(id, 0)) + 1
 				money[id] = int(money.get(id, 0)) + int(ev["value"])
 			"MONEY_AWARDED":
-				var id2: String = ev["barId"]
-				money[id2] = int(money.get(id2, 0)) - int(ev["amount"])
+				var id2: String = str(ev.get("barId", ""))
+				if id2 == "":
+					continue
+				money[id2] = maxi(0, int(money.get(id2, 0)) - int(ev["amount"]))
 				if int(money[id2]) <= 0:
 					count[id2] = 0
 	return count
@@ -200,7 +202,7 @@ func _show_bar_info(bar_id: String) -> void:
 	outer.add_child(head)
 	var bv: BarView = bar_views[bar_id]
 	if bv.extra_amount > 0:
-		outer.add_child(W.label(tr("이번 라운드: 딜러 %s가 추가 머니카드 +%s를 여기에 놓았습니다") % [tr(bv.extra_by), T.money(bv.extra_amount)], int(15 * u), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700))
+		outer.add_child(W.label(tr("이번 라운드 딜러(%s)가 여기에 머니카드 +%s를 얹었어요") % [tr(bv.extra_by), T.money(bv.extra_amount)], int(15 * u), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700))
 	# Phase 29: never scrolled. On a short screen the card's body is scaled to fit as one piece (FitBox)
 	var fit := W.FitBox.new()
 	fit.min_scale = 0.6
@@ -209,7 +211,7 @@ func _show_bar_info(bar_id: String) -> void:
 	vb.add_theme_constant_override("separation", int(8 * u))
 	fit.add_child(vb)
 	var total := int(cen["total_z"]) + int(cen["total_r"])
-	vb.add_child(W.label(tr("이 술집 카드는 게임 전체에 %d장 — 각 카드는 아래 칸 중 한 곳에만 셉니다") % total, int(14 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600))
+	vb.add_child(W.label(tr("이 술집 카드는 게임 전체에 %d장 — 한 장은 아래 칸 중 한 곳에만 세요") % total, int(14 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600))
 	# --- the count table: total = out + mine + left, row by row
 	var grid := GridContainer.new()
 	grid.name = "CountTable"
@@ -236,12 +238,12 @@ func _show_bar_info(bar_id: String) -> void:
 			cell.add_child(vl)
 			grid.add_child(cell)
 	vb.add_child(grid)
-	vb.add_child(W.label("남은 카드 = 아직 공개되지 않은 카드. 덱이나 다른 사람 손에 있습니다 (어느 쪽인지는 알 수 없음)", int(13 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600))
+	vb.add_child(W.label("남은 카드 = 아직 안 나온 카드. 덱이나 다른 사람 손에 있어요 (어느 쪽인지는 몰라요)", int(13 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600))
 	vb.add_child(W.rule(u, 1))
 	# --- the eyes still out there (public deduction: printed set minus what has been shown)
 	var zs: Array = cen["left_z_syms"]
 	if zs.is_empty():
-		vb.add_child(W.label("이 술집의 도박꾼 카드는 모두 나왔거나 내 손에 있습니다", int(16 * u), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700))
+		vb.add_child(W.label("이 술집 도박꾼 카드는 다 나왔거나 내 손에 있어요", int(16 * u), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700))
 	else:
 		var zrow := HBoxContainer.new()
 		zrow.add_theme_constant_override("separation", int(6 * u))
@@ -271,7 +273,7 @@ func _show_bar_info(bar_id: String) -> void:
 		mine_txt += " · ".join(parts)
 	vb.add_child(W.label(mine_txt, int(16 * u), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700))
 	if _reshuffles > 0:
-		var rl := W.label(tr("덱을 %d번 다시 섞었습니다. 섞을 때 버린 카드가 덱으로 돌아가므로, 그 전에 나온 카드도 다시 '남은 카드'로 셉니다.") % _reshuffles, int(13 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
+		var rl := W.label(tr("덱을 %d번 다시 섞었어요. 섞을 때 버린 카드가 덱으로 돌아가니, 그 전에 나온 카드도 다시 '남은 카드'로 세요.") % _reshuffles, int(13 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
 		rl.autowrap_mode = TextServer.AUTOWRAP_WORD
 		rl.custom_minimum_size = Vector2(440.0 * u, 0)
 		vb.add_child(rl)
@@ -279,7 +281,7 @@ func _show_bar_info(bar_id: String) -> void:
 	var hist := _venue_history(bar_id)
 	vb.add_child(W.rule(u, 1))
 	if hist.is_empty():
-		vb.add_child(W.label("이번 게임에서 아직 아무도 이 술집 카드를 내지 않았습니다", int(14 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600))
+		vb.add_child(W.label("이번 게임에서 아직 아무도 이 술집 카드를 내지 않았어요", int(14 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600))
 	else:
 		vb.add_child(W.label("이번 게임에서 이 술집에 낸 카드 (공개된 것)", int(14 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600))
 		for h in hist:

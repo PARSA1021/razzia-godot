@@ -77,7 +77,7 @@ func _capture_gallery(theme_name: String, out_path: String) -> void:
 	l1.add_theme_color_override("font_color", Color("e6c280"))
 	canvas.add_child(l1)
 
-	# 2) Gambler Card (Colibri)
+	# 2) Gambler Card (The Raincheck)
 	var cv_gambler = CardView.new()
 	cv_gambler.card = {"barId": "COLIBRI", "type": "ZOCKER", "dieSymbol": 5}
 	cv_gambler.size = Vector2(210, 290)

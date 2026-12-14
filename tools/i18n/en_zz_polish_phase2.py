@@ -1,0 +1,60 @@
+# -*- coding: utf-8 -*-
+# v14 Phase 2: heat ladder, boss promise, contraband, recommended table sizes
+T = {
+    "라이벌의 협상이 날카로워져요": "Rivals bargain like experts",
+    "암시장 진열이 3칸으로 줄어요": "The Black Market shows only 3 relics",
+    "보스 결투 점수 +1 · 반칙 위력 ×1.5": "Boss duel score +1 · tricks ×1.5",
+    "라이벌 전원이 고수처럼 판단해요": "Every rival thinks like an expert",
+    "보스 결투 점수 +2 · 반칙 위력 ×2": "Boss duel score +2 · tricks ×2",
+    "유물 결투 보너스 합계 최대 +3": "Relic duel bonuses: +3 max in total",
+    "이번 라운드 공작 완료": "One job per round: done",
+    "[보스 예고] %s 님이 반드시 %s에 와요 · 결투나 단속으로 꺾으면 +%s, 다음 라운드 반칙 차단": "[Boss] %s WILL be at %s · beat them in a duel or raid for +%s and no cheating next round",
+    "권장": "Best",
+    "파티": "Party",
+    "술집 4곳 · 권장 인원 · 한 수 한 수가 결과를 크게 바꾸는 테이블": "4 venues · recommended · every move swings the game",
+    "술집 6곳 · 권장 인원 · 눈치싸움과 결투가 균형 잡힌 정통 테이블": "6 venues · recommended · mind games and duels in balance",
+    "술집 6곳 · 파티 테이블 · 사람이 많아 결과에 운의 비중이 커요": "6 venues · party table · with this many players, luck weighs more",
+}
+T.update({
+    "자세히 보기  ▼": "More detail  ▼",
+    "입문 1판째 · 유물만 · 다음 판에 호외가 열려요": "Intro run 1 · relics only · Extras open next run",
+    "입문 2판째 · 유물과 호외 · 다음 판에 보스가 와요": "Intro run 2 · relics and Extras · the boss arrives next run",
+    "모든 규칙 켜짐 ✓": "All rules on ✓",
+    "모든 규칙으로 시작": "Start with all rules",
+    "라이벌 성향 · 최근 4라운드 공개 기록 · 아이콘 = 지난 판 행선지": "Rival habits · last 4 rounds, public · icon = where they went last round",
+})
+T.update({
+    "이 기기에만 저장되는 익명 플레이 기록이에요. 이름 없이 판별 숫자만 남고, 어디로도 보내지 않아요.": "An anonymous play log kept on this device only: numbers per game, no names, never sent anywhere.",
+    "한 번 더 누르면 지워요": "Press again to delete",
+    "플레이 기록 %d판 · 지우기": "Play log: %d games · delete",
+})
+
+# v18 (optimization phase 2): frame settings
+T.update({
+    "자동": "Auto",
+    "수직 동기화": "VSync",
+    "켜기": "On",
+    "끄기": "Off",
+    "자동은 기기에 맞춰 골라요. 균형(60fps)·핸드헬드(40fps)·배터리(30fps+대기 시 절전)로 발열과 배터리를 조절해요. 수직 동기화를 끄면 화면 주사율에 맞춘 상한이 걸려요.":
+        "Auto picks for your device. Balanced (60 fps), Handheld (40 fps) and Battery (30 fps + idle sleep) trade smoothness for heat and battery. With VSync off, the frame rate is capped at your screen's refresh rate.",
+})
+
+# v19 (optimization phase 3): input prompts
+T.update({
+    "아래 버튼": "Bottom button",
+    "오른쪽 버튼": "Right button",
+    "왼쪽 버튼": "Left button",
+    "위 버튼": "Top button",
+    "시작 버튼": "Start button",
+    "선택 버튼": "Select button",
+    "왼쪽·오른쪽 어깨 버튼": "Left / right shoulder",
+    "왼쪽 트리거": "Left trigger",
+    "방향 버튼": "D-pad",
+    "오른쪽 스틱": "Right stick",
+    "마우스 휠": "Mouse wheel",
+    "탭 누르기": "Tap a tab",
+    "누르고 있기": "Press and hold",
+    "끌어서 넘기기": "Drag to scroll",
+    "만들기": "Create",
+    "슬라이더 · %s ±$5,000 · [Enter] 확정": "Slider · %s ±$5,000 · [Enter] to confirm",
+})

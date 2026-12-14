@@ -34,19 +34,13 @@ func _build_ui() -> void:
 		disp["ready"][p["id"]] = false
 	disp["deck"] = 84 if int(state["playerCount"]) >= 4 else 72
 
-	# felt table cloth (behind everything; z -1 so the tray band / table outline drawn by this node stay on top)
-	felt = ColorRect.new()
-	felt.color = Color.WHITE
-	felt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	felt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if theme == null:
+		theme = T.app_theme()
+	# felt table cloth (behind everything; z -1 so the stage backdrop drawn by this node stays on top)
+	felt = FeltTable.new()
 	felt.z_index = -1
-	var fm := ShaderMaterial.new()
-	fm.shader = load(FELT_STATIC if Settings.quality_effective == "BATTERY" else FELT_ANIMATED)
-	fm.set_shader_parameter("animated", 0.0 if Settings.reduce_motion else 1.0)
-	felt.material = fm
 	add_child(felt)
 	felt_state = ""
-	felt_amount = 0.0
 
 	# bars
 	for id in bar_order:
@@ -57,29 +51,36 @@ func _build_ui() -> void:
 		add_child(bv)
 		bar_views[id] = bv
 
-	# strip (face-down cards before the reveal) + narration
-	now_label = W.label("", 20, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
+	# Clear guidance prompt line above the center stage (separated from the PLAY button!)
+	now_label = W.label("", 15, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
 	now_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	now_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	# the line sits straight on the felt now: a dark outline keeps it readable without a panel
-	now_label.add_theme_color_override("font_outline_color", Color(0.02, 0.05, 0.03, 0.95))
-	now_label.add_theme_constant_override("outline_size", 5)
+	now_label.visible = true
 	add_child(now_label)
 
-	# hand tray
-	confirm_btn = W.button("PLAY CARD", "primary", 22, Vector2(260, 46))
+	# hand tray: explicit PLAY button (active gold when a card is selected, flat slate gray when disabled)
+	confirm_btn = W.button("PLAY", "primary", 22, Vector2(170, 56))
 	confirm_btn.set_meta("no_auto_focus", true)
 	confirm_btn.disabled = true
 	confirm_btn.pressed.connect(_on_confirm)
 	add_child(confirm_btn)
-	skip_btn = W.button("SKIP ▶▶", "secondary", 14, Vector2(100, 34))
+	skip_btn = W.button(tr("건너뛰기") + " ▶▶", "secondary", 13, Vector2(108, 44))
 	skip_btn.set_meta("no_auto_focus", true)
 	skip_btn.pressed.connect(func(): skip = true)
 	skip_btn.visible = false
 	add_child(skip_btn)
 
 	# HUD
-	exit_btn = W.button("⎋", "secondary", 22, Vector2(46, 46))
+	exit_btn = W.button("⎋", "secondary", 22, Vector2(38, 38))
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var orig_sb := exit_btn.get_theme_stylebox(st)
+		if orig_sb is StyleBoxFlat:
+			var cp := (orig_sb as StyleBoxFlat).duplicate() as StyleBoxFlat
+			cp.content_margin_left = 4.0
+			cp.content_margin_right = 4.0
+			cp.content_margin_top = 2.0
+			cp.content_margin_bottom = 2.0
+			exit_btn.add_theme_stylebox_override(st, cp)
 	exit_btn.set_meta("no_auto_focus", true)
 	exit_btn.pressed.connect(_on_exit_pressed)
 	add_child(exit_btn)
@@ -92,15 +93,15 @@ func _build_ui() -> void:
 	pile.count = int(disp["deck"])
 	add_child(pile)
 	stat_round = W.StatView.new()
-	stat_round.title = "ROUND"
-	stat_round.value = "00"
+	stat_round.title = tr("라운드")
+	stat_round.value = "0"
 	add_child(stat_round)
 	stat_table = W.StatView.new()
-	stat_table.title = "ON THE TABLE"
-	stat_table.short_title = "TABLE"
+	stat_table.title = tr("테이블 판돈")
+	stat_table.short_title = tr("판돈")
 	stat_table.value = "$0"
 	add_child(stat_table)
-	final_badge = W.label("FINAL ROUND", 14, Color("1a120e"), "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	final_badge = W.label(tr("최종 라운드"), 14, Color("1a120e"), "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
 	final_badge.add_theme_stylebox_override("normal", W.sb(T.GOLD, Color(0, 0, 0, 0), 0, 9, Vector4(12, 3, 12, 3)))
 	final_badge.visible = false
 	add_child(final_badge)
@@ -141,7 +142,7 @@ func _build_ui() -> void:
 	modal_layer = Control.new()
 	modal_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	modal_layer.z_index = 46
+	modal_layer.z_index = 60
 	add_child(modal_layer)
 	# 마지막 모달이 어떤 경로로 사라지든(닫기 버튼·B·직접 해제) 빈 레이어가 탁자 입력을 막지 않게
 	modal_layer.child_exiting_tree.connect(func(_n):
@@ -152,10 +153,29 @@ func _build_ui() -> void:
 	fx_layer.name = "FxLayer"          # cards and money in flight: moving, never something to read at rest (text audit skips it)
 	fx_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fx_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast_mgr = ToastManager.new()
+	toast_mgr.name = "ToastManager"
+	add_child(toast_mgr)
+	if OS.is_debug_build():
+		_overflow_checker = OverflowChecker.new()
+		_overflow_checker.name = "OverflowChecker"
+		add_child(_overflow_checker)
 	fx_layer.z_index = 30
 	add_child(fx_layer)
-	toast_label = W.label("", 18, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
-	toast_label.add_theme_stylebox_override("normal", W.sb(Color("1a1208ee"), T.BRASS, 1, 10, Vector4(16, 8, 16, 8)))
+	combo_meter = ComboMeter.new()
+	combo_meter.name = "ComboMeter"     # my round take: payouts and relic procs chain into a combo (ui/combo_meter.gd)
+	combo_meter.z_index = 50          # above the dim wash (40) and the negotiation / duel panel (45), under modals (60)
+	add_child(combo_meter)
+	toast_label = W.label("", 18, Color("fff8e8"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	toast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var t_sb := W.sb(Color("110d09ec"), T.GOLD, 2, 12, Vector4(22, 8, 22, 8))
+	t_sb.shadow_color = Color(0, 0, 0, 0.65)
+	t_sb.shadow_size = 10
+	toast_label.add_theme_stylebox_override("normal", t_sb)
+	toast_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.88))
+	toast_label.add_theme_constant_override("outline_size", 2)
 	toast_label.visible = false
 	add_child(toast_label)
 	_built = true
@@ -170,6 +190,11 @@ func _make_chip(pid: String, is_me: bool) -> Control:
 		for pl in state.get("players", []):
 			if pl["id"] == pid and pl.get("personality") != null and not pl.get("isHuman", false):
 				c.personality = str(pl["personality"])
+		var pinfo := Characters.info(c.personality)
+		var tell := Characters.tell_for(c.player_name, c.personality)
+		var plbl := str(pinfo.get("label", ""))
+		if tell != "":
+			c.tooltip_text = ("%s · %s\n%s: %s" % [c.player_name, plbl, tr("성향"), tell]) if plbl != "" else ("%s\n%s: %s" % [c.player_name, tr("성향"), tell])
 	chips[pid] = c
 	c.set_money(0)
 	return c
@@ -179,27 +204,39 @@ func _make_chip(pid: String, is_me: bool) -> Control:
 func on_quality_changed(preset: String) -> void:
 	if felt == null or not is_instance_valid(felt):
 		return
-	var m := felt.material as ShaderMaterial
-	var want: String = FELT_STATIC if preset == "BATTERY" else FELT_ANIMATED
-	if m != null and m.shader != null and m.shader.resource_path != want:
-		m.shader = load(want)
+	felt.apply_preset(preset)
+
+
+func _default_felt_state() -> String:
+	if bool(disp.get("final", false)):
+		return "final"
+	var ahl = state.get("activeHeadline", null)
+	if ahl is Dictionary:
+		var hid: String = str(ahl.get("id", ""))
+		if hid == "BLACKOUT_REVERSE":
+			return "blackout"
+		elif hid == "PROHIBITION_CRACKDOWN":
+			return "crackdown"
+		elif hid == "JAZZ_GALA" or hid == "HIGH_STAKES_NIGHT":
+			return "gala"
+	return ""
 
 
 func _set_felt(state_name: String) -> void:
-	if felt == null or not is_instance_valid(felt) or state_name == felt_state:
+	var target_name := _default_felt_state() if state_name == "" else state_name
+	if felt == null or not is_instance_valid(felt) or target_name == felt_state:
 		return
-	felt_state = state_name
-	var m := felt.material as ShaderMaterial
-	if state_name != "":
-		m.set_shader_parameter("tint", FELT_TINTS[state_name])
-	var to := 0.0 if state_name == "" else (0.5 if state_name == "razzia" else 0.38)
-	if skip or Settings.reduce_motion:
-		felt_amount = to
-		m.set_shader_parameter("tint_amount", to)
-		return
-	var from: float = felt_amount
-	var tw := create_tween()
-	tw.tween_method(func(v: float): felt_amount = v; m.set_shader_parameter("tint_amount", v), from, to, 0.5)
+	felt_state = target_name
+	var to := 0.0
+	if target_name == "razzia":
+		to = 0.50
+	elif target_name in ["nego", "end"]:
+		to = 0.38
+	elif target_name in ["final", "blackout", "crackdown", "gala"]:
+		to = 0.28
+	var target_color: Color = FELT_TINTS.get(target_name, Color.BLACK)
+	var dur := 0.0 if (skip or Settings.reduce_motion) else 0.5
+	felt.set_state(target_color, to, dur)
 
 
 func _draw() -> void:
@@ -208,19 +245,14 @@ func _draw() -> void:
 		var top := Color("0f1914")
 		var bot := Color("07090a")
 		draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, 0), r.end, Vector2(0, r.end.y)]), PackedColorArray([top, top, bot, bot]))
-	# Speakeasy table atmosphere: refined double brass hairline rail with Art Deco corner ornaments
-	if size.x > 100.0 and size.y > 100.0:
-		var inset := 8.0 * u
-		var tr := Rect2(inset, inset, size.x - 2.0 * inset, size.y - 2.0 * inset)
-		# Outer brass rail hairline
-		draw_rect(tr, Color(T.BRASS, 0.35), false, maxf(1.0, 1.5 * u))
-		# Inner subtle gold hairline
-		var tr2 := tr.grow(-4.0 * u)
-		draw_rect(tr2, Color(T.GOLD, 0.20), false, maxf(1.0, 1.0 * u))
-		# Deco corner diamonds
-		var s := 3.5 * u
-		for pt in [tr.position + Vector2(10 * u, 10 * u), Vector2(tr.end.x - 10 * u, tr.position.y + 10 * u), Vector2(tr.position.x + 10 * u, tr.end.y - 10 * u), tr.end - Vector2(10 * u, 10 * u)]:
-			draw_polygon(PackedVector2Array([pt + Vector2(0, -s), pt + Vector2(s, 0), pt + Vector2(0, s), pt + Vector2(-s, 0)]), PackedColorArray([Color(T.GOLD, 0.45)]))
+	# Center Table Stage backdrop: frames the active turn stage (submitted cards, raids, payouts) + adjacent deck
+	if _table_rect.size.x > 40.0 and _table_rect.size.y > 40.0:
+		var stage_sb := W.sb(Color(0.03, 0.06, 0.04, 0.34), Color(T.FRAME_MUTED, 0.55), 1, 10, Vector4.ZERO)
+		stage_sb.draw(get_canvas_item(), _table_rect)
+	# Subtle guidance backdrop behind prompt line only when prompt text is active
+	if now_label != null and now_label.visible and now_label.text.strip_edges() != "":
+		var nr := Rect2(now_label.position - Vector2(6.0, 2.0), now_label.size + Vector2(12.0, 4.0))
+		W.sb(Color(0.04, 0.05, 0.04, 0.58), Color(T.FRAME_MUTED, 0.55), 1, 6, Vector4.ZERO).draw(get_canvas_item(), nr)
 
 
 func _relayout() -> void:
@@ -244,6 +276,11 @@ func _relayout() -> void:
 	for pl in state.get("players", []):
 		if not pl.get("isHuman", false) and pl.get("personality") != null:
 			nego.personalities[pl["id"]] = pl["personality"]
+	nego.state_relics = state.get("relics", {}) if (state.get("relics", null) is Dictionary) else {}
+	var active_hl = state.get("activeHeadline", null)
+	nego.state_headline_id = str(active_hl.get("id", "")) if (active_hl is Dictionary) else ""
+	nego.state_blood_pact = state.get("bloodPactStacks", {}) if (state.get("bloodPactStacks", null) is Dictionary) else {}
+	nego.state_boss = state.get("boss", {}) if (state.get("boss", null) is Dictionary) else {}
 	nego.setup(names, human_id, u, minf(W_ - 2.0 * m, (560.0 if landscape else 720.0) * u))
 	nego.dock_limit_y = _grid_bottom + 8.0 * u
 	nego.landscape = landscape
@@ -251,7 +288,16 @@ func _relayout() -> void:
 	nego.dock_x1 = _land_x1
 	nego.wide_width = minf(_land_x1 - _land_x0, 760.0 * u)
 	nego._queue_fit()
-	now_label.add_theme_font_size_override("font_size", int(round((20.0 if landscape else 22.0) * u)))
+	now_label.add_theme_font_size_override("font_size", int(round(maxf(T.MIN_SCREEN_PX, (14.5 if landscape else 16.0) * u))))
+	if combo_meter != null and is_instance_valid(combo_meter) and me_chip != null:
+		combo_meter.u = u
+		var cm_sz: Vector2 = Vector2(maxf(me_chip.size.x, 180.0 * u), 104.0 * u)
+		var cm_pos: Vector2 = me_chip.position + Vector2(me_chip.size.x - cm_sz.x, -cm_sz.y - 14.0 * u)
+		combo_meter.position = Vector2(clampf(cm_pos.x, m, W_ - m - cm_sz.x), maxf(m, cm_pos.y))
+		# landscape: the meter sits in the free left column, so it can stay above the negotiation / duel panel (z 45).
+		# portrait: that panel fills the width and its buttons would sit under the meter, so the meter stays below it.
+		combo_meter.z_index = 50 if landscape else 31
+		combo_meter.size = cm_sz
 	_layout_hand()
 	_layout_opp()          # before the strip: in the phone layout the played cards sit next to the rail chips
 	_layout_strip()
@@ -279,73 +325,89 @@ func _layout_landscape(W_: float, H: float, m: float) -> void:
 	var rail_w := 188.0 * u * (1.12 if compact else 1.0)
 	var rx := cx0 + m
 	var ry := 10.0 * u
-	var bh := 38.0 * u
+	var bh := maxf(44.0, 44.0 * u)
 	var gap_x := 8.0 * u
 	var gap_y := 8.0 * u
 	exit_btn.custom_minimum_size = Vector2(bh, bh)
-	_place(exit_btn, Vector2(rx, ry), Vector2(bh, bh))
-	_place(stat_round, Vector2(rx + bh + gap_x, ry), Vector2(rail_w - bh - gap_x, bh))
+	var exit_w := maxf(bh, exit_btn.get_combined_minimum_size().x)
+	_place(exit_btn, Vector2(rx, ry), Vector2(exit_w, bh))
+	_place(stat_round, Vector2(rx + exit_w + gap_x, ry), Vector2(maxf(40.0 * u, rail_w - exit_w - gap_x), bh))
 	ry += bh + gap_y
-	stat_deck.visible = false                    # the deck is a real pile of cards in the table area (landscape)
+	stat_deck.visible = false                    # the deck is a real pile of cards integrated right beside the center stage
 	pile.visible = true
-	var table_h := 38.0 * u
+	var table_h := maxf(40.0, 40.0 * u)
 	_place(stat_table, Vector2(rx, ry), Vector2(rail_w, table_h))
 	ry += table_h + 10.0 * u
 	opp_rail_pos = Vector2(rx, ry)
 	opp_rail_w = rail_w
 	var me_h := 58.0 * u * _chip_k
-	if relic_tray != null and is_instance_valid(relic_tray):
-		_place(relic_tray, Vector2(rx, H - 12.0 * u - me_h - 28.0 * u), Vector2(rail_w, 24.0 * u))
 	_place(me_chip, Vector2(rx, H - 12.0 * u - me_h), Vector2(rail_w, me_h))
 	final_badge.position = Vector2(rx + rail_w - 110.0 * u, 10.0 * u + bh - 6.0 * u)
 	opp_btn.visible = false
 
 	var played_w := (46.0 * u * _chip_k / 1.38 + 14.0 * u) if compact else 0.0     # the face-down card column beside the rail
-	var bx0 := rx + rail_w + 16.0 * u + played_w
+	var bx0 := rx + rail_w + 22.0 * u + played_w
 	var bw := cx0 + cw_max - m - bx0
+	var has_tray := relic_tray != null and is_instance_valid(relic_tray) and relic_tray.visible
+	if relic_tray != null and is_instance_valid(relic_tray):
+		_place(relic_tray, Vector2(bx0, 10.0 * u), Vector2(bw, 32.0 * u))
+		_update_relic_tray()
+	if toast_mgr != null and is_instance_valid(toast_mgr):
+		var tm_w := minf(bw - 24.0 * u, 520.0 * u)
+		var tm_y := (44.0 * u) if has_tray else (10.0 * u)
+		_place(toast_mgr, Vector2(bx0 + (bw - tm_w) * 0.5, tm_y), Vector2(tm_w, 0.0))
 	var pad := 12.0 * u
 	var hand_h := clampf(H * 0.29, 136.0 * u, 280.0)
 	if compact:
 		hand_h = clampf(H * 0.41, 136.0 * u, 340.0)
 	hand_h = maxf(hand_h, 136.0 * u)
 	var hand_w := hand_h / 1.385
+	var hand_n := maxi(5, hand_views.size())
 	var hand_gap := 12.0 * u
-	var hand_total := 5.0 * hand_w + 4.0 * hand_gap
-	# the button is as wide as its longest label needs (PICK A CARD...), so shrinking the row never pushes it off the screen
-	var btn_w := maxf(190.0 * u, _confirm_text_w() + 36.0 * u)
+	var hand_total := float(hand_n) * hand_w + float(hand_n - 1) * hand_gap
+	# Explicit PLAY button: compact, high-contrast, >= 44px touch target right beside the hand
+	var btn_w := maxf(168.0 * u, _confirm_text_w() + 44.0 * u)
 	var btn_gap := 18.0 * u
-	if hand_total + btn_gap + btn_w > bw:
-		# the hand gives way; the button keeps the room its label needs
-		var f := maxf(0.4, (bw - btn_gap - btn_w) / hand_total)
-		hand_h *= f
-		hand_w *= f
-		hand_gap *= f
-		hand_total *= f
+	var avail_hand_w := maxf(180.0, bw - btn_gap - btn_w)
+	if hand_total > avail_hand_w:
+		# First tighten card spacing (overlap) before shrinking cards so large hands never hit PLAY or exit viewport
+		var overlap_gap := (avail_hand_w - float(hand_n) * hand_w) / float(maxi(1, hand_n - 1))
+		if overlap_gap >= -hand_w * 0.35:
+			hand_gap = overlap_gap
+			hand_total = avail_hand_w
+		else:
+			var f := maxf(0.45, avail_hand_w / hand_total)
+			hand_h *= f
+			hand_w *= f
+			hand_gap *= f
+			hand_total = avail_hand_w
 	var group_w := hand_total + btn_gap + btn_w
 	var gx := bx0 + (bw - group_w) / 2.0
 	# bottom safe area: the fan dips (outer cards) and rotates, so keep the whole fan inside the screen
 	var hand_y := H - pad - hand_h - (10.0 * u + hand_h * 0.05) - 4.0 * u
-	var now_y := hand_y - 58.0 * u          # clear of the lifted / focused card ring (up to ~29u above the hand)
-	# submission row: big enough to read "who has played" at a glance (was a fixed 46x64 strip)
-	var strip_h := clampf(H * 0.19, 100.0 * u, 190.0 * u)
+	var now_h := maxf(26.0, 26.0 * u)
+	var now_y := hand_y - 34.0 * u - now_h          # clear of the lifted / focused card ring
+	# Center Table Stage: holds submitted cards, raid outcomes, and adjacent deck pile
+	var strip_h := clampf(H * 0.15, 84.0 * u, 136.0 * u)
 	var strip_card_h := strip_h - 14.0 * u
-	var strip_y := now_y - strip_h - 4.0 * u
+	var strip_y := now_y - strip_h - 8.0 * u
 	if compact:
 		strip_h = 0.0
 		strip_y = now_y
-	var y0 := 12.0 * u
-	# the PLAY button sits right beside the hand (short thumb / stick travel); it is the only big button on the board
-	confirm_btn.custom_minimum_size = Vector2(btn_w, 68.0 * u)
-	_place(confirm_btn, Vector2(gx + hand_total + btn_gap, hand_y + hand_h * 0.5 - 34.0 * u), Vector2(btn_w, 68.0 * u))
-	_place(now_label, Vector2(bx0, now_y), Vector2(bw - 110.0 * u, 26.0 * u))
-	skip_btn.custom_minimum_size = Vector2(100.0 * u, 30.0 * u)
-	_place(skip_btn, Vector2(bx0 + bw - 100.0 * u, now_y - 2.0 * u), Vector2(100.0 * u, 30.0 * u))
+	var y0 := 48.0 * u if has_tray else 16.0 * u
+	var confirm_h := maxf(54.0, 62.0 * u)
+	confirm_btn.custom_minimum_size = Vector2(btn_w, confirm_h)
+	_place(confirm_btn, Vector2(gx + hand_total + btn_gap, hand_y + hand_h * 0.5 - confirm_h * 0.5), Vector2(btn_w, confirm_h))
+	var skip_h := maxf(44.0, 44.0 * u)
+	skip_btn.custom_minimum_size = Vector2(maxf(100.0, 100.0 * u), skip_h)
+	_place(skip_btn, Vector2(bx0 + bw - skip_btn.custom_minimum_size.x, now_y + (now_h - skip_h) * 0.5), skip_btn.custom_minimum_size)
+	_place(now_label, Vector2(bx0 + 6.0 * u, now_y), Vector2(bw - skip_btn.custom_minimum_size.x - 18.0 * u, now_h))
 
-	# venues: width-limited, then as tall as the free height allows (the posters are portrait)
-	var avail := strip_y - 16.0 * u - y0
+	# venues: generous spacing between plaques so the table feels open and uncrowded
+	var avail := strip_y - 20.0 * u - y0
 	var n := bar_order.size()
-	var gap_b := 12.0 * u
-	var venue_w := minf((bw - (n - 1) * gap_b) / float(n), 200.0 * u)
+	var gap_b := 16.0 * u
+	var venue_w := minf((bw - (n - 1) * gap_b) / float(n), 196.0 * u)
 	# Layout B ("card-centred"): no reserved landing zone under the posters. Played cards land ON the lower part of the
 	# poster (BarView.mini_rects), so every pixel under the venues goes to the submission row and the hand.
 	var venue_h := clampf(avail, venue_w * 1.25, venue_w * 1.85)
@@ -374,6 +436,7 @@ func _layout_landscape(W_: float, H: float, m: float) -> void:
 	_tray_rect = Rect2(bx0 - 10.0 * u, now_y - 6.0 * u, bw + 20.0 * u, H - (now_y - 6.0 * u))
 	_set_hand_metrics(hand_w, hand_h, hand_y, hand_total, hand_gap, gx)
 	if compact:
+		_table_rect = Rect2()
 		# the deck sits above the PLAY button; the played cards go beside the rail chips (see _layout_strip)
 		var ph2 := clampf(hand_h * 0.5, 60.0 * u, 140.0 * u)
 		pile.size = Vector2(ph2 / 1.3135, ph2)
@@ -381,17 +444,26 @@ func _layout_landscape(W_: float, H: float, m: float) -> void:
 		var ch := 46.0 * u * _chip_k
 		_strip_metrics = {"card": Vector2(ch / 1.38, ch), "rail": true, "x": rx + rail_w + 8.0 * u}
 		return
-	var pile_h := strip_h * 0.9
-	pile.size = Vector2(pile_h / 1.3135, pile_h)   # card face keeps the 1:1.38 ratio after the 5 stack offsets
-	pile.position = Vector2(bx0 + bw - pile.size.x, strip_y + (strip_h - pile.size.y) / 2.0)
-	_set_strip_metrics(Vector2(strip_card_h / 1.38, strip_card_h), strip_y, strip_h, bw - pile.size.x - 14.0 * u, bx0)
+	# Center Table Stage + tightly anchored Deck Pile (keeps eye flow connected between stage and deck)
+	var pile_h := strip_h * 0.88
+	var pile_w := pile_h / 1.3135
+	pile.size = Vector2(pile_w, pile_h)
+	var stage_card_w := strip_card_h / 1.38
+	var stage_slots_w := minf(bw - pile_w - 40.0 * u, 7.0 * (stage_card_w + 10.0 * u) + 20.0 * u)
+	var stage_total_w := stage_slots_w + 14.0 * u + pile_w + 20.0 * u
+	var stage_x := bx0 + (bw - stage_total_w) * 0.5
+	_table_rect = Rect2(stage_x, strip_y, stage_total_w, strip_h)
+	pile.position = Vector2(_table_rect.end.x - pile_w - 10.0 * u, strip_y + (strip_h - pile_h) * 0.5)
+	_set_strip_metrics(Vector2(stage_card_w, strip_card_h), strip_y, strip_h, stage_slots_w, stage_x + 10.0 * u)
 
 
 func _layout_portrait(W_: float, H: float, m: float) -> void:
 	var y := 10.0 * u
 	var h1 := 50.0 * u
-	_place(exit_btn, Vector2(m, y), Vector2(h1, h1))
-	_place(stat_round, Vector2(m + h1 + 8.0 * u, y), Vector2(W_ - 2.0 * m - h1 - 232.0 * u - 16.0 * u, h1))
+	exit_btn.custom_minimum_size = Vector2(h1, h1)
+	var p_exit_w := maxf(h1, exit_btn.get_combined_minimum_size().x)
+	_place(exit_btn, Vector2(m, y), Vector2(p_exit_w, h1))
+	_place(stat_round, Vector2(m + p_exit_w + 8.0 * u, y), Vector2(maxf(40.0 * u, W_ - 2.0 * m - p_exit_w - 232.0 * u - 16.0 * u), h1))
 	_place(me_chip, Vector2(W_ - m - 232.0 * u, y), Vector2(232.0 * u, h1 + 4.0 * u))
 	if relic_tray != null and is_instance_valid(relic_tray):
 		_place(relic_tray, Vector2(W_ - m - 232.0 * u, y + h1 + 6.0 * u), Vector2(232.0 * u, 24.0 * u))
@@ -484,19 +556,37 @@ func _hand_target(i: int, n: int) -> Dictionary:
 	var dy_rest := dy
 	var up := 0.0
 	var front := false
+	var sc := Vector2.ONE
 	if cv == selected_view:
-		up = -22.0 * u
+		up = -24.0 * u
 		front = true
+		sc = Vector2(1.07, 1.07)
 	elif cv.get("hovering") and cv.interactive:
-		up = -12.0 * u
+		up = -13.0 * u
 		front = true
+		sc = Vector2(1.04, 1.04)
 	elif cv.get("focused"):
-		up = -8.0 * u
+		up = -9.0 * u
 		front = true
+		sc = Vector2(1.035, 1.035)
 	if front:
-		rot *= 0.25            # lifted cards straighten up so their text is easy to read
-		dy *= 0.3
-	return {"pos": Vector2(x0 + i * (cw + gap), float(_hand_metrics["y"]) + dy + up), "rot": rot, "front": front, "rise": ((dy_rest - dy) - up) if front else 0.0}
+		rot *= 0.22            # lifted cards straighten up so their text is easy to read
+		dy *= 0.25
+	return {"pos": Vector2(x0 + i * (cw + gap), float(_hand_metrics["y"]) + dy + up), "rot": rot, "scale": sc, "front": front, "rise": ((dy_rest - dy) - up) if front else 0.0}
+
+
+## Hand cards show what they are worth THIS round (Blackout / Corrupt Chief), with the reason on the card.
+func _apply_effective_symbol(cv: Control) -> void:
+	if not ("eff_symbol" in cv) or not (cv.card is Dictionary) or cv.card.is_empty() or not RelicManager.is_relic_mode(state):
+		return
+	var printed := int(cv.card.get("dieSymbol", 0))
+	var eff := RelicManager.effective_play_symbol(state, human_id, str(cv.card.get("type", "")), printed)
+	if eff == printed:
+		cv.eff_symbol = 0
+		return
+	var blackout := RelicManager.active_headline_id(state) == "BLACKOUT_REVERSE"
+	cv.eff_reason = tr("정전") if blackout else RelicManager.display_name("corrupt_chief")
+	cv.eff_symbol = eff
 
 
 func _layout_hand(animate: bool = true) -> void:
@@ -510,24 +600,31 @@ func _layout_hand(animate: bool = true) -> void:
 		if not is_instance_valid(cv) or cv.has_meta("intro"):
 			continue                # still flying in from the deck; re-laid out when it lands
 		cv.size = Vector2(cw, ch)
+		cv.pivot_offset = Vector2(cw * 0.5, ch * 0.85)
+		_apply_effective_symbol(cv)
 		var tg := _hand_target(i, n)
 		cv.z_index = 10 if tg["front"] else 0
-		cv.hit_extend = (float(tg["rise"]) + 6.0 * u) if tg["front"] else 0.0       # how far the lifted card left its resting footprint (+ a little for the straightening)
+		cv.hit_extend = (float(tg["rise"]) + 8.0 * u) if tg["front"] else 0.0       # how far the lifted card left its resting footprint (+ a little for the straightening)
 		cv.hit_exclude = confirm_btn          # the extended footprint never takes clicks meant for PLAY CARD (it may reach it on a narrow screen)
 		var lift_to := (1.0 if cv == selected_view else 0.6) if tg["front"] else 0.0
-		var old =cv.get_meta("tw") if cv.has_meta("tw") else null
+		var sc_to: Vector2 = tg["scale"]
+		var old = cv.get_meta("tw") if cv.has_meta("tw") else null
 		if old != null and old.is_valid():
 			old.kill()
 		if not animate or skip or Settings.reduce_motion or not cv.is_inside_tree():
 			cv.position = tg["pos"]
 			cv.rotation = tg["rot"]
+			cv.scale = sc_to
 			cv.lift = lift_to
 			continue
+		var dur := Settings.dur(0.20 if tg["front"] else 0.16) + 0.001
+		var trans := Tween.TRANS_BACK if tg["front"] else Tween.TRANS_CUBIC
 		var tw := create_tween()
 		tw.set_parallel(true)
-		tw.tween_property(cv, "position", tg["pos"], Settings.dur(0.16) + 0.001).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw.tween_property(cv, "rotation", tg["rot"], Settings.dur(0.16) + 0.001).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw.tween_property(cv, "lift", lift_to, Settings.dur(0.16) + 0.001)
+		tw.tween_property(cv, "position", tg["pos"], dur).set_trans(trans).set_ease(Tween.EASE_OUT)
+		tw.tween_property(cv, "rotation", tg["rot"], dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_property(cv, "scale", sc_to, dur).set_trans(trans).set_ease(Tween.EASE_OUT)
+		tw.tween_property(cv, "lift", lift_to, dur)
 		cv.set_meta("tw", tw)
 
 
@@ -545,15 +642,63 @@ func _on_hand_hover(_cv: Control) -> void:
 func _card_hint(card: Dictionary) -> String:
 	var bn := T.bar_name(str(card.get("barId", "")))
 	if card.get("type", "") == "RAZZIA":
-		return tr("RAZZIA %s · 도박꾼을 쫓아내고 이 바의 돈을 차지 · 도박꾼 없으면 돈 유지") % bn
-	# "RAZZIA에" would wrap between the Latin word and the Korean particle on a narrow screen: keep a real space there
-	return tr("%s 도박꾼 · 혼자면 전부 · 여럿이면 협상 · RAZZIA 단속 시 쫓겨남") % bn
+		return tr("단속 %s · 도박꾼을 쫓아내고 이 바의 돈을 차지 · 도박꾼 없으면 돈 유지") % bn
+	# (keep a real space between the raid word and the Korean particle so it never wraps mid-word)
+	return tr("%s 도박꾼 · 혼자면 전부 · 여럿이면 협상 · 단속 시 쫓겨남") % bn
+
+
+func _venue_census(_bar_id: String) -> Dictionary:
+	return {}
 
 
 func _update_hint() -> void:
 	if not _awaiting_select:
 		return
-	_now("")
+	var hovered_cv: Control = null
+	for v in hand_views:
+		if is_instance_valid(v) and v.get("hovering") and v.interactive and not v.locked:
+			hovered_cv = v
+			break
+	var target_cv: Control = hovered_cv
+	if target_cv == null and selected_view != null and is_instance_valid(selected_view):
+		target_cv = selected_view
+	if target_cv == null:
+		var fl: Array = hand_views.filter(func(v): return is_instance_valid(v) and not v.locked)
+		if focus_idx >= 0 and focus_idx < fl.size():
+			target_cv = fl[focus_idx]
+
+	# Highlight the venue targeted by the selected card (and hovered card) for instant visual connection
+	var sel_bid: String = str(selected_view.card.get("barId", "")) if (selected_view != null and is_instance_valid(selected_view)) else ""
+	var hov_bid: String = str(hovered_cv.card.get("barId", "")) if (hovered_cv != null and is_instance_valid(hovered_cv)) else ""
+	for bid in bar_views:
+		if is_instance_valid(bar_views[bid]):
+			bar_views[bid].highlight = (bid == sel_bid) or (bid == hov_bid)
+
+	var c_dict: Dictionary = target_cv.card if (target_cv != null and is_instance_valid(target_cv) and not target_cv.card.is_empty()) else {}
+	_now_live(func():
+		var parts: Array = []
+		if not _active_intel.is_empty():
+			parts.append(tr("[정보원] %s → %s") % [str(_active_intel.get("targetName", "")), str(_active_intel.get("barName", ""))])
+		if not c_dict.is_empty():
+			var bid: String = str(c_dict.get("barId", ""))
+			var cen: Dictionary = _venue_census(bid)
+			var z_left: int = int(cen.get("zocker_left", 0))
+			var r_left: int = int(cen.get("razzia_left", 0))
+			var sym: int = int(c_dict.get("dieSymbol", 0))
+			var top_z: int = int(cen.get("top_symbol", 0))
+			var base_hint := _card_hint(c_dict)
+			var census_tag := "  [" + (tr("도박꾼 %d장") % z_left) + " · " + (tr("경찰 %d장") % r_left)
+			if str(c_dict.get("type", "")) == "ZOCKER" and sym >= top_z and sym > 0:
+				census_tag += " ★"
+			census_tag += "]"
+			parts.append(base_hint + census_tag)
+		else:
+			if Settings.beginner_hints:
+				parts.append(tr("카드를 골라 승부할 술집을 정하세요 · ★ 표시가 지금 가장 큰 판돈이에요"))
+			else:
+				parts.append(tr("카드를 선택해 이번 라운드 승부처를 고르세요"))
+		return "   ·   ".join(parts)
+	)
 
 
 func _layout_strip() -> void:
@@ -667,6 +812,6 @@ func _confirm_text_w() -> float:
 	var f: Font = confirm_btn.get_theme_font("font")
 	var fs: int = confirm_btn.get_theme_font_size("font_size")
 	var w := 0.0
-	for t in ["PICK A CARD", "PLAY CARD", "PICK A BAR", "PLAYED", "PLACED"]:
+	for t in ["PLAY", "RAID", tr("제출 완료"), "PLACED"]:
 		w = maxf(w, f.get_string_size(tr(t), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
 	return w

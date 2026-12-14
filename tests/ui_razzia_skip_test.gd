@@ -10,7 +10,7 @@ extends SceneTree
 ##   - the played event list == the engine's event list (nothing lost, nothing twice, same order)
 ##   - displayed money == engine money, settle_mismatch == 0, no fx layer left
 ##   - NORMAL-with-skips, FAST and reduced motion end in the same engine state
-##   - the round-result board is ~half as long under FAST
+##   - the round-result board is ~half as long under FAST (v16: absolute bounds follow the shorter v7 board; the ratio is the rule)
 ## SCRIPT ERROR lines are not catchable from GDScript: grep the output for them.
 const Game = preload("res://ui/game_screen.gd")
 const Eng = preload("res://engine/engine.gd")
@@ -232,7 +232,7 @@ func _pump() -> void:
 	# the result board's button no longer takes keyboard focus at once (stray-Enter guard), so it is found by its text, not by focus
 	var nb: Button = null
 	for b in game.modal_layer.find_children("*", "Button", true, false):
-		if b.is_visible_in_tree() and (b.text == "NEXT ROUND" or b.text == "FINAL RESULT"):
+		if b.is_visible_in_tree() and ("NEXT ROUND" in b.text or "FINAL RESULT" in b.text or "다음 라운드" in b.text or "최종 결과" in b.text):
 			nb = b
 	if nb != null:
 		if board_t < 0.0:
@@ -335,5 +335,5 @@ func _part_b() -> void:
 			_ok("%s NORMAL no skip: fx lasts 2.15-2.40s" % tag, e["life"] >= 2.15 and e["life"] <= 2.40, "life=%.3f" % e["life"])
 		var mn := _median(rn2["board"])
 		var mf := _median(rf["board"])
-		_ok("%s: round-result board NORMAL %.2fs -> FAST %.2fs (about half)" % [tag, mn, mf], mn > 0.9 and mn < 1.6 and mf < mn * 0.7 and mf > 0.3, "n=%d/%d" % [rn2["board"].size(), rf["board"].size()])
+		_ok("%s: round-result board NORMAL %.2fs -> FAST %.2fs (about half)" % [tag, mn, mf], mn > 0.4 and mn < 1.6 and mf < mn * 0.7 and mf > 0.15, "n=%d/%d" % [rn2["board"].size(), rf["board"].size()])
 		_ok("%s: NORMAL no skip == NORMAL+skips (events, money)" % tag, rn2["types"] == rn["types"] and rn2["money"] == rn["money"])

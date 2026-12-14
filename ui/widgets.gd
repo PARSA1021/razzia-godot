@@ -20,6 +20,79 @@ static func sb(bg: Color, border: Color = Color(0, 0, 0, 0), bw: int = 0, radius
 	return s
 
 
+## Unified text draw helper with automatic screen-scale lift & audit tracking (shared by CardView, BarView).
+static func draw_text(ci: CanvasItem, s: String, pos: Vector2, font: Font, fsize: float, color: Color, width: float = -1.0, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> void:
+	var px := int(round(T.fs(fsize)))
+	if width > 0.0:
+		while px > int(round(fsize)) and font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+			px -= 1
+	T.note_text(ci, px, s)
+	ci.draw_string(font, pos, s, align, width, px, color)
+
+
+## Unified 1..6 die face drawing helper (shared by Gambler & Police cards).
+static func draw_die_pips(ci: CanvasItem, r: Rect2, n: int, bg: Color, border: Color, pip_col: Color, k: float, bw: float = 1.6) -> void:
+	sb(bg, border, maxi(1, int(round(maxf(1.2, bw * k)))), maxi(1, int(round(5.0 * k))), Vector4.ZERO).draw(ci.get_canvas_item(), r)
+	var pr := maxf(1.4, r.size.x * 0.095)
+	var m := r.size.x * 0.27
+	var l := r.position.x + m
+	var rr := r.end.x - m
+	var t := r.position.y + m
+	var b := r.end.y - m
+	var cxm := r.position.x + r.size.x * 0.5
+	var cym := r.position.y + r.size.y * 0.5
+	var pts: Array = []
+	match n:
+		1: pts = [Vector2(cxm, cym)]
+		2: pts = [Vector2(l, t), Vector2(rr, b)]
+		3: pts = [Vector2(l, t), Vector2(cxm, cym), Vector2(rr, b)]
+		4: pts = [Vector2(l, t), Vector2(rr, t), Vector2(l, b), Vector2(rr, b)]
+		5: pts = [Vector2(l, t), Vector2(rr, t), Vector2(cxm, cym), Vector2(l, b), Vector2(rr, b)]
+		_: pts = [Vector2(l, t), Vector2(rr, t), Vector2(l, cym), Vector2(rr, cym), Vector2(l, b), Vector2(rr, b)]
+	for p in pts:
+		ci.draw_circle(p, pr, pip_col)
+
+
+## Shared Art Deco corner brackets (optional inner stepped bracket & diamond stud).
+static func draw_deco_corners(ci: CanvasItem, sz: Vector2, col: Color, length: float, margin: float, stepped: bool = false, thick: float = 2.0) -> void:
+	var w := sz.x
+	var h := sz.y
+	var dim_c := Color(col, 0.52)
+	for c in [[Vector2(margin, margin), Vector2(1, 1)], [Vector2(w - margin, margin), Vector2(-1, 1)], [Vector2(margin, h - margin), Vector2(1, -1)], [Vector2(w - margin, h - margin), Vector2(-1, -1)]]:
+		var o: Vector2 = c[0]
+		var d: Vector2 = c[1]
+		ci.draw_line(o, o + Vector2(length * d.x, 0), col, thick, true)
+		ci.draw_line(o, o + Vector2(0, length * d.y), col, thick, true)
+		if stepped:
+			var o2 := o + Vector2(5.0 * d.x, 5.0 * d.y)
+			var l2 := length * 0.54
+			ci.draw_line(o2, o2 + Vector2(l2 * d.x, 0), dim_c, maxf(1.0, thick * 0.6), true)
+			ci.draw_line(o2, o2 + Vector2(0, l2 * d.y), dim_c, maxf(1.0, thick * 0.6), true)
+			ci.draw_colored_polygon(PackedVector2Array([o2 + Vector2(0, -3.2), o2 + Vector2(3.2, 0), o2 + Vector2(0, 3.2), o2 + Vector2(-3.2, 0)]), col)
+
+
+## Circular gold monogram badge for the human player (shared by NegoPanel rows & duel stage).
+static func monogram_badge(player_name: String, px: int) -> PanelContainer:
+	var me := PanelContainer.new()
+	me.custom_minimum_size = Vector2(px, px)
+	me.add_theme_stylebox_override("panel", sb(Color("2b2011"), T.GOLD, 3, px / 2, Vector4.ZERO))
+	var ml := label(player_name.substr(0, 1), int(px * 0.48), T.GOLD, "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	ml.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	ml.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	me.add_child(ml)
+	return me
+
+
+## Deferred vertical fit helper for centered overlay panels (shared by BlackMarketPanel & StarterRelicModal).
+static func fit_panel_to_viewport(panel: Control, host: Control, u: float) -> void:
+	(func():
+		if is_instance_valid(panel) and is_instance_valid(host) and host.is_inside_tree():
+			var avail_h: float = (host.size.y if host.size.y > 100.0 else host.get_viewport_rect().size.y) - 24.0 * u
+			var kf: float = minf(1.0, avail_h / maxf(1.0, panel.size.y))
+			panel.pivot_offset = panel.size * 0.5
+			panel.scale = Vector2(kf, kf)).call_deferred()
+
+
 ## The game's one piece of framing: a plain dark surface held inside brass corner brackets, with the diamond from the card
 ## backs set into each corner. It is the same gesture as the venue posters and the duel table, and it is deliberately
 ## reserved for panels that matter (a result, a decision, the pause) — ordinary boxes keep `sb()` so the frame stays special.
@@ -100,6 +173,23 @@ static func rule(u: float = 1.0, weight: int = 1, color: Color = T.BRASS) -> Con
 	return c
 
 
+## v20: focus is a second ring drawn INSIDE the control, a few pixels in from its edge: it never gets cut off by a
+## clipping list or tab row (an outer ring was), and it never looks like the "selected" state, which is the gold edge
+## itself. Cream on dark buttons; ink on a gold (primary) button, where cream would vanish.
+static func focus_ring(radius: int = 7, inset: float = 4.0, on_gold := false) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.draw_center = false
+	s.border_color = Color("17130e") if on_gold else T.FOCUS
+	s.set_border_width_all(2)
+	s.set_corner_radius_all(maxi(2, radius - int(inset)))
+	s.expand_margin_left = -inset
+	s.expand_margin_right = -inset
+	s.expand_margin_top = -inset
+	s.expand_margin_bottom = -inset
+	s.anti_aliasing = true
+	return s
+
+
 static func label(text: String, size: int, color: Color = T.TEXT, kind: String = "ui", align: int = HORIZONTAL_ALIGNMENT_LEFT, weight: int = 600) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -126,19 +216,19 @@ static func icon_rect(tex: Texture2D, min_size: Vector2 = Vector2.ZERO, modulate
 static func set_kind(b: Button, kind: String, size: int = -1) -> void:
 	if size > 0:
 		b.add_theme_font_size_override("font_size", int(T.fs(size, 1.35)))     # never unreadable on a small screen (T.fs)
-	var bg := Color("2a2014")
-	var border := T.BRASS
-	var fg := T.GOLD
+	var bg := Color("1f1d1a")
+	var border := T.FRAME_MUTED
+	var fg := T.TEXT
 	if kind == "primary":
-		bg = Color("b88f46")
-		border = Color("e6c98c")
-		fg = Color("1a120e")
+		bg = Color("e0b34e")
+		border = Color("f7df9f")
+		fg = Color("140f0a")
 	elif kind == "danger":
-		bg = Color("5a1a14")
-		border = T.DANGER
-		fg = Color("ffd7cf")
+		bg = T.RAID_RED
+		border = Color("ff8c94")
+		fg = Color("fff5f5")
 	elif kind == "active":
-		bg = Color("4a3a1c")
+		bg = Color("3d3018")
 		border = T.GOLD
 		fg = Color("fff0c8")
 	elif kind == "ghost":
@@ -146,14 +236,14 @@ static func set_kind(b: Button, kind: String, size: int = -1) -> void:
 		bg = Color(0, 0, 0, 0)
 		border = Color(0, 0, 0, 0)
 		fg = T.TEXT_DIM
-	b.add_theme_stylebox_override("normal", sb(bg, border, 2, 8, Vector4(18, 8, 18, 8)))
-	b.add_theme_stylebox_override("hover", sb(bg.lightened(0.14), border.lightened(0.2), 2, 8, Vector4(18, 8, 18, 8)))
-	b.add_theme_stylebox_override("pressed", sb(bg.darkened(0.2), border, 2, 8, Vector4(18, 9, 18, 7)))
-	b.add_theme_stylebox_override("focus", sb(Color(0, 0, 0, 0), T.GOLD, 3, 9, Vector4(18, 8, 18, 8)))
-	b.add_theme_stylebox_override("disabled", sb(Color(0.02, 0.05, 0.03, 0.4), Color(T.BRASS, 0.4), 2, 8, Vector4(18, 8, 18, 8)))    # translucent: sits on the felt, not a brown block
+	b.add_theme_stylebox_override("normal", sb(bg, border, 2, 6, Vector4(18, 8, 18, 8)))
+	b.add_theme_stylebox_override("hover", sb(bg.lightened(0.14), border.lightened(0.2), 2, 6, Vector4(18, 8, 18, 8)))
+	b.add_theme_stylebox_override("pressed", sb(bg.darkened(0.2), border, 2, 6, Vector4(18, 9, 18, 7)))
+	b.add_theme_stylebox_override("focus", focus_ring(7, 4.0, kind == "primary"))
+	b.add_theme_stylebox_override("disabled", sb(T.DISABLED_BG, T.DISABLED_BORDER, 2, 6, Vector4(18, 8, 18, 8)))
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(c, fg)
-	b.add_theme_color_override("font_disabled_color", Color("8f8266"))
+	b.add_theme_color_override("font_disabled_color", T.DISABLED_TEXT)
 
 
 ## Segmented choice (one of N): returns an HBoxContainer; `on_select.call(index)` runs when another segment is picked.
@@ -218,6 +308,9 @@ class StatView extends Control:
 	var value := "": set = _set_value
 	var accent := false: set = _set_accent
 
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
 	func _set_title(v: String) -> void:
 		title = v
 		queue_redraw()
@@ -233,36 +326,36 @@ class StatView extends Control:
 	func _draw() -> void:
 		var h := size.y
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("120e09")
-		sb.border_color = T.GOLD if accent else T.BRASS
+		sb.bg_color = Color("100f0ed4")
+		sb.border_color = T.GOLD if accent else T.FRAME_MUTED
 		sb.set_border_width_all(2 if accent else 1)
-		sb.set_corner_radius_all(int(h * 0.18))
+		sb.set_corner_radius_all(int(h * 0.20))
 		sb.anti_aliasing = true
 		sb.draw(get_canvas_item(), Rect2(Vector2.ZERO, size))
 		var tf := T.font("title", 600)
 		var vf := T.font("money", 800)
-		var ts := int(T.fs(h * 0.34, 1.5))
-		var vs := int(h * 0.50)
+		var ts := int(T.fs(h * 0.32, 1.4))
+		var vs := int(maxf(T.MIN_SCREEN_PX, h * 0.46))
 		var ttl := title
 		var tw := tf.get_string_size(ttl, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x
 		var vw := vf.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, vs).x
-		var gap := h * 0.25
-		var fit := (size.x - h * 0.5) / maxf(1.0, tw + gap + vw)    # shrink to fit long values ("$150,000")
+		var gap := h * 0.22
+		var fit := (size.x - h * 0.42) / maxf(1.0, tw + gap + vw)    # shrink to fit long values ("$150,000")
 		if fit < 0.85 and short_title != "":
 			ttl = short_title                                            # the value is what matters: keep it large
 			tw = tf.get_string_size(ttl, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x
-			fit = (size.x - h * 0.5) / maxf(1.0, tw + gap + vw)
+			fit = (size.x - h * 0.42) / maxf(1.0, tw + gap + vw)
 		if fit < 1.0:
-			ts = maxi(10, int(ts * fit))
-			vs = maxi(10, int(vs * fit))
+			ts = maxi(int(T.MIN_FLOOR_PX), int(ts * fit))
+			vs = maxi(int(T.MIN_FLOOR_PX), int(vs * fit))
 			tw *= fit
 			vw *= fit
 			gap *= fit
 		var x := (size.x - tw - gap - vw) / 2.0
 		T.note_text(self, ts, ttl)
 		T.note_text(self, vs, value)
-		draw_string(tf, Vector2(x, h * 0.64), ttl, HORIZONTAL_ALIGNMENT_LEFT, -1, ts, T.TEXT_DIM)
-		draw_string(vf, Vector2(x + tw + gap, h * 0.70), value, HORIZONTAL_ALIGNMENT_LEFT, -1, vs, T.GOLD)
+		draw_string(tf, Vector2(x, h * 0.63), ttl, HORIZONTAL_ALIGNMENT_LEFT, -1, ts, T.TEXT_DIM)
+		draw_string(vf, Vector2(x + tw + gap, h * 0.68), value, HORIZONTAL_ALIGNMENT_LEFT, -1, vs, T.GOLD if accent else T.TEXT)
 
 
 ## One player: avatar, name, money, dealer tag, ready mark.
@@ -274,11 +367,17 @@ class PlayerChip extends Control:
 	var is_me := false
 	var dealer := false: set = _set_dealer
 	var is_ready := false: set = _set_ready
+	var vendetta := false: set = _set_vendetta
+	var is_boss := false: set = _set_boss
+	var relic_ids: Array = []: set = _set_relic_ids
 	var hand_size := 5
 	var personality := ""        # AI characters get their portrait instead of the initial
 	var money := 0
 	var shown := 0.0
 	var _tween: Tween
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_PASS
 
 	func _set_dealer(v: bool) -> void:
 		dealer = v
@@ -286,6 +385,18 @@ class PlayerChip extends Control:
 
 	func _set_ready(v: bool) -> void:
 		is_ready = v
+		queue_redraw()
+
+	func _set_vendetta(v: bool) -> void:
+		vendetta = v
+		queue_redraw()
+
+	func _set_boss(v: bool) -> void:
+		is_boss = v
+		queue_redraw()
+
+	func _set_relic_ids(v: Array) -> void:
+		relic_ids = v
 		queue_redraw()
 
 	func set_money(n: int, dur: float = 0.0) -> void:
@@ -302,10 +413,10 @@ class PlayerChip extends Control:
 	func _draw() -> void:
 		var h := size.y
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("14100b")
-		sb.border_color = T.GOLD if is_me else T.BRASS
-		sb.set_border_width_all(2 if is_me else 1)
-		sb.set_corner_radius_all(int(h * 0.22))
+		sb.bg_color = Color("141210e2") if is_me else (Color("1c0d0ed8") if is_boss else Color("100f0ec4"))
+		sb.border_color = T.GOLD if is_me else (T.RAID_RED if is_boss else T.FRAME_MUTED)
+		sb.set_border_width_all(2 if (is_me or is_boss) else 1)
+		sb.set_corner_radius_all(int(h * 0.20))
 		sb.anti_aliasing = true
 		sb.draw(get_canvas_item(), Rect2(Vector2.ZERO, size))
 		var art := personality != ""
@@ -322,48 +433,106 @@ class PlayerChip extends Control:
 			var iw := f.get_string_size(ini, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			draw_string(f, Vector2(c.x - iw / 2.0, c.y + fs * 0.34), ini, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, T.GOLD)
 		var x0 := h * (1.28 if art else 1.08)
-		# the name and the money each keep clear of what sits on their right (the DEALER pill / the ready tick), so a long
-		# name or a seven-figure total is shortened instead of running underneath them
-		var dfs := int(T.fs(h * 0.19, 1.6))
-		var tw := T.font("title", 800).get_string_size("DEALER", HORIZONTAL_ALIGNMENT_LEFT, -1, dfs).x
-		var npx := int(T.fs(h * 0.27, 1.5))
-		# when the DEALER pill would squeeze the name to a few letters, the dealer is marked with a "D" badge on the
-		# avatar instead (Phase 29, narrow rail on a phone): the name stays readable
-		var badge: bool = dealer and T.font("ui", 700).get_string_size(player_name, HORIZONTAL_ALIGNMENT_LEFT, -1, npx).x > size.x - x0 - 8 - (tw + 20.0)
-		var name_w := size.x - x0 - 8 - ((tw + 20.0) if (dealer and not badge) else 0.0)
-		var money_w := size.x - x0 - 8 - ((h * 0.46) if is_ready else 0.0)
-		var shown_name := T.ellipsize(T.font("ui", 700), player_name, npx, maxf(24.0, name_w))
+		# Fixed non-overlapping columns: [Avatar | Name + Badges (inside content_end) | Fixed-width Status Column (✓)]
+		var status_col_w := maxf(24.0, h * 0.44)
+		var content_end := maxf(x0 + 40.0, size.x - status_col_w - 4.0)
+		var content_w := content_end - x0
+
+		# Build active status badges (all strictly confined left of the status checkmark column)
+		var badges: Array = []
+		var badge_fs := maxi(9, int(T.fs(h * 0.18, 1.45)))
+		if dealer:
+			badges.append({"text": "DEALER", "bg": T.GOLD, "bd": T.GOLD, "fg": Color("1a120e"), "font": T.font("title", 800), "kind": "dealer"})
+		if is_boss:
+			badges.append({"text": "BOSS", "bg": Color("7d1618ee"), "bd": T.GOLD, "fg": Color("ffe28a"), "font": T.font("title", 800), "kind": "boss"})
+		if vendetta:
+			badges.append({"text": T.t("원한"), "bg": Color("7a1c14ee"), "bd": Color("ff7866"), "fg": Color("fff0e0"), "font": T.font("ui", 800), "kind": "vendetta"})
+
+		var npx := int(T.fs(h * 0.27, 1.45))
+		var name_font := T.font("ui", 700)
+		var min_name_w := minf(48.0, content_w * 0.42)
+		var badge_h := clampf(float(badge_fs) * 1.32, 14.0, h * 0.34)
+		var dealer_on_avatar := false
+
+		# Measure which badges fit cleanly alongside the name without overflowing content_end
+		var fitted_badges: Array = []
+		var total_bw := 0.0
+		for binfo in badges:
+			var bf: Font = binfo["font"]
+			var bw := bf.get_string_size(str(binfo["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, badge_fs).x + 10.0
+			var gap := 4.0 if not fitted_badges.is_empty() else 0.0
+			if total_bw + gap + bw <= content_w - min_name_w:
+				binfo["w"] = bw
+				fitted_badges.append(binfo)
+				total_bw += gap + bw
+			elif str(binfo["kind"]) == "dealer":
+				dealer_on_avatar = true
+
+		var name_w := maxf(24.0, content_w - (total_bw + 6.0 if total_bw > 0.0 else 0.0))
+		var shown_name := T.ellipsize(name_font, player_name, npx, name_w)
 		T.note_text(self, npx, shown_name)
-		draw_string(T.font("ui", 700), Vector2(x0, h * 0.42), shown_name, HORIZONTAL_ALIGNMENT_LEFT, maxf(24.0, name_w), npx, T.TEXT)
-		var mstr := T.money(int(round(shown)))
+		draw_string(name_font, Vector2(x0, h * 0.42), shown_name, HORIZONTAL_ALIGNMENT_LEFT, name_w, npx, T.TEXT)
+
+		# Draw fitted badges right-aligned inside [x0 .. content_end] (NEVER overlapping checkmark or clipping right edge!)
+		var bx := content_end
+		for i in range(fitted_badges.size() - 1, -1, -1):
+			var binfo: Dictionary = fitted_badges[i]
+			var bw: float = float(binfo["w"])
+			bx -= bw
+			var br := Rect2(bx, maxf(4.0, h * 0.12), bw, badge_h)
+			var bpill := StyleBoxFlat.new()
+			bpill.bg_color = binfo["bg"]
+			bpill.border_color = binfo["bd"]
+			bpill.set_border_width_all(1)
+			bpill.set_corner_radius_all(int(br.size.y * 0.48))
+			bpill.draw(get_canvas_item(), br)
+			var bf: Font = binfo["font"]
+			T.note_text(self, badge_fs, str(binfo["text"]))
+			draw_string(bf, Vector2(br.position.x, br.position.y + br.size.y * 0.5 + badge_fs * 0.34), str(binfo["text"]), HORIZONTAL_ALIGNMENT_CENTER, br.size.x, badge_fs, binfo["fg"])
+			bx -= 4.0
+
+		# Bottom row: Money + compact AI rival relic icons strictly inside [x0 .. content_end]
+		var rel_n := mini(relic_ids.size(), 3) if not is_me else 0
+		var ico_sz := clampf(h * 0.27, 11.0, 15.0)
+		var extra_n := maxi(0, relic_ids.size() - 3) if not is_me else 0
+		var rel_w := (float(rel_n) * (ico_sz + 3.0) + (16.0 if extra_n > 0 else 0.0)) if rel_n > 0 else 0.0
+		var money_w := maxf(46.0, content_w - (rel_w + 4.0 if rel_w > 0.0 else 0.0))
+		var disp_m := int(round(shown / 1000.0)) * 1000 if (money % 1000 == 0 and absf(shown - float(money)) > 1.0) else int(round(shown))
+		var mstr := T.money(disp_m)
 		var mf := T.font("money", 800)
-		var mfs := int(T.fs(h * 0.36, 1.4))
+		var mfs := int(T.fs(h * 0.35, 1.35))
 		while mfs > 9 and mf.get_string_size(mstr, HORIZONTAL_ALIGNMENT_LEFT, -1, mfs).x > money_w:
-			mfs -= 1                                  # a seven-figure total shrinks to fit; it is never cut off
+			mfs -= 1
 		T.note_text(self, mfs, mstr)
-		draw_string(mf, Vector2(x0, h * 0.84), mstr, HORIZONTAL_ALIGNMENT_LEFT, -1, mfs, T.GOLD)
-		if badge:
+		draw_string(mf, Vector2(x0, h * 0.84), mstr, HORIZONTAL_ALIGNMENT_LEFT, money_w, mfs, T.GOLD)
+		if rel_n > 0:
+			var rx := content_end - rel_w
+			var ry := h * 0.84 - ico_sz * 0.84
+			for ri in range(rel_n):
+				var rtex := T.relic_icon(str(relic_ids[ri]))
+				if rtex != null:
+					draw_texture_rect(rtex, Rect2(rx, ry, ico_sz, ico_sz), false, Color(T.GOLD, 0.92))
+				rx += ico_sz + 3.0
+			if extra_n > 0:
+				var ef := T.font("ui", 800)
+				draw_string(ef, Vector2(rx, h * 0.83), "+%d" % extra_n, HORIZONTAL_ALIGNMENT_LEFT, 16.0, maxi(9, int(ico_sz * 0.78)), Color("ffe28a"))
+
+		if dealer_on_avatar:
 			var bc := Vector2(h * 0.24, h * 0.24)
-			var br := h * 0.2
-			draw_circle(bc, br, T.GOLD)
-			draw_arc(bc, br, 0, TAU, 20, Color("1a120e"), 1.5, true)
-			var bfs := int(br * 1.3)
+			var br_d := h * 0.2
+			draw_circle(bc, br_d, T.GOLD)
+			draw_arc(bc, br_d, 0, TAU, 20, Color("1a120e"), 1.5, true)
+			var bfs := int(br_d * 1.3)
 			T.note_text(self, bfs, "D")
-			draw_string(T.font("title", 800), Vector2(bc.x - br, bc.y + bfs * 0.36), "D", HORIZONTAL_ALIGNMENT_CENTER, br * 2.0, bfs, Color("1a120e"))
-		elif dealer:
-			var r := Rect2(size.x - tw - 24, maxf(4.0, h * 0.09), tw + 12, maxf(h * 0.28, dfs * 1.3))   # keeps clear of the rounded border
-			var pill := StyleBoxFlat.new()
-			pill.bg_color = T.GOLD
-			pill.set_corner_radius_all(int(r.size.y * 0.5))
-			pill.draw(get_canvas_item(), r)
-			T.note_text(self, dfs, "DEALER")
-			draw_string(T.font("title", 800), Vector2(r.position.x + 6, r.position.y + r.size.y * 0.5 + dfs * 0.35), "DEALER", HORIZONTAL_ALIGNMENT_LEFT, -1, dfs, Color("1a120e"))
+			draw_string(T.font("title", 800), Vector2(bc.x - br_d, bc.y + bfs * 0.36), "D", HORIZONTAL_ALIGNMENT_CENTER, br_d * 2.0, bfs, Color("1a120e"))
+
+		# Dedicated fixed-width Status Column on the far right (completely clear of name, badges, and money)
 		if is_ready:
-			var cx := size.x - h * 0.32
-			var cy := h * 0.55
-			var cs := h * 0.16
-			draw_line(Vector2(cx - cs, cy), Vector2(cx - cs * 0.2, cy + cs), T.OK, 2.0, true)
-			draw_line(Vector2(cx - cs * 0.2, cy + cs), Vector2(cx + cs * 1.2, cy - cs), T.OK, 2.0, true)
+			var cx := content_end + status_col_w * 0.52
+			var cy := h * 0.52
+			var cs := minf(h * 0.15, status_col_w * 0.26)
+			draw_line(Vector2(cx - cs, cy), Vector2(cx - cs * 0.2, cy + cs), T.OK, 2.2, true)
+			draw_line(Vector2(cx - cs * 0.2, cy + cs), Vector2(cx + cs * 1.15, cy - cs), T.OK, 2.2, true)
 
 
 ## A six-sided die face (used by the duel scene). `value` 0 = blank ("?" while `idle`).
@@ -371,11 +540,13 @@ class PlayerChip extends Control:
 class DieView extends Control:
 	const T = preload("res://ui/tokens.gd")
 	const Settings = preload("res://ui/settings.gd")
+	const Audio = preload("res://ui/audio.gd")
 	var value := 0: set = _set_value
 	var glow := false: set = _set_glow
 	var idle := false: set = _set_idle        # waiting for the roll: blank face with a "?"
 	var dim := false: set = _set_dim          # the loser after the result
 	var hop := 0.0                            # lift off the table, as a fraction of the die size
+	var drift := 0.0                          # sideways offset while it is thrown in, as a fraction of the die size
 	var _tw: Tween
 	var _breath: Tween
 	var _pulse := 0.0
@@ -396,7 +567,7 @@ class DieView extends Control:
 		if _breath != null and _breath.is_valid():
 			_breath.kill()
 		scale = Vector2.ONE
-		if v and not Settings.reduce_motion and is_inside_tree():
+		if v and not Settings.reduce_motion and Settings.quality_effective != "BATTERY" and is_inside_tree():
 			_breath = create_tween().set_loops()
 			_breath.tween_property(self, "scale", Vector2(1.06, 1.06), 0.7).set_trans(Tween.TRANS_SINE)
 			_breath.tween_property(self, "scale", Vector2(1.0, 1.0), 0.7).set_trans(Tween.TRANS_SINE)
@@ -409,32 +580,73 @@ class DieView extends Control:
 		resized.connect(func(): pivot_offset = size / 2.0)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	## Spin, bounce and settle on `final` over `secs` (the faces flicker faster at first and slow down like a real die).
-	## Returns when it has landed. Reduced motion / skip: lands at once.
+	## Thrown onto the felt and settles on `final` over `secs` (presentation only: the number was decided by the engine).
+	## v5 physics feel: it flies in from the thrower's side, hits the table three times with each bounce lower and
+	## shorter (a click on every hit, quieter each time), spins fast in the air and slower after each hit, flips to a new
+	## face only when it strikes the felt, and the last strike shows `final`. Reduced motion / skip: lands at once.
 	func tumble(final: int, secs: float, spin_dir: float = 1.0) -> void:
 		stop_motion()
 		if secs <= 0.0 or not is_inside_tree():
 			land(final)
 			return
-		var steps := 14
-		var last := [-1]
+		var heights := [0.95, 0.42, 0.16]
+		var spans := [0.46, 0.32, 0.22]          # share of the airborne time per arc (energy lost on every hit)
+		var air := 0.86                          # the rest of `secs` is the slide / wobble into place
+		var hits := [0]
+		var spin_total := spin_dir * TAU * 2.2
+		idle = false
+		var first := randi() % 6 + 1             # it leaves the hand showing some face (never the result yet)
+		while first == final:
+			first = randi() % 6 + 1
+		value = first
 		_tw = create_tween()
 		_tw.tween_method(func(p: float):
-			var q := pow(p, 0.55)
-			var k := int(q * steps)
-			if k != last[0] and p < 1.0:
-				last[0] = k
-				var nv := randi() % 6 + 1
-				while nv == value:
-					nv = randi() % 6 + 1
-				value = nv
-			rotation = spin_dir * (1.0 - p) * (1.0 - p) * TAU * 1.5
-			hop = absf(sin(p * PI * 3.0)) * (1.0 - p) * 0.55
+			var q := clampf(p / air, 0.0, 1.0)
+			# which arc are we in, and how far through it
+			var acc := 0.0
+			var arc := spans.size() - 1
+			var f := 1.0
+			for a in range(spans.size()):
+				if q <= acc + spans[a] or a == spans.size() - 1:
+					arc = a
+					f = clampf((q - acc) / spans[a], 0.0, 1.0)
+					break
+				acc += spans[a]
+			if p < air:
+				hop = 4.0 * heights[arc] * f * (1.0 - f) * 0.6
+				drift = -spin_dir * 0.9 * pow(1.0 - q, 1.6)
+				rotation = spin_total * (1.0 - pow(q, 0.6)) * (1.0 - 0.25 * float(arc))
+				while hits[0] < arc:             # the end of each arc is a strike on the felt
+					hits[0] += 1
+					_contact(hits[0], final, false)
+			else:
+				# the third strike shows the result, then it rocks once and settles flat
+				if hits[0] < spans.size():
+					hits[0] = spans.size()
+					_contact(hits[0], final, true)
+				var s := (p - air) / (1.0 - air)
+				hop = 0.0
+				drift = 0.0
+				rotation = sin(s * PI * 2.0) * 0.12 * (1.0 - s)
 			queue_redraw(), 0.0, 1.0, secs)
 		await _tw.finished
 		if is_inside_tree():
 			land(final)
 			await get_tree().create_timer(0.12).timeout
+
+	## The die strikes the felt: a click (quieter on every hit), a squash, and a new face (the last strike shows `final`).
+	func _contact(n: int, final: int, last: bool) -> void:
+		Audio.play_pitched("dice_hit", 1.0 + 0.06 * float(n), -2.5 * float(n))
+		if last:
+			value = final
+		else:
+			var nv := randi() % 6 + 1
+			while nv == value or nv == final:
+				nv = randi() % 6 + 1
+			value = nv
+		scale = Vector2(1.0 + 0.16 / float(n + 1), 1.0 - 0.14 / float(n + 1))
+		var sq := create_tween()
+		sq.tween_property(self, "scale", Vector2.ONE, 0.09)
 
 	func stop_motion() -> void:
 		if _tw != null and _tw.is_valid():
@@ -466,9 +678,9 @@ class DieView extends Control:
 		var r := Rect2(Vector2.ZERO, size)
 		# contact shadow on the table: shrinks and fades while the die is in the air
 		var sh := 1.0 - clampf(hop * 1.2, 0.0, 0.6)
-		draw_set_transform(Vector2(size.x * 0.5, size.y * 1.02), 0.0, Vector2(1.0, 0.22))
+		draw_set_transform(Vector2(size.x * (0.5 + drift), size.y * 1.02), 0.0, Vector2(1.0, 0.22))
 		draw_circle(Vector2.ZERO, size.x * 0.46 * sh, Color(0, 0, 0, 0.38 * sh))
-		draw_set_transform(Vector2(0.0, -hop * size.y), 0.0, Vector2.ONE)
+		draw_set_transform(Vector2(drift * size.x, -hop * size.y), 0.0, Vector2.ONE)
 		if glow:
 			var halo := StyleBoxFlat.new()
 			halo.bg_color = Color(T.GOLD, 0.0)
@@ -565,18 +777,18 @@ class PileView extends Control:
 		_top.visible = count > 0
 		if count <= 0:
 			var sb := StyleBoxFlat.new()
-			sb.bg_color = Color(0, 0, 0, 0.18)
-			sb.border_color = Color(T.BRASS, 0.4)
+			sb.bg_color = Color(0, 0, 0, 0.22)
+			sb.border_color = T.FRAME_MUTED
 			sb.set_border_width_all(2)
-			sb.set_corner_radius_all(int(cw * 0.07))
+			sb.set_corner_radius_all(int(cw * 0.06))
 			sb.draw(get_canvas_item(), Rect2(0, 0, cw, ch))
 			return
 		for i in range(n, 0, -1):
 			var sb2 := StyleBoxFlat.new()
-			sb2.bg_color = Color("120d09")
-			sb2.border_color = T.BRASS
+			sb2.bg_color = Color("12100e")
+			sb2.border_color = T.FRAME_MUTED
 			sb2.set_border_width_all(2)
-			sb2.set_corner_radius_all(int(cw * 0.07))
+			sb2.set_corner_radius_all(int(cw * 0.06))
 			sb2.draw(get_canvas_item(), Rect2(off * i, off * i, cw, ch))
 
 
@@ -602,8 +814,13 @@ static func arm_focus(b: Button, secs: float) -> void:
 	if not is_instance_valid(b):
 		return
 	if not b.is_inside_tree():
-		b.focus_mode = Control.FOCUS_ALL
-		return
+		var loop := Engine.get_main_loop() as SceneTree
+		if loop == null:
+			b.focus_mode = Control.FOCUS_ALL
+			return
+		await loop.process_frame
+		if not is_instance_valid(b) or not b.is_inside_tree():
+			return
 	b.focus_mode = Control.FOCUS_NONE
 	var release_focus_owner := b.get_viewport().gui_get_focus_owner()
 	if release_focus_owner != null and release_focus_owner != b:

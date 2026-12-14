@@ -8,11 +8,13 @@ extends RefCounted
 const Settings = preload("res://ui/settings.gd")
 
 static var _cache: Dictionary = {}
+static var cache_generation: int = 0
 
 
 ## Clear texture cache (e.g. when theme switches)
 static func clear_cache() -> void:
 	_cache.clear()
+	cache_generation += 1
 
 
 ## Resolves and loads a texture with caching. Returns null if neither theme nor fallback exists.
@@ -33,24 +35,33 @@ static func get_art(kind: String, id: String = "") -> Texture2D:
 	return tex
 
 
-## Returns the best existing resource path for the requested art piece.
-## Precedence: Active Theme -> Default Noir Assets -> "" (Empty string -> triggers procedural fallback).
+## v18: starts decoding every venue / card illustration and portrait on worker threads while the menu is up. Without it the
+## first game built the board and decoded ~28 textures in one frame (a 0.2-0.7 s freeze at "game start"); now load()
+## finds them ready (or waits only for what is still in flight). Exported builds list "<file>.import": the suffix is cut.
+static var _warmed := false
+
+
+static func warm() -> void:
+	if _warmed:
+		return
+	_warmed = true
+	for dir in ["res://assets/art/bars", "res://assets/art/cards", "res://assets/characters", "res://assets/characters_full"]:
+		for f in DirAccess.get_files_at(dir):
+			var file: String = f.trim_suffix(".import").trim_suffix(".remap")
+			if not (file.ends_with(".jpg") or file.ends_with(".png")):
+				continue
+			var path: String = str(dir) + "/" + file
+			if ResourceLoader.has_cached(path) or not ResourceLoader.exists(path):
+				continue
+			ResourceLoader.load_threaded_request(path, "", false, ResourceLoader.CACHE_MODE_REUSE)
+
+
+## Returns the best existing resource path for the requested art piece from res://assets/.
 static func resolve_art_path(kind: String, id: String = "") -> String:
-	var cur_theme: String = Settings.theme if Settings.theme != "" else "noir"
-
-	# 1. Active theme path check (if not default noir)
-	if cur_theme != "noir":
-		var theme_candidates: Array[String] = _get_candidates("res://themes/%s" % cur_theme, kind, id)
-		for p in theme_candidates:
-			if _path_exists(p):
-				return p
-
-	# 2. Classic Noir default/fallback path check
 	var noir_candidates: Array[String] = _get_candidates("res://assets", kind, id)
 	for p in noir_candidates:
 		if _path_exists(p):
 			return p
-
 	return ""
 
 
@@ -66,11 +77,14 @@ static func _get_candidates(root: String, kind: String, id: String) -> Array[Str
 				list.append("%s/cards/zocker_%s.jpg" % [root, id])
 				list.append("%s/art/cards/zocker_%s.jpg" % [root, id])
 		"razzia":
-			if id != "":
-				list.append("%s/cards/razzia_%s.jpg" % [root, id])
-				list.append("%s/art/cards/razzia_%s.jpg" % [root, id])
+			# ONE police card illustration for every venue (assets/art/cards/razzia.jpg): replacing that file changes the
+			# card everywhere. Per-venue copies (razzia_<BAR>.jpg) used to win over it, so a new illustration dropped into
+			# razzia.jpg kept showing the old art. The venue is carried by the card's colour rail, tint and name plate instead.
 			list.append("%s/cards/razzia.jpg" % root)
 			list.append("%s/art/cards/razzia.jpg" % root)
+		"back":
+			list.append("%s/cards/card_back.jpg" % root)
+			list.append("%s/art/cards/card_back.jpg" % root)
 		"character":
 			if id != "":
 				list.append("%s/characters/%s.png" % [root, id])

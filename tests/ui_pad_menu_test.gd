@@ -41,7 +41,7 @@ func _down_to(needle: String, n: int = 30) -> bool:
 			continue
 		if needle in b.text:
 			target = b
-		elif needle == "NEW GAME" and (b.name == "NewGameButton" or "QUICK START" in b.text or "빠른 시작" in b.text):
+		elif needle == "NEW GAME" and (b.name == "NewGameButton" or b.name == "PlayButton" or "QUICK START" in b.text or "빠른 시작" in b.text):
 			target = b
 		elif needle == "HOW TO PLAY" and (b.name == "HowToPlayButton" or "게임 방법" in b.text):
 			target = b
@@ -123,7 +123,7 @@ func _run() -> void:
 	await _pad(JOY_BUTTON_A)
 	await _frames(10)
 	# Phase 29: settings open in their own panel with tabs; the focus starts on the first tab
-	_ok("A opens the settings panel on its first tab", menu.find_child("SettingsModal", true, false) != null and "게임 진행" in _ftext(), _ftext())
+	_ok("A opens the settings panel on its first tab", menu.find_child("SettingsModal", true, false) != null and ("게임" in _ftext() or "Game" in _ftext()), _ftext())
 	await _pad(JOY_BUTTON_DPAD_RIGHT)
 	await _pad(JOY_BUTTON_DPAD_RIGHT)
 	_ok("d-pad moves along the tabs to 화면", "화면" in _ftext(), _ftext())

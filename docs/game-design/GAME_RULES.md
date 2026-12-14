@@ -27,7 +27,7 @@
   - 7~8인: 모든 카드(72장) 사용 (RULE-031).
 
 ### RULE-003: 컴포넌트 구성 (Components)
-- 6개 바 카드 (Colibri, Cotton Club, Havana Bar, The Jungle, Lincoln's, Jazz House)
+- 6개 바 카드 (The Raincheck, Scarlet Alibi, Greased Palm, Snitch Garden, Violet Bluff, Smoke & Brass)
 - 48장 도박꾼 카드 (`ZOCKER`): 6개 바 × 주사위 눈(1~6)
 - 24장 경찰 단속 카드 (`RAZZIA`): 6개 바 × 주사위 눈(1~6)
 - 84장 머니 카드 (총 $1,480,000):
@@ -145,7 +145,7 @@ $$\text{결투 점수} = \text{카드의 주사위 눈} + \text{주사위 굴림
 - 남은 54장으로 플레이.
 
 ### RULE-030: 3인 게임 세팅
-- Lincoln's 및 Jazz House 바 제거 (4개 바만 사용).
+- Violet Bluff 및 Smoke & Brass 바 제거 (4개 바만 사용).
 - 해당 두 바에 속한 모든 카드 제거.
 - 머니 카드 중 12장 제거:
   - $5k 2장, $10k 2장, $15k 2장, $20k 2장, $25k 1장, $30k 1장, $40k 1장, $50k 1장.

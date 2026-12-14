@@ -422,7 +422,7 @@ func _test_rule_scenarios() -> void:
 	for b in s3["bars"]:
 		if not b["active"]:
 			inactive += 1
-	ok(inactive == 2, "RULE-030: Lincoln's and Jazz House are inactive in a 3-player game")
+	ok(inactive == 2, "RULE-030: Violet Bluff and Smoke & Brass are inactive in a 3-player game")
 	var s5 := Eng.create_game({"playerCount": 5, "seed": 5})
 	ok(s5["cards"].size() == 72 - 18, "RULE-029: 4-6 players remove 18 cards (%d in play)" % s5["cards"].size())
 	var s8 := Eng.create_game({"playerCount": 8, "seed": 5})

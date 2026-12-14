@@ -4,35 +4,157 @@ extends Control
 ## Info is never colour-only (docs/05 §6): bar name, ZOCKER/RAZZIA text and the die pips are always drawn.
 
 const T = preload("res://ui/tokens.gd")
+const W = preload("res://ui/widgets.gd")
+const Settings = preload("res://ui/settings.gd")
+const EventCardScript = preload("res://ui/cards/event_card.gd")
 
 signal pressed(card_view)
+signal double_clicked(card_view)
 signal hover_changed(card_view)    # mouse entered / left (the hand fan reacts by lifting the card)
 
-var card: Dictionary = {}          # {id, type, barId, dieSymbol}
+var card: Dictionary = {}: set = _set_card          # {id, type, barId, dieSymbol}
 var face_up := true: set = _set_face_up
 var selected := false: set = _set_selected
+var sibling_dim := false: set = _set_sibling_dim    # gently dims unselected hand cards when another card is selected
 var locked := false: set = _set_locked
 var lock_text := "LOCKED"        # "" = a quiet veil instead of the plate (tutorial: "not this one yet")
 var dimmed := false: set = _set_dimmed
 var out_mark := false: set = _set_out
 var interactive := false: set = _set_interactive
-var hit_exclude: Control = null                  # a control the extended area must not cover (the PLAY CARD button)
+var hit_exclude: Control = null                  # a control the extended area must not cover (the PLAY button)
 var hit_extend := 0.0                              # px below the card that still count as "on the card" (a lifted card leaves its resting footprint)
 var art_mini := false                              # card lying on a venue poster: art + die + player name (BarView sets it)
 var caption := "": set = _set_caption       # small name tag (player name) under compact cards
 var hovering := false
+var _hover_uv := Vector2(0.5, 0.5)
 var lift := 0.0: set = _set_lift                # 0..1 shadow depth, tweened by the hand fan
 var focused := false: set = _set_focused    # keyboard / gamepad focus (distinct from `selected`)
+var _raid_flash := 0.0
+## What the card is worth THIS round when a rule changes it (Chicago Blackout flips 1<->6, Corrupt Chief +1 on raids):
+## the die corner shows this value and a "6→1 정전" tag says why. 0 = printed value applies.
+var eff_symbol := 0: set = _set_eff_symbol
+var eff_reason := ""
+var _info_corner: _CounterRotatedDieCorner = null
+
+
+class _CounterRotatedDieCorner extends Control:
+	const T2 = preload("res://ui/tokens.gd")
+	const W2 = preload("res://ui/widgets.gd")
+	var die_val: int = 1
+	var is_raid: bool = false
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		z_index = 2
+
+	func _draw() -> void:
+		if size.x <= 2.0 or size.y <= 2.0:
+			return
+		var k := size.x / 36.0
+		var r := Rect2(Vector2.ZERO, size)
+		# Drop shadow + dark outline so the high-contrast white die pops over any illustration
+		W2.sb(Color(0, 0, 0, 0.65), Color(0, 0, 0, 0), 0, int(round(6.0 * k)), Vector4.ZERO).draw(get_canvas_item(), Rect2(1.5 * k, 2.5 * k, size.x, size.y))
+		if is_raid:
+			W2.draw_die_pips(self, r, die_val, Color("ffffff"), T2.RAID_RED, Color("140709"), k, 2.3)
+		else:
+			W2.draw_die_pips(self, r, die_val, Color("ffffff"), Color("181512"), Color("0e0c0a"), k, 2.0)
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE     # only a card the player can pick takes the mouse (see _set_interactive)
-	resized.connect(func(): pivot_offset = size / 2.0; queue_redraw())
+	set_notify_local_transform(true)
+	_info_corner = _CounterRotatedDieCorner.new()
+	_info_corner.visible = false
+	add_child(_info_corner)
+	resized.connect(_on_resized)
+
+
+func _on_resized() -> void:
+	pivot_offset = size / 2.0
+	_sync_info_corner()
+	queue_redraw()
+
+
+func _set_card(v: Dictionary) -> void:
+	card = v
+	_update_card_tooltip()
+	_sync_info_corner()
+	queue_redraw()
+
+
+func _update_card_tooltip() -> void:
+	if card.is_empty():
+		tooltip_text = ""
+		return
+	var bid := str(card.get("barId", ""))
+	var sym := int(card.get("dieSymbol", 0))
+	if is_razzia():
+		tooltip_text = T.t("경찰 단속 → %s · 주사위 %d · 도박꾼을 쫓아내고 판돈 차지") % [T.bar_name(bid), sym]
+	else:
+		tooltip_text = T.t("%s · 주사위 %d · 혼자면 판돈 독식, 여럿이면 높은 주사위가 먼저 협상 제안") % [T.bar_name(bid), sym]
+
+
+func _sync_info_corner() -> void:
+	if _info_corner == null:
+		return
+	var show_corner := face_up and not card.is_empty() and not art_mini and size.x >= 84.0
+	_info_corner.visible = show_corner
+	if not show_corner:
+		return
+	var k := size.x / 130.0
+	var dsz := clampf(size.x * 0.28, 30.0, 58.0)
+	var pad := 7.0 * k if is_razzia() else 5.5 * k
+	_info_corner.position = Vector2(pad, pad)
+	_info_corner.size = Vector2(dsz, dsz)
+	_info_corner.pivot_offset = _info_corner.size * 0.5
+	_info_corner.rotation = -rotation             # counter-rotation: die stays strictly horizontal in hand fan!
+	_info_corner.die_val = eff_symbol if eff_symbol > 0 else int(card.get("dieSymbol", 1))
+	_info_corner.is_raid = is_razzia()
+	_info_corner.queue_redraw()
+
+
+## Short danger alert when a Police Raid card enters the hand (skipped when reduce_motion is enabled).
+func play_raid_entrance() -> void:
+	if not is_razzia() or Settings.reduce_motion or not is_inside_tree():
+		return
+	var tw := create_tween()
+	tw.tween_method(func(v: float): _raid_flash = v; queue_redraw(), 0.72, 0.0, 0.34)
+	var orig_x := position.x
+	var sh := create_tween()
+	sh.tween_property(self, "position:x", orig_x - 4.5, 0.04)
+	sh.tween_property(self, "position:x", orig_x + 4.5, 0.05)
+	sh.tween_property(self, "position:x", orig_x - 2.5, 0.04)
+	sh.tween_property(self, "position:x", orig_x, 0.05)
+
+
+func _set_eff_symbol(v: int) -> void:
+	if v == eff_symbol:
+		return
+	eff_symbol = v
+	_sync_info_corner()
+	queue_redraw()
 
 
 func _set_face_up(v: bool) -> void:
 	face_up = v
+	_sync_info_corner()
 	queue_redraw()
+
+
+func _set_sibling_dim(v: bool) -> void:
+	if sibling_dim == v:
+		return
+	sibling_dim = v
+	_sync_state_modulate()
+
+
+func _sync_state_modulate() -> void:
+	if locked:
+		modulate = Color(0.56, 0.56, 0.60, 0.88)
+	elif sibling_dim and not selected:
+		modulate = Color(0.68, 0.68, 0.71, 1.0)
+	else:
+		modulate = Color.WHITE
 
 
 func _set_lift(v: float) -> void:
@@ -47,11 +169,13 @@ func _set_focused(v: bool) -> void:
 
 func _set_selected(v: bool) -> void:
 	selected = v
+	_sync_state_modulate()
 	queue_redraw()
 
 
 func _set_locked(v: bool) -> void:
 	locked = v
+	_sync_state_modulate()
 	queue_redraw()
 
 
@@ -96,8 +220,15 @@ func _has_point(point: Vector2) -> bool:
 func _gui_input(event: InputEvent) -> void:
 	if not interactive:
 		return
+	if event is InputEventMouseMotion and hovering and size.x > 1.0 and size.y > 1.0:
+		_hover_uv = Vector2(clampf(event.position.x / size.x, 0.0, 1.0), clampf(event.position.y / size.y, 0.0, 1.0))
+		queue_redraw()
+		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		pressed.emit(self)
+		if event.double_click:
+			double_clicked.emit(self)
+		else:
+			pressed.emit(self)
 		accept_event()
 	elif event is InputEventScreenTouch and event.pressed:
 		pressed.emit(self)
@@ -105,7 +236,10 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_MOUSE_ENTER:
+	if what == NOTIFICATION_LOCAL_TRANSFORM_CHANGED:
+		if _info_corner != null and _info_corner.visible:
+			_info_corner.rotation = -rotation
+	elif what == NOTIFICATION_MOUSE_ENTER:
 		hovering = true
 		queue_redraw()
 		hover_changed.emit(self)
@@ -116,22 +250,11 @@ func _notification(what: int) -> void:
 
 
 func _sb(bg: Color, border: Color, bw: float, radius: float) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
-	sb.set_border_width_all(maxi(0, int(round(bw))))
-	sb.set_corner_radius_all(maxi(0, int(round(radius))))
-	sb.anti_aliasing = true
-	return sb
+	return W.sb(bg, border, maxi(0, int(round(bw))), maxi(0, int(round(radius))), Vector4.ZERO)
 
 
 func _text(s: String, pos: Vector2, font: Font, fsize: float, color: Color, width: float = -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	var px := int(round(T.fs(fsize)))
-	if width > 0.0:
-		while px > int(round(fsize)) and font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
-			px -= 1          # raised small text may never overflow its box: shrink back towards the design size
-	T.note_text(self, px, s)
-	draw_string(font, pos, s, align, width, px, color)
+	W.draw_text(self, s, pos, font, fsize, color, width, align)
 
 
 func _draw() -> void:
@@ -158,9 +281,17 @@ func _draw() -> void:
 		_text("OUT", Vector2(-w * 0.4, fs * 0.45), f, fs, T.DANGER, w * 0.8, HORIZONTAL_ALIGNMENT_CENTER)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if selected:
-		_sb(Color(0, 0, 0, 0), T.GOLD, maxf(2.0, 3.0 * w / 130.0), 9.0 * w / 130.0).draw(get_canvas_item(), Rect2(-3, -3, w + 6, h + 6))
+		if is_razzia() and face_up and not art_mini and w >= 84.0:
+			var cut := maxf(10.0, w * 0.11)
+			var glow := EventCardScript.chamfer_poly(Rect2(-4.0, -4.0, w + 8.0, h + 8.0), cut + 2.0)
+			glow.append(glow[0])
+			draw_polyline(glow, Color(T.GOLD, 0.45), 6.0, true)
+			draw_polyline(glow, T.GOLD, 2.8, true)
+		else:
+			_sb(Color(0, 0, 0, 0), Color(T.GOLD, 0.35), maxf(4.0, 6.0 * w / 130.0), 10.0 * w / 130.0).draw(get_canvas_item(), Rect2(-5, -5, w + 10, h + 10))
+			_sb(Color(0, 0, 0, 0), T.GOLD, maxf(2.2, 3.0 * w / 130.0), 8.0 * w / 130.0).draw(get_canvas_item(), Rect2(-2, -2, w + 4, h + 4))
 	elif interactive and hovering:
-		_sb(Color(0, 0, 0, 0), Color(T.GOLD, 0.55), 2.0, 9.0 * w / 130.0).draw(get_canvas_item(), Rect2(-2, -2, w + 4, h + 4))
+		_sb(Color(0, 0, 0, 0), Color(T.GOLD, 0.72), 2.0, 8.0 * w / 130.0).draw(get_canvas_item(), Rect2(-2, -2, w + 4, h + 4))
 	if focused:
 		# cream double ring: visible on top of the gold "selected" ring, so focus and selection never look the same
 		_sb(Color(0, 0, 0, 0), Color("fff4d6"), maxf(2.0, 2.5 * w / 130.0), 11.0 * w / 130.0).draw(get_canvas_item(), Rect2(-7, -7, w + 14, h + 14))
@@ -172,101 +303,188 @@ func _draw() -> void:
 		_text(lock_text, Vector2(w * 0.12, h * 0.42 + 16.0 * k2), T.font("title", 700), 12.0 * k2, T.GOLD, w * 0.76, HORIZONTAL_ALIGNMENT_CENTER)
 
 
-## ----- full face (hand / big) -----
+## The one police illustration takes on the raided venue's colour: a wash rising from the bottom of the art plus a thin rim.
+## Any illustration dropped into razzia.jpg gets it automatically (no per-venue copies to keep in sync).
+func _venue_wash(r: Rect2, col: Color) -> void:
+	var top := r.position.y + r.size.y * 0.35
+	draw_polygon(PackedVector2Array([Vector2(r.position.x, top), Vector2(r.end.x, top), r.end, Vector2(r.position.x, r.end.y)]),
+		PackedColorArray([Color(col, 0.0), Color(col, 0.0), Color(col, 0.42), Color(col, 0.42)]))
+	draw_rect(r, Color(col, 0.55), false, maxf(1.0, 1.5 * size.x / 130.0))
+
+
+static func _on_color_ink(col: Color) -> Color:
+	return Color("100c07") if col.get_luminance() > 0.40 else Color("fff8eb")
+
+
+## ----- full face (hand / big) — Slot Hierarchy: [Counter-Rotated InfoCorner] + [Art] + [NameBand] -----
+## Play Info (28% horizontal white die) -> Identity (venue icon + name / chamfered hazard raid) -> Atmosphere (full art).
 func _draw_face(w: float, h: float) -> void:
 	var k := w / 130.0
 	var col := T.bar_color(card["barId"])
 	var razzia := is_razzia()
-	# drop shadow (deeper and softer while lifted: the card reads as hovering above the table)
-	var sh := 4.0 * k + 10.0 * k * lift
-	_sb(Color(0, 0, 0, 0.45 + 0.1 * lift), Color(0, 0, 0, 0), 0, 9.0 * k).draw(get_canvas_item(), Rect2(2.5 * k + 3.0 * k * lift, sh, w, h))
-	if lift > 0.01:
-		_sb(Color(0, 0, 0, 0.18 * lift), Color(0, 0, 0, 0), 0, 14.0 * k).draw(get_canvas_item(), Rect2(-3.0 * k, sh + 3.0 * k, w + 8.0 * k, h + 6.0 * k))
-	# body + bar-coloured frame (the border colour tells which bar the card belongs to)
-	_sb(Color("1a140d") if not razzia else Color("14100c"), col, 4.0 * k, 9.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, h))
-	if razzia:
-		# police inner warning border matching venue color
-		draw_rect(Rect2(3.5 * k, 3.5 * k, w - 7.0 * k, h - 7.0 * k), Color(col.lightened(0.25), 0.65), false, maxf(1.0, 1.4 * k))
-	# header
-	var hf := T.font("title", 700)
-	var header_rect := Rect2(5 * k, 5 * k, w - 10 * k, 22 * k)
-	if razzia:
-		draw_rect(header_rect, Color("3d0d0b", 0.90))
-		draw_rect(header_rect, Color(T.DANGER, 0.85), false, maxf(1.0, k))
-		var p_icon: Texture2D = T.police_icon()
-		if p_icon != null:
-			draw_texture_rect(p_icon, Rect2(8 * k, 8 * k, 16 * k, 16 * k), false, Color("ffd770"))
-			draw_texture_rect(p_icon, Rect2(w - 24 * k, 8 * k, 16 * k, 16 * k), false, Color("ffd770"))
-		else:
-			_draw_police_star(Vector2(14 * k, 16.0 * k), 4.5 * k, T.GOLD)
-			_draw_police_star(Vector2(w - 14 * k, 16.0 * k), 4.5 * k, T.GOLD)
-	else:
-		draw_rect(header_rect, Color(col, 0.32).darkened(0.25))
-		draw_rect(header_rect, Color(col.lightened(0.3), 0.7), false, maxf(1.0, k))
-		var v_icon: Texture2D = T.venue_icon(str(card.get("barId", "")))
-		if v_icon != null:
-			draw_texture_rect(v_icon, Rect2(8 * k, 8 * k, 16 * k, 16 * k), false, Color(col.lightened(0.45), 0.95))
-			draw_texture_rect(v_icon, Rect2(w - 24 * k, 8 * k, 16 * k, 16 * k), false, Color(col.lightened(0.45), 0.95))
-		else:
-			_draw_police_star(Vector2(14 * k, 16.0 * k), 3.5 * k, T.GOLD)
-			_draw_police_star(Vector2(w - 14 * k, 16.0 * k), 3.5 * k, T.GOLD)
-	# the venue is the card's identity: fitted title text between flanking icons
-	var fit := T.fit_bar_name(str(card["barId"]), hf, int(round(T.fs(12.5 * k, 1.5))), int(round(9.0 * k)), w - 52 * k)
-	T.note_text(self, fit["px"], fit["text"])
-	draw_string(hf, Vector2(26 * k, 21.0 * k), fit["text"], HORIZONTAL_ALIGNMENT_CENTER, w - 52 * k, int(fit["px"]), Color("fff2d8") if razzia else T.GOLD)
+	var rad := 7.0 * k
+	var sh := 4.5 * k + 10.0 * k * lift
+	var art: Rect2
 
-	# art window
-	var art := Rect2(9 * k, 31 * k, w - 18 * k, 98 * k)
+	if razzia:
+		# EventCard (Police Raid): distinct chamfered cut-corner octagonal silhouette + diagonal crimson/black hazard border
+		var cut := maxf(10.0, w * 0.11)
+		var border_w := maxf(5.5, 6.5 * k)
+		var rim := T.GOLD if selected else (Color(T.GOLD, 0.85) if (hovering or focused) else T.RAID_RED)
+		EventCardScript.draw_hazard_frame(self, Rect2(0, 0, w, h), cut, border_w, rim, selected, Vector2(2.5 * k + 3.0 * k * lift, sh), 0.54 + 0.12 * lift)
+		art = Rect2(border_w, border_w, w - border_w * 2.0, h - border_w * 2.0)
+	else:
+		# HandCard (Gambler): dark outer outline + drop shadow + muted neutral frame (gold reserved ONLY for selected/focused)
+		_sb(Color(0, 0, 0, 0.52 + 0.12 * lift), Color(0, 0, 0, 0), 0, rad).draw(get_canvas_item(), Rect2(2.5 * k + 3.0 * k * lift, sh, w, h))
+		if lift > 0.01:
+			_sb(Color(0, 0, 0, 0.22 * lift), Color(0, 0, 0, 0), 0, 12.0 * k).draw(get_canvas_item(), Rect2(-3.0 * k, sh + 3.0 * k, w + 8.0 * k, h + 6.0 * k))
+		_sb(T.FRAME_OUTLINE, T.FRAME_OUTLINE, 2.0, rad + 1.0).draw(get_canvas_item(), Rect2(-1.0, -1.0, w + 2.0, h + 2.0))
+		var rim_col := T.GOLD if selected else (Color(T.GOLD, 0.80) if (hovering or focused) else T.FRAME_MUTED)
+		_sb(Color("141210"), rim_col, maxf(1.8, 2.2 * k), rad).draw(get_canvas_item(), Rect2(0, 0, w, h))
+		art = Rect2(3.5 * k, 3.5 * k, w - 7.0 * k, h - 7.0 * k)
+
+	# Fixed slot layout: ArtFrame occupies top area, NameBand occupies fixed bottom band (zero arbitrary overlays on art)
+	var band_h := 30.0 * k if not razzia else 36.0 * k
+	var art_slot := Rect2(art.position.x, art.position.y, art.size.x, maxf(24.0, art.size.y - band_h))
+	var band_slot := Rect2(art.position.x, art_slot.end.y, art.size.x, band_h)
+
+	# 2. ArtFrame slot (preserves full illustration cleanly)
 	var tex: Texture2D = T.art("razzia", str(card.get("barId", ""))) if razzia else T.art("zocker", str(card["barId"]))
 	if tex != null:
-		T.draw_cover(self, tex, art, 0.35)
+		T.draw_cover(self, tex, art_slot, 0.25)
 	else:
-		_draw_art_fallback(art, col, razzia, k)
-	# art frame
-	draw_rect(art, Color(Color(col.lightened(0.2), 0.85) if razzia else Color(T.BRASS, 0.8)), false, maxf(1.0, 1.4 * k))
-
-	# footer: Venue symbol + Name + 28px Die (NO repeated RAZZIA/ZOCKER except police cards)
-	draw_line(Vector2(7 * k, 131 * k), Vector2(w - 7 * k, 131 * k), Color(col if razzia else T.BRASS, 0.7 if razzia else 0.5), maxf(1.0, 1.2 * k))
-
-	# 28px+ Die box
-	var die_sz := 31.0 * k
-	var die_rect := Rect2(w - die_sz - 6.0 * k, 137.0 * k, die_sz, die_sz)
+		_draw_art_fallback(art_slot, col, razzia, k)
 	if razzia:
-		_draw_die_police(die_rect, int(card["dieSymbol"]), k, col)
-	else:
-		_draw_die(die_rect, int(card["dieSymbol"]), k)
+		_venue_wash(art_slot, col)
 
-	# Left/middle info section (icon + 1~3 word label / stamp)
-	var isz := 20.0 * k
-	var ix := 6.0 * k
-	var iy := 142.0 * k
-	var avail_w := die_rect.position.x - (ix + isz + 4.0 * k)
+	# Top-right Police Star emblem on EventCard (non-blocking danger cue paired with chamfered silhouette)
 	if razzia:
-		# Police Card: Badge icon + RAZZIA stamp text
+		var badge_sz := 22.0 * k
+		var br := Rect2(art_slot.end.x - badge_sz - 3.5 * k, art_slot.position.y + 3.5 * k, badge_sz, badge_sz)
+		_sb(Color("111216e8"), T.RAID_RED, maxf(1.2, 1.5 * k), 3.0 * k).draw(get_canvas_item(), br)
 		var p_icon: Texture2D = T.police_icon()
 		if p_icon != null:
-			draw_texture_rect(p_icon, Rect2(ix, iy, isz, isz), false, Color("ffd770"))
+			draw_texture_rect(p_icon, br.grow(-3.5 * k), false, Color("ff5c66"))
 		else:
-			_draw_police_star(Vector2(ix + isz * 0.5, iy + isz * 0.5), 6.5 * k, Color("ffd770"))
-		var sf := T.font("stamp")
-		var s_text := "RAID"
-		var s_sz := int(round(12.0 * k))
-		while s_sz > int(round(8.5 * k)) and sf.get_string_size(s_text, HORIZONTAL_ALIGNMENT_LEFT, -1, s_sz).x > avail_w:
-			s_sz -= 1
-		draw_string(sf, Vector2(ix + isz + 4.0 * k + 1, iy + 15.0 * k + 1), s_text, HORIZONTAL_ALIGNMENT_LEFT, avail_w, s_sz, Color(0, 0, 0, 0.85))
-		draw_string(sf, Vector2(ix + isz + 4.0 * k, iy + 15.0 * k), s_text, HORIZONTAL_ALIGNMENT_LEFT, avail_w, s_sz, Color("ffd770"))
+			_draw_police_star(br.get_center(), badge_sz * 0.34, Color("ff5c66"))
+
+	# v3: a thin venue-colour inner rim and gold Art-Deco corner ticks frame the illustration, so every gambler reads as
+	# "belongs to that club" at a glance (the name and icon still carry it: never colour-only)
+	if not razzia:
+		draw_rect(art_slot, Color(col, 0.75), false, maxf(1.2, 1.6 * k))
+		var tl := 9.0 * k
+		var gi := Color(T.GOLD, 0.85)
+		var a0 := art_slot.grow(-3.0 * k)
+		for cx in [a0.position.x, a0.end.x]:
+			for cy in [a0.position.y + (0.0 if true else 0.0), a0.end.y]:
+				var sx2: float = 1.0 if cx == a0.position.x else -1.0
+				var sy2: float = 1.0 if cy == a0.position.y else -1.0
+				if sx2 > 0 and sy2 > 0:
+					continue          # top-left holds the die corner
+				draw_line(Vector2(cx, cy), Vector2(cx + sx2 * tl, cy), gi, maxf(1.0, 1.4 * k))
+				draw_line(Vector2(cx, cy), Vector2(cx, cy + sy2 * tl), gi, maxf(1.0, 1.4 * k))
+	# 3. NameBand slot: Venue 24px monochrome icon + Venue Name ONLY (no decorative "Gambler" clutter)
+	var band_bg := Color("14090b") if razzia else Color("11100e").lerp(col, 0.16)
+	draw_rect(band_slot, band_bg)
+	if not razzia:
+		# soft vertical shade: the band reads as a lacquered plate, not a flat strip
+		draw_rect(Rect2(band_slot.position.x, band_slot.end.y - band_slot.size.y * 0.45, band_slot.size.x, band_slot.size.y * 0.45), Color(0, 0, 0, 0.28))
 	else:
-		# Gambler Card: Venue unique vector icon + Venue name (NO "ZOCKER", NO "RAZZIA")
-		var v_icon: Texture2D = T.venue_icon(str(card.get("barId", "")))
+		# police light bar: red lamp left, blue lamp right, a red header plate for the warning text
+		var hdr := Rect2(band_slot.position.x, band_slot.position.y, band_slot.size.x, 17.0 * k)
+		draw_rect(hdr, Color("6e0f15"))
+		var lamp := Vector2(9.0 * k, 5.0 * k)
+		draw_rect(Rect2(hdr.position.x + 4.0 * k, hdr.get_center().y - lamp.y * 0.5, lamp.x, lamp.y), Color("ff4a3d"))
+		draw_rect(Rect2(hdr.end.x - 4.0 * k - lamp.x, hdr.get_center().y - lamp.y * 0.5, lamp.x, lamp.y), Color("4a86ff"))
+		draw_circle(Vector2(hdr.position.x + 4.0 * k + lamp.x * 0.5, hdr.get_center().y), 7.0 * k, Color(1.0, 0.3, 0.24, 0.22))
+		draw_circle(Vector2(hdr.end.x - 4.0 * k - lamp.x * 0.5, hdr.get_center().y), 7.0 * k, Color(0.3, 0.5, 1.0, 0.22))
+	# Crisp CVD-safe venue color accent rail across top of NameBand
+	draw_rect(Rect2(band_slot.position.x, band_slot.position.y, band_slot.size.x, 3.0 * k), col)
+
+	var hf := T.font("title", 700)
+	var v_icon: Texture2D = T.venue_icon(str(card.get("barId", "")))
+	var ico_sz := 16.0 * k
+	if razzia:
+		# Explicit danger header + target venue ("→ SNITCH GARDEN") so raid target is unmistakable
+		var r_tag := T.t("경찰 단속")
+		var r_px := int(round(maxf(T.MIN_FLOOR_PX, T.fs(11.0 * k, 1.3))))
+		var r_f := T.font("ui", 800)
+		while r_px > int(T.MIN_FLOOR_PX) and r_f.get_string_size(r_tag, HORIZONTAL_ALIGNMENT_LEFT, -1, r_px).x > band_slot.size.x - 34.0 * k:
+			r_px -= 1
+		T.note_text(self, r_px, r_tag)
+		draw_string(r_f, Vector2(band_slot.position.x + 4.0 * k, band_slot.position.y + 13.5 * k), r_tag, HORIZONTAL_ALIGNMENT_CENTER, band_slot.size.x - 8.0 * k, r_px, Color("fff1ea"))
+		var target_txt := "→ " + T.bar_name(str(card["barId"]))
+		var short_txt := "→ " + str(T.BAR_SHORT.get(str(card["barId"]), T.bar_name(str(card["barId"]))))
+		var avail_w := band_slot.size.x - (ico_sz + 14.0 * k if v_icon != null else 10.0 * k)
+		var t_px := int(round(maxf(T.MIN_SCREEN_PX, T.fs(12.0 * k, 1.3))))
+		var chosen_txt := target_txt
+		while t_px > int(T.MIN_FLOOR_PX) and hf.get_string_size(chosen_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, t_px).x > avail_w:
+			t_px -= 1
+		if hf.get_string_size(target_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, t_px).x > avail_w:
+			chosen_txt = short_txt
+			t_px = int(round(maxf(T.MIN_SCREEN_PX, T.fs(12.0 * k, 1.3))))
+			while t_px > int(T.MIN_FLOOR_PX) and hf.get_string_size(chosen_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, t_px).x > avail_w:
+				t_px -= 1
+		var tw := hf.get_string_size(chosen_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, t_px).x
+		var group_w := tw + (ico_sz + 4.0 * k if v_icon != null else 0.0)
+		var gx := band_slot.position.x + (band_slot.size.x - group_w) * 0.5
 		if v_icon != null:
-			draw_texture_rect(v_icon, Rect2(ix, iy, isz, isz), false, Color(col.lightened(0.4), 0.95))
-		var tf := T.font("title", 700)
-		var v_name: String = str(T.BAR_SHORT.get(str(card.get("barId", "")), str(card.get("barId", ""))))
-		var v_sz := int(round(11.5 * k))
-		while v_sz > int(round(8.0 * k)) and tf.get_string_size(v_name, HORIZONTAL_ALIGNMENT_LEFT, -1, v_sz).x > avail_w:
-			v_sz -= 1
-		draw_string(tf, Vector2(ix + isz + 4.0 * k + 1, iy + 15.0 * k + 1), v_name, HORIZONTAL_ALIGNMENT_LEFT, avail_w, v_sz, Color(0, 0, 0, 0.85))
-		draw_string(tf, Vector2(ix + isz + 4.0 * k, iy + 15.0 * k), v_name, HORIZONTAL_ALIGNMENT_LEFT, avail_w, v_sz, T.GOLD)
+			draw_texture_rect(v_icon, Rect2(gx, band_slot.end.y - ico_sz - 2.5 * k, ico_sz, ico_sz), false, col.lightened(0.22))
+			gx += ico_sz + 4.0 * k
+		T.note_text(self, t_px, chosen_txt)
+		draw_string(hf, Vector2(gx, band_slot.end.y - 5.0 * k), chosen_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, t_px, Color("fff7e6"))
+	else:
+		# Gambler NameBand: monochrome 24px venue silhouette icon + venue name ONLY (>= 12px at 1280x800)
+		var avail_w := band_slot.size.x - (ico_sz + 14.0 * k if v_icon != null else 10.0 * k)
+		var fit := T.fit_bar_name(str(card["barId"]), hf, int(round(maxf(T.MIN_SCREEN_PX, T.fs(12.5 * k, 1.35)))), int(T.MIN_FLOOR_PX), avail_w)
+		var t_px: int = int(fit["px"])
+		var nm: String = str(fit["text"])
+		var tw := hf.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, t_px).x
+		var group_w := tw + (ico_sz + 5.0 * k if v_icon != null else 0.0)
+		var gx := band_slot.position.x + (band_slot.size.x - group_w) * 0.5
+		if v_icon != null:
+			draw_texture_rect(v_icon, Rect2(gx, band_slot.position.y + 3.0 * k + (band_slot.size.y - 3.0 * k - ico_sz) * 0.5, ico_sz, ico_sz), false, col.lightened(0.22))
+			gx += ico_sz + 5.0 * k
+		T.note_text(self, t_px, nm)
+		draw_string(hf, Vector2(gx, band_slot.position.y + 3.0 * k + (band_slot.size.y - 3.0 * k) * 0.5 + t_px * 0.36), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, t_px, Color("fff7e6"))
+
+	# Re-stroke neutral/active outer rim cleanly on Gambler cards
+	if not razzia:
+		var rim_col2 := T.GOLD if selected else (Color(T.GOLD, 0.80) if (hovering or focused) else T.FRAME_MUTED)
+		_sb(Color(0, 0, 0, 0), rim_col2, maxf(1.8, 2.2 * k), rad).draw(get_canvas_item(), Rect2(0, 0, w, h))
+
+	# the round's rule changed this card's value: printed -> now, and the rule's name, right beside the die
+	if eff_symbol > 0 and eff_symbol != int(card.get("dieSymbol", 0)):
+		var tf := T.font("ui", 800)
+		var tp := int(round(maxf(T.MIN_FLOOR_PX, 11.0 * k)))
+		var tag := "%d→%d %s" % [int(card.get("dieSymbol", 0)), eff_symbol, eff_reason]
+		var tw2 := tf.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, tp).x + 10.0 * k
+		var dsz := clampf(w * 0.28, 30.0, 58.0)
+		var tr2 := Rect2(Vector2(minf(dsz + 10.0 * k, w - tw2 - 4.0 * k), 6.0 * k + dsz * 0.5 - (tp + 6.0 * k) * 0.5), Vector2(tw2, tp + 6.0 * k))
+		draw_rect(tr2, Color("2a1747f0"))
+		draw_rect(tr2, Color("c9a6ff"), false, 1.0)
+		draw_string(tf, Vector2(tr2.position.x, tr2.position.y + tr2.size.y * 0.5 + tp * 0.36), tag, HORIZONTAL_ALIGNMENT_CENTER, tr2.size.x, tp, Color("f1e6ff"))
+
+	# Warning flash overlay when a Police Raid enters hand
+	if razzia and _raid_flash > 0.01:
+		draw_colored_polygon(EventCardScript.chamfer_poly(Rect2(0, 0, w, h), maxf(10.0, w * 0.11)), Color(T.RAID_RED, _raid_flash * 0.45))
+
+	# Tactile foil specular sheen on hovered / selected playable cards (event-driven, zero idle cost)
+	if interactive and (hovering or selected) and not locked:
+		var sx: float = lerpf(0.18, 0.82, _hover_uv.x if hovering else 0.35) * w
+		var band_w: float = w * 0.22
+		var skew: float = h * 0.24
+		var sheen_col := Color("ffeec4", 0.14 if selected else 0.10) if not razzia else Color("ffc8cc", 0.14)
+		var x1 := clampf(sx - band_w * 0.5, art.position.x, art.end.x)
+		var x2 := clampf(sx + band_w * 0.5, art.position.x, art.end.x)
+		var x3 := clampf(sx + band_w * 0.5 - skew, art.position.x, art.end.x)
+		var x4 := clampf(sx - band_w * 0.5 - skew, art.position.x, art.end.x)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(x1, art.position.y),
+			Vector2(x2, art.position.y),
+			Vector2(x3, art.end.y),
+			Vector2(x4, art.end.y),
+		]), sheen_col)
 
 
 func _draw_police_star(center: Vector2, r: float, color: Color) -> void:
@@ -278,27 +496,8 @@ func _draw_police_star(center: Vector2, r: float, color: Color) -> void:
 	draw_colored_polygon(pts, color)
 
 
-func _draw_die_police(r: Rect2, n: int, k: float, col: Color = Color("c9402f")) -> void:
-	_sb(Color("16100d"), Color(col.lightened(0.25), 0.95), maxf(1.0, 1.8 * k), 5.0 * k).draw(get_canvas_item(), r)
-	var cream := Color("fff2d8")
-	var pr := r.size.x * 0.085
-	var m := r.size.x * 0.27
-	var l := r.position.x + m
-	var rr := r.end.x - m
-	var t := r.position.y + m
-	var b := r.end.y - m
-	var cxm := r.position.x + r.size.x / 2.0
-	var cym := r.position.y + r.size.y / 2.0
-	var pts: Array = []
-	match n:
-		1: pts = [Vector2(cxm, cym)]
-		2: pts = [Vector2(l, t), Vector2(rr, b)]
-		3: pts = [Vector2(l, t), Vector2(cxm, cym), Vector2(rr, b)]
-		4: pts = [Vector2(l, t), Vector2(rr, t), Vector2(l, b), Vector2(rr, b)]
-		5: pts = [Vector2(l, t), Vector2(rr, t), Vector2(cxm, cym), Vector2(l, b), Vector2(rr, b)]
-		_: pts = [Vector2(l, t), Vector2(rr, t), Vector2(l, cym), Vector2(rr, cym), Vector2(l, b), Vector2(rr, b)]
-	for p in pts:
-		draw_circle(p, maxf(1.4, pr), cream)
+func _draw_die_police(r: Rect2, n: int, k: float, _col: Color = Color("f05245")) -> void:
+	W.draw_die_pips(self, r, n, Color("8a1814"), T.GOLD, Color("fff7db"), k, 1.8)
 
 
 func _draw_art_fallback(art: Rect2, col: Color, razzia: bool, k: float) -> void:
@@ -393,26 +592,7 @@ func _draw_badge(center: Vector2, k: float) -> void:
 
 
 func _draw_die(r: Rect2, n: int, k: float) -> void:
-	_sb(Color("0e0b08"), T.BRASS, maxf(1.0, 1.4 * k), 5.0 * k).draw(get_canvas_item(), r)
-	var cream := Color("efe6cf")
-	var pr := r.size.x * 0.085
-	var m := r.size.x * 0.27
-	var l := r.position.x + m
-	var rr := r.end.x - m
-	var t := r.position.y + m
-	var b := r.end.y - m
-	var cxm := r.position.x + r.size.x / 2.0
-	var cym := r.position.y + r.size.y / 2.0
-	var pts: Array = []
-	match n:
-		1: pts = [Vector2(cxm, cym)]
-		2: pts = [Vector2(l, t), Vector2(rr, b)]
-		3: pts = [Vector2(l, t), Vector2(cxm, cym), Vector2(rr, b)]
-		4: pts = [Vector2(l, t), Vector2(rr, t), Vector2(l, b), Vector2(rr, b)]
-		5: pts = [Vector2(l, t), Vector2(rr, t), Vector2(cxm, cym), Vector2(l, b), Vector2(rr, b)]
-		_: pts = [Vector2(l, t), Vector2(rr, t), Vector2(l, cym), Vector2(rr, cym), Vector2(l, b), Vector2(rr, b)]
-	for p in pts:
-		draw_circle(p, maxf(1.4, pr), cream)
+	W.draw_die_pips(self, r, n, Color("faf3e0"), T.BRASS, Color("16100a"), k, 1.6)
 
 
 ## ----- poster face: a card lying on a venue poster. Keeps the artwork, the die, ZOCKER/RAZZIA and the PLAYER NAME legible.
@@ -421,26 +601,34 @@ func _draw_mini_face(w: float, h: float) -> void:
 	var col := T.bar_color(card["barId"])
 	var razzia := is_razzia()
 	_sb(Color(0, 0, 0, 0.5), Color(0, 0, 0, 0), 0, 7.0 * k).draw(get_canvas_item(), Rect2(2.0 * k, 3.5 * k, w, h))
-	_sb(Color("1a140d") if not razzia else Color("14100c"), col, maxf(2.0, 3.0 * k), 7.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, h))
-	if razzia:
-		draw_rect(Rect2(2.5 * k, 2.5 * k, w - 5.0 * k, h - 5.0 * k), Color(col.lightened(0.25), 0.6), false, maxf(1.0, 1.2 * k))
+	_sb(Color("17120c") if not razzia else Color("0d1016"), Color("c8d4e3") if razzia else Color("e8d8b5"), maxf(1.8, 2.4 * k), 7.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, h))
 	var nfs := T.fs(10.5 * k, 1.6)
 	var nb := nfs * 1.35
 	var r1 := maxf(nfs * 1.5, h * 0.17)
-	var art := Rect2(4.0 * k, 4.0 * k, w - 8.0 * k, h - 4.0 * k - 3.0 * k - r1 - 2.0 * k - nb - 3.0 * k)
+	var art := Rect2(3.0 * k, 3.0 * k, w - 6.0 * k, h - 3.0 * k - 3.0 * k - r1 - 2.0 * k - nb - 3.0 * k)
 	var tex: Texture2D = T.art("razzia", str(card.get("barId", ""))) if razzia else T.art("zocker", str(card["barId"]))
 	if tex != null:
 		T.draw_cover(self, tex, art, 0.35)
 	else:
 		_draw_art_fallback(art, col, razzia, art.size.x / 130.0)
-	draw_rect(art, Color(Color(col.lightened(0.2), 0.85) if razzia else Color(T.BRASS, 0.8)), false, maxf(1.0, 1.2 * k))
-	var y1 := art.end.y + 3.0 * k
+	if razzia:
+		_venue_wash(art, col)
+		# Compact crimson-gold police star crest in top-left (leaves art unobstructed)
+		var m_cr := Rect2(art.position.x + 2.5 * k, art.position.y + 2.5 * k, maxf(14.0, 18.0 * k), maxf(14.0, 18.0 * k))
+		_sb(Color("7a1317f0"), Color("f2cf78"), maxf(1.0, 1.2 * k), 2.5 * k).draw(get_canvas_item(), m_cr)
+		_draw_police_star(m_cr.get_center(), m_cr.size.x * 0.33, Color("ffe28a"))
+		draw_rect(art, Color("c8342d", 0.65), false, maxf(1.0, 1.1 * k))
+	else:
+		draw_rect(art, Color(T.GOLD, 0.48), false, maxf(1.0, 1.0 * k))
+	var y1 := art.end.y + 2.5 * k
+	# Crisp club-color Art Deco divider bar above mini nameplate
+	draw_rect(Rect2(3.0 * k, art.end.y, w - 6.0 * k, 2.2 * k), col)
 	var d := minf(r1, w * 0.4)
 	if razzia:
 		_draw_die_police(Rect2(w - 4.0 * k - d, y1, d, d), int(card["dieSymbol"]), k * 0.9, col)
 	else:
 		_draw_die(Rect2(w - 4.0 * k - d, y1, d, d), int(card["dieSymbol"]), k * 0.9)
-	var label: String = "RAZZIA" if razzia else str(T.BAR_SHORT.get(str(card.get("barId", "")), ""))
+	var label: String = T.t("단속!") if razzia else str(T.BAR_SHORT.get(str(card.get("barId", "")), ""))
 	var lf := T.font("stamp" if razzia else "title", 800)
 	var lpx := int(round(T.fs(9.5 * k, 1.5)))
 	var room := w - 8.0 * k - d - 4.0 * k
@@ -478,13 +666,14 @@ func _draw_compact(w: float, h: float) -> void:
 	var col := T.bar_color(card["barId"])
 	var razzia := is_razzia()
 	_sb(Color(0, 0, 0, 0.45), Color(0, 0, 0, 0), 0, 6.0 * k).draw(get_canvas_item(), Rect2(1.5 * k, 2.5 * k, w, h))
-	_sb(Color("1a140d") if not razzia else Color("14100c"), col, 2.6 * k, 6.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, h))
-	if razzia:
-		draw_rect(Rect2(1.8 * k, 1.8 * k, w - 3.6 * k, h - 3.6 * k), Color(col.lightened(0.25), 0.5), false, maxf(1.0, k))
+	_sb(Color("17120c") if not razzia else Color("0d1016"), Color("c8d4e3") if razzia else col, 2.2 * k, 6.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, h))
 	var f := T.font("stamp" if razzia else "title", 800)
-	var label: String = "RAZZIA" if razzia else str(T.BAR_SHORT.get(str(card.get("barId", "")), ""))
-	var tcol := Color("ffd770") if razzia else T.GOLD
-	draw_rect(Rect2(3 * k, 3 * k, w - 6 * k, 11 * k), Color(col, 0.40) if razzia else Color(col, 0.30))
+	var label: String = "RAID" if razzia else str(T.BAR_SHORT.get(str(card.get("barId", "")), ""))
+	var tcol := Color("f6d97e") if razzia else _on_color_ink(col)
+	if razzia:
+		draw_rect(Rect2(2.5 * k, 2.5 * k, w - 5.0 * k, 11.5 * k), Color("7d181c"))
+	else:
+		draw_rect(Rect2(2.5 * k, 2.5 * k, w - 5.0 * k, 11.5 * k), col)
 	var phys := T.phys(self)
 	var words_ok: bool = 8.2 * k * phys >= 6.0          # too small to read (a played card beside a rail chip on a phone)?
 	if words_ok:
@@ -498,10 +687,13 @@ func _draw_compact(w: float, h: float) -> void:
 		if v_ico != null:
 			draw_texture_rect(v_ico, Rect2((w - 9.0 * k) / 2.0, 4.0 * k, 9.0 * k, 9.0 * k), false, Color(col.lightened(0.4), 0.95))
 	var d := minf(w - 14 * k, h * (0.32 if caption != "" else 0.40))
-	_draw_die(Rect2((w - d) / 2.0, 17 * k, d, d), int(card["dieSymbol"]), k * 0.9)
+	if razzia:
+		_draw_die_police(Rect2((w - d) / 2.0, 17 * k, d, d), int(card["dieSymbol"]), k * 0.9, T.DANGER)
+	else:
+		_draw_die(Rect2((w - d) / 2.0, 17 * k, d, d), int(card["dieSymbol"]), k * 0.9)
 	if h > 56.0 * k and words_ok:
 		var cf := T.font("title", 600)
-		var fit := T.fit_bar_name(str(card["barId"]), cf, int(round(T.fs(6.4 * k, 1.6))), int(round(5.0 * k)), w - 4 * k)
+		var fit := T.fit_bar_name(str(card["barId"]), cf, int(round(T.fs(6.4 * k, 1.6))), int(round(5.0 * k)), w - 4 * k, true)
 		T.note_text(self, fit["px"], fit["text"])
 		draw_string(cf, Vector2(2 * k, h - (22.0 * k if caption != "" else 5 * k)), fit["text"], HORIZONTAL_ALIGNMENT_CENTER, w - 4 * k, int(fit["px"]), Color(T.TEXT_DIM, 0.9))
 	_caption_band(w, h, k)
@@ -520,8 +712,16 @@ func _caption_band(w: float, h: float, k: float) -> void:
 ## ----- back -----
 func _draw_back(w: float, h: float) -> void:
 	var k := w / 130.0
-	_sb(Color(0, 0, 0, 0.45), Color(0, 0, 0, 0), 0, 9.0 * k).draw(get_canvas_item(), Rect2(2.5 * k, 4.0 * k, w, h))
-	_sb(Color("120d09"), T.BRASS, maxf(1.5, 3.0 * k), 9.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, h))
+	_sb(Color(0, 0, 0, 0.50), Color(0, 0, 0, 0), 0, 8.0 * k).draw(get_canvas_item(), Rect2(2.5 * k, 4.0 * k, w, h))
+	_sb(T.FRAME_OUTLINE, T.FRAME_OUTLINE, 2.0, 9.0 * k).draw(get_canvas_item(), Rect2(-1.0, -1.0, w + 2.0, h + 2.0))
+	_sb(Color("120d09"), T.FRAME_MUTED, maxf(1.5, 2.4 * k), 8.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, h))
+	var back_tex: Texture2D = T.art("back")
+	if back_tex != null:
+		var pad := maxf(2.0, 3.0 * k)
+		T.draw_cover(self, back_tex, Rect2(pad, pad, w - pad * 2.0, h - pad * 2.0), 0.5)
+		_sb(Color(0, 0, 0, 0), T.FRAME_MUTED, maxf(1.5, 2.4 * k), 8.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, h))
+		_caption_band(w, h, w / 52.0 if w < 84.0 else k)
+		return
 	var inner := Rect2(7 * k, 7 * k, w - 14 * k, h - 14 * k)
 	draw_rect(inner, Color(T.GOLD_DIM, 0.55), false, maxf(1.0, 1.2 * k))
 	# diamond lattice

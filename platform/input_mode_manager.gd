@@ -6,6 +6,10 @@ extends Node
 ## - 이벤트를 소비하는 곳은 "포커스가 아무 데도 없을 때의 첫 방향키/확인" 하나뿐입니다(포커스 복구).
 
 enum Mode { UNKNOWN, KEYBOARD_MOUSE, GAMEPAD, TOUCH }
+## v19: which button labels the pad in use carries. Decided from the pad the player last pressed (not from "a pad is
+## connected"), by USB vendor id first and the device name second. GENERIC never guesses letters: it names the button by
+## its position ("아래 버튼"), which is right on every pad, Nintendo layouts included.
+enum PadFamily { XBOX, PLAYSTATION, STEAM_DECK, GENERIC }
 
 signal input_mode_changed(mode: int, device: int)
 signal gamepad_connected(device: int, pad_name: String)
@@ -24,10 +28,25 @@ const EXTRA_ACTIONS := [
 	["toggle_mute", KEY_M, JOY_BUTTON_BACK],      # 음소거 (Steam Deck의 "보기" 버튼)
 	["venue_info", KEY_I, JOY_BUTTON_Y],          # 고른 카드의 술집 정보 (마우스 없이 술집 카드를 여는 방법)
 	["skip_anim", KEY_S, JOY_BUTTON_X],           # 진행 중인 연출 건너뛰기 (탭과 같은 동작)
+	# v19: 화면마다 따로 KEY_Q / JOY_BUTTON_LEFT_SHOULDER 를 검사하던 것을 액션 하나로 모았습니다.
+	["tab_prev", KEY_Q, JOY_BUTTON_LEFT_SHOULDER],  # 이전 탭·분류 / 협상 금액 내리기
+	["tab_next", KEY_E, JOY_BUTTON_RIGHT_SHOULDER], # 다음 탭·분류 / 협상 금액 올리기
+	["peek", KEY_TAB, -1],                        # 누르고 있는 동안 정산판을 걷어 테이블 보기 (패드: 왼쪽 트리거, 아래 PEEK_AXIS)
 ]
+const PEEK_AXIS := JOY_AXIS_TRIGGER_LEFT
+
+## USB vendor ids (fixed by the USB-IF; Godot reports them in Input.get_joy_info on Linux and Windows SDL-mapped pads)
+const VENDOR_SONY := 0x054C
+const VENDOR_MICROSOFT := 0x045E
+const VENDOR_VALVE := 0x28DE
+const VENDOR_NINTENDO := 0x057E
+const PRODUCT_STEAM_DECK := 0x1205
+const PRODUCTS_DUALSENSE := [0x0CE6, 0x0DF2]
 
 var mode: int = Mode.UNKNOWN
 var last_device: int = -1
+var pad_family: int = PadFamily.XBOX     # the labels of the last pad pressed (meaningful in GAMEPAD mode)
+var pad_is_dualsense := false            # PS5: the Back button is "만들기" (Create), on PS4 it is SHARE
 var headless: bool = false
 var _mouse_travel: float = 0.0
 
@@ -37,6 +56,7 @@ func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
 	ensure_bindings()
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+	get_viewport().gui_focus_changed.connect(_on_focus_changed)
 
 
 ## ---------------------------------------------------------------- 입력 맵
@@ -55,6 +75,18 @@ static func ensure_bindings() -> void:
 			_add_key(action, int(spec[1]))
 		if int(spec[2]) >= 0:
 			_add_joy(action, int(spec[2]))
+	_add_axis("peek", PEEK_AXIS)
+
+
+static func _add_axis(action: String, axis: int) -> void:
+	for e in InputMap.action_get_events(action):
+		if e is InputEventJoypadMotion and (e as InputEventJoypadMotion).axis == axis:
+			return
+	var jm := InputEventJoypadMotion.new()
+	jm.axis = axis as JoyAxis
+	jm.axis_value = 1.0
+	jm.device = -1
+	InputMap.action_add_event(action, jm)
 
 
 static func _add_joy(action: String, button: int) -> void:
@@ -81,6 +113,7 @@ static func _add_key(action: String, key: int) -> void:
 ## ---------------------------------------------------------------- 입력 모드
 
 func _input(event: InputEvent) -> void:
+	_note_nav(event)
 	var next: int = mode
 	if event is InputEventJoypadButton:
 		if (event as InputEventJoypadButton).pressed:
@@ -101,7 +134,10 @@ func _input(event: InputEvent) -> void:
 			next = Mode.KEYBOARD_MOUSE
 	elif event is InputEventMouseMotion:
 		if event.device != InputEvent.DEVICE_ID_EMULATION:
-			_mouse_travel += (event as InputEventMouseMotion).relative.length()
+			# v19: screen pixels (screen_relative), not canvas units: `relative` is scaled by the stretch factor, so the
+			# same hand movement counted 3x less on a 4K monitor than on a Steam Deck, and far more in a small window.
+			var mmo := event as InputEventMouseMotion
+			_mouse_travel += mmo.screen_relative.length() if mmo.screen_relative != Vector2.ZERO else mmo.relative.length()
 			if _mouse_travel >= MOUSE_SWITCH_PX:
 				next = Mode.KEYBOARD_MOUSE
 	elif event is InputEventKey:
@@ -109,11 +145,15 @@ func _input(event: InputEvent) -> void:
 			next = Mode.KEYBOARD_MOUSE
 	if next != mode:
 		_set_mode(next, event.device)
+	elif next == Mode.GAMEPAD and event.device != last_device:
+		_set_mode(next, event.device)          # another pad took over (e.g. a PS pad plugged into a Steam Deck)
 
 
 func _set_mode(m: int, device: int) -> void:
 	mode = m
 	last_device = device
+	if m == Mode.GAMEPAD:
+		_detect_family(device)
 	_mouse_travel = 0.0
 	if not headless:
 		# 게임패드로 조작할 때는 커서를 숨기고, 마우스를 다시 움직이면 보입니다.
@@ -125,14 +165,146 @@ func mode_name() -> String:
 	return ["UNKNOWN", "KEYBOARD_MOUSE", "GAMEPAD", "TOUCH"][mode]
 
 
+func family_name() -> String:
+	return ["XBOX", "PLAYSTATION", "STEAM_DECK", "GENERIC"][pad_family]
+
+
+func _detect_family(device: int) -> void:
+	var nm := Input.get_joy_name(device) if device >= 0 else ""
+	var info: Dictionary = Input.get_joy_info(device) if device >= 0 else {}
+	var sdm: Node = get_tree().root.get_node_or_null("SteamDeckManager") if is_inside_tree() else null
+	var on_deck: bool = sdm != null and int(sdm.get("kind")) == 3       # SteamDeckManager.PlatformKind.STEAM_DECK_CONFIRMED
+	pad_family = family_of(nm, info, on_deck)
+	pad_is_dualsense = pad_family == PadFamily.PLAYSTATION and (_usb_id(info, "product_id") in PRODUCTS_DUALSENSE or "dualsense" in nm.to_lower())
+
+
+static func _usb_id(info: Dictionary, key: String) -> int:
+	var v = info.get(key, null)
+	if v == null:
+		return -1
+	if v is int:
+		return v
+	var t := str(v).strip_edges().to_lower()
+	if t.begins_with("0x"):
+		return t.substr(2).hex_to_int()
+	return int(t) if t.is_valid_int() else (t.hex_to_int() if t.is_valid_hex_number() else -1)
+
+
+## Which labels a pad carries, from its USB ids and its name. Steam Input's virtual pad reports the Xbox 360 layout; on a
+## confirmed Steam Deck it is the Deck's own buttons (A B X Y, L1 R1, View, Menu), elsewhere the real pad behind it is
+## unknown without Steamworks, and the Xbox letters it reports are shown.
+static func family_of(pad_name: String, info: Dictionary, on_deck: bool) -> int:
+	var n := pad_name.to_lower()
+	var vendor := _usb_id(info, "vendor_id")
+	var product := _usb_id(info, "product_id")
+	if vendor == VENDOR_SONY or "playstation" in n or "dualshock" in n or "dualsense" in n or "ps4" in n or "ps5" in n or n.begins_with("sony"):
+		return PadFamily.PLAYSTATION
+	if vendor == VENDOR_VALVE or "steam" in n:
+		if product == PRODUCT_STEAM_DECK or "steam deck" in n or on_deck:
+			return PadFamily.STEAM_DECK
+		return PadFamily.XBOX
+	if vendor == VENDOR_NINTENDO or "nintendo" in n or "switch" in n or "joy-con" in n:
+		return PadFamily.GENERIC                 # A/B and X/Y sit swapped against the Xbox letters: name positions instead
+	if vendor == VENDOR_MICROSOFT or "xbox" in n or "xinput" in n or "x-box" in n:
+		return PadFamily.XBOX
+	if on_deck:
+		return PadFamily.STEAM_DECK              # the Deck's own controls under a name we do not know
+	return PadFamily.GENERIC
+
+
 func _on_joy_connection_changed(device: int, connected: bool) -> void:
 	if connected:
 		gamepad_connected.emit(device, Input.get_joy_name(device))
 	else:
 		gamepad_disconnected.emit(device)
 		# 쓰던 패드가 빠지면 키보드·마우스 안내로 돌아갑니다(커서도 다시 보이게).
-		if mode == Mode.GAMEPAD and Input.get_connected_joypads().is_empty():
-			_set_mode(Mode.KEYBOARD_MOUSE, -1)
+		# v19: 다른 패드가 남아 있으면 그 패드의 버튼 이름으로 바꿉니다(예: Steam Deck에 꽂았던 PS 패드를 뺐을 때).
+		if mode == Mode.GAMEPAD and device == last_device:
+			var rest := Input.get_connected_joypads()
+			rest.erase(device)
+			if rest.is_empty():
+				_set_mode(Mode.KEYBOARD_MOUSE, -1)
+			else:
+				_set_mode(Mode.GAMEPAD, int(rest[0]))
+
+
+## ---------------------------------------------------------------- 포커스 범위 (v19 → v20)
+
+## A D-pad / arrow press that would move focus somewhere a pad player cannot use is corrected right away:
+##  * out of the open modal or panel ("focus scope") to the screen behind it  -> focus stays where it was
+##  * onto a disabled or hidden control                                       -> it keeps going the same way to the next
+##                                                                               usable control, or stays where it was
+## Only focus changes caused by navigation are touched; a mouse click or a screen's own grab_focus() is never undone.
+## Scope: ModalStack's top modal, else the topmost visible node in the group "focus_scope" (pause panel, negotiation).
+const NAV_SIDES := [["ui_up", SIDE_TOP], ["ui_down", SIDE_BOTTOM], ["ui_left", SIDE_LEFT], ["ui_right", SIDE_RIGHT], ["ui_focus_next", -1], ["ui_focus_prev", -1]]
+var _nav_frame := -100
+var _nav_side := -1
+var _prev_focus: Control = null
+var corrections := 0                     # how many moves the guard corrected (tests, diagnostics)
+
+
+func _note_nav(event: InputEvent) -> void:
+	if event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag:
+		return
+	for pair in NAV_SIDES:
+		if event.is_action_pressed(pair[0], true):
+			_nav_frame = Engine.get_process_frames()
+			_nav_side = int(pair[1])
+			return
+
+
+static func _usable(c: Control) -> bool:
+	return c != null and is_instance_valid(c) and c.is_inside_tree() and c.is_visible_in_tree() and c.focus_mode != Control.FOCUS_NONE \
+		and not (c is BaseButton and (c as BaseButton).disabled)
+
+
+func focus_scope() -> Control:
+	var ms: Node = get_tree().root.get_node_or_null("ModalStack") if is_inside_tree() else null
+	if ms != null and ms.has_method("top"):
+		var t = ms.call("top")
+		if t != null and is_instance_valid(t) and (t as Control).is_visible_in_tree():
+			return t
+	var best: Control = null
+	var best_z := -100000
+	for n in get_tree().get_nodes_in_group("focus_scope"):
+		var c := n as Control
+		if c == null or not c.is_visible_in_tree():
+			continue
+		var z := effective_z(c)
+		if best == null or z > best_z or (z == best_z and c.is_greater_than(best)):
+			best = c
+			best_z = z
+	return best
+
+
+func _on_focus_changed(c: Control) -> void:
+	if Engine.get_process_frames() - _nav_frame > 1 or c == null:
+		_prev_focus = c
+		return
+	var scope := focus_scope()
+	var outside := scope != null and not (scope == c or scope.is_ancestor_of(c))
+	if not outside and _usable(c):
+		_prev_focus = c
+		return
+	var fix: Control = null
+	if not outside and _nav_side >= 0:
+		# a disabled / hidden control inside the scope: keep going the same way
+		var n: Control = c
+		for i in range(12):
+			n = n.find_valid_focus_neighbor(_nav_side) if n != null else null
+			if n == null or n == c:
+				break
+			if _usable(n) and (scope == null or scope.is_ancestor_of(n)):
+				fix = n
+				break
+	if fix == null and _usable(_prev_focus) and (scope == null or scope.is_ancestor_of(_prev_focus)):
+		fix = _prev_focus
+	if fix == null and scope != null:
+		fix = find_focus_target(scope)
+	if fix != null and fix != c:
+		corrections += 1
+		_nav_frame = -100                    # the correction itself is not a navigation step
+		fix.grab_focus.call_deferred()
 
 
 ## ---------------------------------------------------------------- 포커스 복구
@@ -196,6 +368,9 @@ static func effective_z(ci: CanvasItem) -> int:
 ## ---------------------------------------------------------------- 오른쪽 스틱 스크롤
 
 ## 도움말·기록·요약처럼 긴 화면은 오른쪽 스틱으로 스크롤합니다(방향키는 버튼 사이 이동에 씁니다).
+var _scroll_rest := 0.0
+
+
 func _process(delta: float) -> void:
 	var pads := Input.get_connected_joypads()
 	if pads.is_empty():
@@ -206,10 +381,16 @@ func _process(delta: float) -> void:
 		if absf(a) > absf(v):
 			v = a
 	if absf(v) < SCROLL_DEADZONE:
+		_scroll_rest = 0.0
 		return
 	var sc := _scroll_target()
 	if sc != null:
-		sc.scroll_vertical += int(v * SCROLL_SPEED * delta)
+		# v18: keep the fraction. int() of a per-frame step dropped up to a pixel every frame, so the same stick push
+		# scrolled slower the higher the frame rate (about half speed at 144 Hz for a light push).
+		_scroll_rest += v * SCROLL_SPEED * delta
+		var step := int(_scroll_rest)
+		_scroll_rest -= step
+		sc.scroll_vertical += step
 
 
 func _scroll_target() -> ScrollContainer:
@@ -231,20 +412,96 @@ func _scroll_target() -> ScrollContainer:
 	return best
 
 
-## ---------------------------------------------------------------- 안내 문구
+## ---------------------------------------------------------------- 안내 문구 (v19: 한 곳에서)
 
-## 지금 쓰는 장치에 맞는 버튼 이름. Steam Deck은 Steam Input이 기본적으로 Xbox 배치(A 아래, B 오른쪽)로 넘겨주므로
-## A/B/X/Y 표기가 실제 버튼 글자와 같습니다. 메뉴(☰)·보기(⧉) 버튼은 글꼴에 기호가 없을 수 있어 이름으로 씁니다.
-func prompt(action: String) -> String:
-	var table: Dictionary
+## Every on-screen button hint comes from GLYPHS: the inline text (sentences, button captions) and the drawn icon
+## (ui/components/input_prompt.gd) read the same table, so they can never disagree.
+## A part is [shape, cap]: shape is "key" (keycap), "face" (round face button), "ps" (a PlayStation symbol drawn as lines:
+## cross / circle / square / triangle), "shoulder", "trigger", "dpad", "stick", "menu", "view", "word" (plain text).
+const ACTIONS := ["accept", "cancel", "pause", "mute", "venue_info", "skip_anim", "tabs", "peek", "nav", "scroll"]
+const GLYPHS := {
+	"KEYBOARD": {
+		"accept": [["key", "Enter"]], "cancel": [["key", "Esc"]], "pause": [["key", "Esc"]], "mute": [["key", "M"]],
+		"venue_info": [["key", "I"]], "skip_anim": [["key", "S"]], "tabs": [["key", "Q"], ["key", "E"]], "peek": [["key", "Tab"]],
+		"nav": [["word", "방향키"]], "scroll": [["word", "마우스 휠"]],
+	},
+	"XBOX": {
+		"accept": [["face", "A"]], "cancel": [["face", "B"]], "pause": [["menu", ""]], "mute": [["view", ""]],
+		"venue_info": [["face", "Y"]], "skip_anim": [["face", "X"]], "tabs": [["shoulder", "LB"], ["shoulder", "RB"]],
+		"peek": [["trigger", "LT"]], "nav": [["dpad", ""]], "scroll": [["stick", "R"]],
+	},
+	"PLAYSTATION": {
+		"accept": [["ps", "cross"]], "cancel": [["ps", "circle"]], "pause": [["word", "OPTIONS"]], "mute": [["word", "SHARE"]],
+		"venue_info": [["ps", "triangle"]], "skip_anim": [["ps", "square"]], "tabs": [["shoulder", "L1"], ["shoulder", "R1"]],
+		"peek": [["trigger", "L2"]], "nav": [["dpad", ""]], "scroll": [["stick", "R"]],
+	},
+	"STEAM_DECK": {
+		"accept": [["face", "A"]], "cancel": [["face", "B"]], "pause": [["menu", ""]], "mute": [["view", ""]],
+		"venue_info": [["face", "Y"]], "skip_anim": [["face", "X"]], "tabs": [["shoulder", "L1"], ["shoulder", "R1"]],
+		"peek": [["trigger", "L2"]], "nav": [["dpad", ""]], "scroll": [["stick", "R"]],
+	},
+	"GENERIC": {
+		"accept": [["word", "아래 버튼"]], "cancel": [["word", "오른쪽 버튼"]], "pause": [["word", "시작 버튼"]], "mute": [["word", "선택 버튼"]],
+		"venue_info": [["word", "위 버튼"]], "skip_anim": [["word", "왼쪽 버튼"]], "tabs": [["word", "왼쪽·오른쪽 어깨 버튼"]],
+		"peek": [["word", "왼쪽 트리거"]], "nav": [["word", "방향 버튼"]], "scroll": [["word", "오른쪽 스틱"]],
+	},
+	"TOUCH": {
+		"accept": [["word", "탭"]], "cancel": [["word", "⎋ 버튼"]], "pause": [["word", "⎋ 버튼"]], "mute": [["word", "⎋ 메뉴"]],
+		"venue_info": [["word", "술집 누르기"]], "skip_anim": [["word", "화면 탭"]], "tabs": [["word", "탭 누르기"]],
+		"peek": [["word", "누르고 있기"]], "nav": [["word", "-"]], "scroll": [["word", "끌어서 넘기기"]],
+	},
+}
+## inline text for the drawn-only shapes
+const PS_TEXT := {"cross": "×", "circle": "○", "square": "□", "triangle": "△"}
+const SHAPE_TEXT := {"menu": "메뉴 버튼", "view": "보기 버튼", "dpad": "십자키", "stick": "오른쪽 스틱"}
+## older names some screens still pass
+const ALIASES := {"close": "cancel", "confirm": "accept", "confirm_btn": "accept", "info": "venue_info", "skip": "skip_anim"}
+
+
+## "KEYBOARD" | "XBOX" | "PLAYSTATION" | "STEAM_DECK" | "GENERIC" | "TOUCH": the table the screen should read now
+func glyph_set() -> String:
 	match mode:
 		Mode.GAMEPAD:
-			table = {"accept": "A", "cancel": "B", "pause": "메뉴 버튼", "mute": "보기 버튼", "venue_info": "Y", "skip_anim": "X", "nav": "십자키"}
+			return family_name()
 		Mode.TOUCH:
-			table = {"accept": "탭", "cancel": "⎋ 버튼", "pause": "⎋ 버튼", "mute": "⎋ 메뉴", "venue_info": "술집 누르기", "skip_anim": "화면 탭", "nav": "-"}
-		_:
-			table = {"accept": "Enter", "cancel": "Esc", "pause": "Esc", "mute": "M", "venue_info": "I", "skip_anim": "S", "nav": "방향키"}
-	return preload("res://ui/i18n.gd").t(str(table.get(action, action)))
+			return "TOUCH"
+	return "KEYBOARD"
+
+
+func glyph(action: String) -> Array:
+	return glyph_in(glyph_set(), action, pad_is_dualsense)
+
+
+static func glyph_in(set_name: String, action: String, dualsense := false) -> Array:
+	var a: String = ALIASES.get(action, action)
+	var parts: Array = GLYPHS.get(set_name, GLYPHS["KEYBOARD"]).get(a, [["word", a]])
+	if set_name == "PLAYSTATION" and a == "mute" and dualsense:
+		return [["word", "만들기"]]
+	return parts
+
+
+## inline text for a glyph: "A", "×", "LB / RB", "Enter", "메뉴 버튼" (translated words)
+static func glyph_text(parts: Array) -> String:
+	var I18n = preload("res://ui/i18n.gd")
+	var out: Array = []
+	for p in parts:
+		var shape: String = p[0]
+		var cap: String = p[1]
+		match shape:
+			"ps":
+				out.append(PS_TEXT.get(cap, cap))
+			"word":
+				out.append(I18n.t(cap))
+			"menu", "view", "dpad", "stick":
+				out.append(I18n.t(SHAPE_TEXT[shape]))
+			_:
+				out.append(cap)
+	return " / ".join(out)
+
+
+## 지금 쓰는 장치에 맞는 버튼 이름 (문장 속 안내용).
+func prompt(action: String) -> String:
+	return glyph_text(glyph(action))
 
 
 ## 오토로드가 없는 실행(일부 테스트)에서도 쓸 수 있는 정적 진입점.
@@ -252,4 +509,12 @@ static func prompt_for(tree: SceneTree, action: String) -> String:
 	var m: Node = tree.root.get_node_or_null("InputModeManager") if tree != null else null
 	if m != null:
 		return m.prompt(action)
-	return preload("res://ui/i18n.gd").t({"accept": "Enter", "cancel": "Esc", "pause": "Esc", "mute": "M", "venue_info": "I", "skip_anim": "S", "nav": "방향키"}.get(action, action))
+	return glyph_text(glyph_in("KEYBOARD", action))
+
+
+## The parts for the current device (static, for components that may run without the autoload).
+static func glyph_for_tree(tree: SceneTree, action: String) -> Array:
+	var m: Node = tree.root.get_node_or_null("InputModeManager") if (tree != null and tree.root != null) else null
+	if m != null:
+		return m.glyph(action)
+	return glyph_in("KEYBOARD", action)

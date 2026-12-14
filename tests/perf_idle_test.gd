@@ -49,6 +49,7 @@ func _run() -> void:
 	root.add_child(main)
 	for i in 30:
 		await process_frame
+	main.current._show_table_setup()          # PLAY opens the table setup; "Take a seat" starts the game
 	for b in main.current.find_children("*", "Button", true, false):
 		if b.name == "NewGameButton" or "NEW GAME" in b.text or "빠른 시작" in b.text or "QUICK START" in b.text:
 			b.pressed.emit()

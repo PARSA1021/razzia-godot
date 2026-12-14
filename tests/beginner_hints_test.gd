@@ -36,7 +36,7 @@ func _initialize() -> void:
 		if n is Label: all_labels.append(n.text)
 		for ch in n.get_children(): c.call(ch, c)
 	collect.call(nego._action_box, collect)
-	var joined_off := " ".join(all_labels)
+	var joined_off := " ".join(all_labels).replace("\u2060", "")
 	ok.call("hints OFF: no win rate in ask_response", not ("승률" in joined_off or "%" in joined_off))
 	ok.call("hints OFF: no EV in ask_response", not ("기대값" in joined_off))
 	ok.call("hints OFF: no better note in ask_response", not ("유리" in joined_off))
@@ -46,7 +46,7 @@ func _initialize() -> void:
 	nego.ask_response(view_resp)
 	all_labels.clear()
 	collect.call(nego._action_box, collect)
-	var joined_on := " ".join(all_labels)
+	var joined_on := " ".join(all_labels).replace("\u2060", "")
 	ok.call("hints ON: win rate present in ask_response", "승률" in joined_on)
 	ok.call("hints ON: EV present in ask_response", "기대값" in joined_on)
 
@@ -64,7 +64,7 @@ func _initialize() -> void:
 	nego.ask_proposal(prop_view)
 	all_labels.clear()
 	collect.call(nego._action_box, collect)
-	var prop_off := " ".join(all_labels)
+	var prop_off := " ".join(all_labels).replace("\u2060", "")
 	ok.call("hints OFF: no recommendation hints in proposal", not ("기대값" in prop_off))
 	var sugg_off := false
 	for b in nego._action_box.find_children("*", "Button", true, false):
@@ -75,7 +75,7 @@ func _initialize() -> void:
 	nego.ask_proposal(prop_view)
 	all_labels.clear()
 	collect.call(nego._action_box, collect)
-	var prop_on := " ".join(all_labels)
+	var prop_on := " ".join(all_labels).replace("\u2060", "")
 	ok.call("hints ON: recommendation hint present in proposal", "기대값" in prop_on)
 	var sugg_on := false
 	for b in nego._action_box.find_children("*", "Button", true, false):

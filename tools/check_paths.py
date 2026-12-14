@@ -16,7 +16,7 @@ import sys
 
 ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), ".."))
 EXTS = (".gd", ".tscn", ".tres", ".gdshader", ".godot", ".cfg")
-SKIP_DIRS = {".godot", ".git", "node_modules", "js"}
+SKIP_DIRS = {".godot", ".git", "node_modules", "js", "screenshots"}  # v16: tools/screenshots is git-ignored test output
 RES_RE = re.compile(r'res://[^"\'\s)\]]+')
 
 problems = []
@@ -62,7 +62,7 @@ def check(path: str, where: str, optional: bool = False):
 
 def source_files():
     for d, dirs, files in os.walk(ROOT):
-        dirs[:] = [x for x in dirs if x not in SKIP_DIRS]
+        dirs[:] = [x for x in dirs if x not in SKIP_DIRS and not os.path.exists(os.path.join(d, x, ".gdignore"))]  # v16: Godot skips these too
         for f in files:
             if f.endswith(EXTS):
                 yield os.path.join(d, f)
@@ -81,10 +81,13 @@ BARS, AI_NAMES = read_ids()
 DYNAMIC = {
     "res://assets/art/bars/%s.jpg": (BARS, False),
     "res://assets/art/cards/zocker_%s.jpg": (BARS, False),
-    "res://assets/art/cards/razzia_%s.jpg": (BARS, False),
+    "res://assets/icons/dice/die_%d.svg": ([1, 2, 3, 4, 5, 6], False),
     "res://assets/characters/%s.png": (AI_NAMES, False),
     "res://assets/characters_full/%s.png": (AI_NAMES, False),
     "res://assets/audio/barks/%s_%s": ([], True),
+    "res://themes/%s": ([], True),
+    "res://tools/screenshots/%s": ([], True),
+    "res://tools/screenshots/%s.png": ([], True),
 }
 
 dyn_seen = set()
@@ -105,6 +108,8 @@ for fp in source_files():
                 continue
             if relf.startswith("tests/") and ("user://" in line or "/tmp" in p):
                 continue
+            if p.startswith("res://tools/screenshots"):
+                continue                # v16: capture tools' output folder (git-ignored, created on first run)
             check(p, where)
 
 for pat, (ids, optional) in DYNAMIC.items():
@@ -115,7 +120,7 @@ for pat, (ids, optional) in DYNAMIC.items():
 
 # .import 파일의 원본 경로
 for d, dirs, files in os.walk(ROOT):
-    dirs[:] = [x for x in dirs if x not in SKIP_DIRS]
+    dirs[:] = [x for x in dirs if x not in SKIP_DIRS and not os.path.exists(os.path.join(d, x, ".gdignore"))]
     for f in files:
         if f.endswith(".import"):
             t = open(os.path.join(d, f), encoding="utf-8", errors="replace").read()

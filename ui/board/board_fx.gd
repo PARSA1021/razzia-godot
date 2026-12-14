@@ -42,7 +42,7 @@ func _ev_money_placed(ev: Dictionary) -> void:
 		_float_text("+" + T.money(amount), bar_views[id].global_center(), T.GOLD)
 	_now_live(func(): return tr("%s(딜러) → %s에 추가 +%s  ·  %s → %s") % [tr("나") if dealer == human_id else _nm(dealer), T.bar_name(id), T.money(amount), T.money(before), T.money(after)])
 	if dealer != human_id:
-		_coach("extra_ai", "딜러의 추가 머니카드", "라운드마다 딜러가 머니카드 한 장을 원하는 술집에 더 놓습니다. 금색 표시가 이번 라운드에 추가된 곳이에요.")
+		_coach("extra_ai", "딜러의 추가 머니카드", "라운드마다 딜러가 머니카드 한 장을 원하는 술집에 더 얹어요. 금색 표시가 이번 라운드에 얹힌 곳이에요.")
 	await _wait(0.9)
 
 
@@ -174,22 +174,17 @@ func _fly_money_card(id: String) -> void:
 		cv.queue_free())
 
 
-func _add_strip_back(pid: String, animate: bool) -> void:
+func _add_strip_back(pid: String, _animate: bool) -> void:
 	var cv := CardView.new()
 	cv.card = {}
 	cv.face_up = false
-	cv.caption = "" if compact else _nm(pid)      # phone layout: the card sits beside the player's own chip
+	cv.caption = "" if compact else _nm(pid)
+	# Keep face-down backs hidden while thinking (left rail ✓ already shows who is ready); revealed cleanly at flip time
+	cv.visible = false
 	_add_below_overlays(cv)
 	strip_views[pid] = cv
 	cv.size = _strip_metrics["card"]
 	cv.position = strip_slot_pos(pid)
-	if animate:
-		cv.scale = Vector2(0.4, 0.4)
-		cv.modulate.a = 0.0
-		var tw := _tween()
-		tw.set_parallel(true)
-		tw.tween_property(cv, "scale", Vector2.ONE, Settings.dur(0.25) + 0.001).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_property(cv, "modulate:a", 1.0, Settings.dur(0.2) + 0.001)
 
 
 func _make_strip_card_late(pid: String) -> Control:
@@ -202,12 +197,14 @@ func _ev_razzia(ev: Dictionary) -> void:
 	bar_views[id].highlight = true
 	bar_views[id].z_index = 41            # the raided venue stays lit above the wash
 	_set_felt("razzia")
-	_now_live(func(): return tr("RAZZIA · %s — 도박꾼은 쫓겨납니다") % T.bar_name(id))
-	_coach("razzia", "단속", "경찰 카드가 나오면 그 술집의 도박꾼은 모두 쫓겨나고, 경찰 카드를 낸 사람들이 그 돈을 나눠 갖습니다.", true)
+	_now_live(func(): return tr("단속 · %s — 도박꾼은 쫓겨나요") % T.bar_name(id))
+	_coach("razzia", "단속", "경찰 카드가 나오면 그 술집 도박꾼은 모두 쫓겨나고, 경찰 카드를 낸 사람들이 돈을 나눠 가져요. 도박꾼이 없으면 단속은 허탕이고 돈은 술집에 남아요.", true)
 	await _fx_razzia(ev)
 	for pid in ev["shutOut"]:
 		if _is_me(pid):
 			Audio.play("denied")
+			if combo_meter != null and is_instance_valid(combo_meter):
+				combo_meter.break_combo(tr("단속에 걸림"), skip)
 		var tc = table_cards.get(pid)
 		if tc != null and is_instance_valid(tc["mini"]):
 			tc["mini"].out_mark = true
@@ -239,8 +236,9 @@ func _ev_razzia(ev: Dictionary) -> void:
 			await _mid_scene("raid", {"actor": actor, "me_raided_them": me_police, "ctx": {"bar": T.bar_name(id), "pot": T.money(pot)}})
 
 
-## RAZZIA shot (Phase 26, ui/raid_fx.gd): dark street, red + blue searchlights settling on the venue, the police card
-## slamming down (the table jolts), the rubber stamp and one line on what the raid means. Timing contract unchanged:
+## RAZZIA shot (Phase 26, v3 punch-up, ui/raid_fx.gd): dark street, rotating red + blue siren lamps, the police card flying
+## up and slamming onto the venue (boom, one flash, splinters, the table jolts), the rubber stamp, the busted names with a
+## handcuff click each, and the pot counting up. Timing contract unchanged:
 ## NORMAL ~2.25 s, one red and one blue swell that never strobe (their length is fixed at every speed), SKIP ends it at once,
 ## nothing (layer, tween, shake offset) is left behind.
 func _fx_razzia(ev: Dictionary = {}) -> void:
@@ -252,43 +250,76 @@ func _fx_razzia(ev: Dictionary = {}) -> void:
 	if d <= 0.0 or skip:
 		layer.queue_free()
 		return
-	layer.z_index = 13              # 30 + 13: above the raided venue (lit at 41) so the police card lands on it
+	layer.z_index = 22              # 30 + 22 = 52: cleanly above the raided venue (41) AND all its stacked mini cards (41..49)
 	var fx := RaidFX.new()
 	fx.u = u
 	var bid := str(ev.get("barId", ""))
+	if bid != "":
+		fx.set_bar(bid)
 	if bar_views.has(bid):
 		var gr: Rect2 = bar_views[bid].get_global_rect()
 		fx.target = Rect2(gr.position - layer.global_position, Vector2(gr.size.x, bar_views[bid].venue_h if bar_views[bid].mode == "card" else gr.size.y))
 		fx.venue = T.bar_name(bid)
 	if not ev.is_empty():
 		fx.caption = _raid_caption(ev)
+		var outs_arr: Array = ev.get("shutOut", [])
+		var cops_arr: Array = ev.get("razzias", [])
+		fx.bust_count = outs_arr.size()
+		fx.pot_amount = int(ev.get("money", 0))
+		fx.mood = "win" if (human_id in cops_arr) else ("lose" if (human_id in outs_arr) else "neutral")
+		for oid in outs_arr:
+			fx.busted_names.append(_nm(str(oid)))
 	layer.add_child(fx)
 	var siren_end := 0.18 + 0.12 * 4.0
 	Audio.siren_start()
-	var stamp_at := maxf(Settings.dur(0.72), siren_end)
+	Audio.play("police_whistle")
+	# v3 timeline (NORMAL): street goes dark -> siren lamps rotate in -> the police card flies up from below the table and
+	# SLAMS onto the venue (door-bust boom, one white flash, shockwave, splinters, heavy jolt) -> short beat -> stamp + gavel
+	# -> one handcuff click per busted gambler -> the pot counts up into the cops' hands.
+	var land_at := maxf(Settings.dur(0.40), 0.40) + Settings.dur(0.26)
+	var stamp_at := maxf(land_at + Settings.dur(0.14), siren_end)
+	var hold_len := maxf(Settings.dur(2.0), stamp_at + Settings.dur(0.22) + 0.5)
 	var tws: Array = []
 	var tw := create_tween().set_parallel(true)
 	tws.append(tw)
 	tw.tween_property(fx, "dark", 1.0, Settings.dur(0.18))
 	tw.tween_property(fx, "beams", 1.0, siren_end).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(fx, "sweep", 1.0, hold_len)
 	# one red swell, then one blue swell (fixed length at every speed: never a flicker)
 	tw.tween_property(fx, "red", 1.0, 0.12).set_delay(0.18)
 	tw.tween_property(fx, "red", 0.25, 0.12).set_delay(0.30)
 	tw.tween_property(fx, "blue", 1.0, 0.12).set_delay(0.42)
 	tw.tween_property(fx, "blue", 0.25, 0.12).set_delay(0.54)
-	tw.tween_property(fx, "card", 1.0, Settings.dur(0.2)).set_delay(maxf(Settings.dur(0.45), 0.42)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(fx, "card", 1.0, Settings.dur(0.26)).set_delay(land_at - Settings.dur(0.26))
+	tw.tween_callback(func():
+		Audio.play("door_bust")
+		Audio.play_pitched("card_slam", 0.8)).set_delay(land_at)
+	tw.tween_property(fx, "flash", 1.0, 0.03).set_delay(land_at)
+	tw.tween_property(fx, "flash", 0.0, 0.22).set_delay(land_at + 0.03).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(fx, "impact", 1.0, Settings.dur(0.75)).set_delay(land_at)
 	tw.tween_property(fx, "stamp", 1.0, Settings.dur(0.22)).set_delay(stamp_at)
 	tw.tween_property(fx, "ink", 1.0, Settings.dur(0.45)).set_delay(stamp_at + Settings.dur(0.18))
-	tw.tween_callback(func(): Audio.play("stamp")).set_delay(stamp_at)
-	# the table jolts when the stamp hits (a few pixels, settles in ~0.2 s)
+	tw.tween_property(fx, "tally", 1.0, Settings.dur(0.6)).set_delay(stamp_at + Settings.dur(0.2))
+	tw.tween_callback(func():
+		Audio.play("stamp")
+		Audio.play("gavel")).set_delay(stamp_at)
+	if fx.pot_amount > 0:
+		tw.tween_callback(func(): Audio.play("seize")).set_delay(stamp_at + Settings.dur(0.2))
+	for ci in range(mini(fx.busted_names.size(), 4)):
+		var pitch := 1.0 + 0.07 * float(ci)
+		tw.tween_callback(func(): Audio.play_pitched("cuffs", pitch)).set_delay(stamp_at + Settings.dur(0.3) + Settings.dur(0.17) * float(ci))
+	# the table jolts: hard when the card lands, a smaller knock when the stamp hits
 	var base_pos := position
 	if not Settings.reduce_motion and Settings.screen_shake:
 		var shake := create_tween()
 		tws.append(shake)
-		shake.tween_interval(stamp_at + Settings.dur(0.12))
-		for off in [Vector2(0, 7), Vector2(-5, -4), Vector2(3, 2), Vector2.ZERO]:
+		shake.tween_interval(land_at)
+		for off in [Vector2(0, 13), Vector2(-10, -7), Vector2(7, 5), Vector2(-4, -2), Vector2(2, 1), Vector2.ZERO]:
+			shake.tween_property(self, "position", base_pos + off * u, 0.04)
+		shake.tween_interval(maxf(0.0, stamp_at + Settings.dur(0.12) - land_at - 0.24))
+		for off in [Vector2(0, 6), Vector2(-4, -3), Vector2(2, 1), Vector2.ZERO]:
 			shake.tween_property(self, "position", base_pos + off * u, 0.05)
-	var hold := get_tree().create_timer(maxf(Settings.dur(2.0), stamp_at + Settings.dur(0.22) + 0.5))
+	var hold := get_tree().create_timer(hold_len)
 	while hold.time_left > 0.0 and not skip and _alive:           # SKIP never has to wait for it
 		await get_tree().process_frame
 	var cut := skip
@@ -317,7 +348,147 @@ func _raid_caption(ev: Dictionary) -> String:
 	var cops: Array = ev.get("razzias", [])
 	var line := tr("도박꾼 %d명 퇴장  ·  판돈 %s → 경찰 %d명") % [outs.size(), T.money(int(ev.get("money", 0))), cops.size()]
 	if human_id in outs:
-		line = tr("[경찰 단속] 내 도박꾼이 쫓겨났습니다!") + "  ·  " + line
+		line = tr("[단속] 내 도박꾼이 쫓겨났어요!") + "  ·  " + line
 	elif human_id in cops:
-		line = tr("[단속 성공!] 도박꾼 일망타진!") + "  ·  " + line
+		line = tr("내 단속 성공") + "  ·  " + line          # the stamp tab already shouts the multi-bust
 	return line
+
+
+## Dedicated celebratory stamp + golden starburst when a player successfully counters a Boss Telegraph target.
+func _fx_boss_counter(winner_id: String, bar_id: String, boss_name: String, bounty: int) -> void:
+	if skip or Settings.reduce_motion or fx_layer == null or not is_instance_valid(fx_layer) or not is_inside_tree():
+		return
+	var stamp_node := BossCounterStamp.new()
+	stamp_node.u = u
+	stamp_node.headline = tr("보스 저지!")
+	stamp_node.subline = tr("%s 제압  ·  +%s  ·  반칙 차단") % [boss_name, T.money(bounty)]
+	stamp_node.player_won = _is_me(winner_id)
+	stamp_node.z_index = 24
+	fx_layer.add_child(stamp_node)
+
+	var d := Settings.dur(1.0)
+	if d <= 0.01:
+		stamp_node.queue_free()
+		return
+	var tw := create_tween()
+	tw.tween_property(stamp_node, "progress", 1.0, 0.24 * d).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.95 * d)
+	tw.tween_property(stamp_node, "modulate:a", 0.0, 0.26 * d)
+	tw.tween_callback(func():
+		if is_instance_valid(stamp_node):
+			stamp_node.queue_free())
+
+	if Settings.screen_shake and _is_me(winner_id):
+		var base_pos := position
+		var sh := create_tween()
+		for off in [Vector2(0, 6), Vector2(-4, -3), Vector2(3, 2), Vector2.ZERO]:
+			sh.tween_property(self, "position", base_pos + off * u, 0.045)
+
+	# Explosive golden coin fountain from the Boss Target bar into the counter-player's chip
+	var from_pos := fx_layer.global_position + size * 0.5
+	if bar_id != "" and bar_views.has(bar_id) and is_instance_valid(bar_views[bar_id]):
+		from_pos = bar_views[bar_id].global_center()
+	var to_pos := from_pos + Vector2(0, -80.0 * u)
+	if chips.has(winner_id) and is_instance_valid(chips[winner_id]) and chips[winner_id].is_visible_in_tree():
+		var dst_ch: Control = chips[winner_id]
+		to_pos = dst_ch.get_global_transform_with_canvas() * (dst_ch.size * 0.5)
+	if has_method("_spawn_chip_cascade"):
+		call("_spawn_chip_cascade", from_pos, to_pos, 11)
+
+
+## Snappy Balatro-style floating combo counter beside the relic tray whenever 2+ relics chain in the same round.
+func _fx_relic_combo_badge(combo: int) -> void:
+	if combo < 2 or skip or Settings.reduce_motion or fx_layer == null or not is_instance_valid(fx_layer) or not is_inside_tree():
+		return
+	var pill := PanelContainer.new()
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.z_index = 26
+	var hot: Color = Color("ff8c42") if combo >= 4 else T.GOLD
+	pill.add_theme_stylebox_override("panel", W.sb(Color("1c1208f2"), hot, 2, 10, Vector4(12, 4, 12, 4)))
+	var lbl := W.label("COMBO ×%d" % combo, int(round(maxf(13.0, 15.0 * u))), hot, "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	pill.add_child(lbl)
+	fx_layer.add_child(pill)
+
+	var anchor := Vector2(size.x * 0.5, 84.0 * u)
+	if relic_tray != null and is_instance_valid(relic_tray) and relic_tray.is_visible_in_tree():
+		var rr := relic_tray.get_global_rect()
+		anchor = Vector2(clampf(rr.end.x + 12.0 * u, 24.0, size.x - 160.0 * u), rr.position.y + rr.size.y * 0.5) - fx_layer.global_position
+	var pmin := pill.get_combined_minimum_size()
+	pill.size = pmin
+	pill.position = anchor - Vector2(0.0, pmin.y * 0.5)
+	pill.pivot_offset = pmin * 0.5
+	var peak := 1.0 + minf(float(combo - 1) * 0.055, 0.30)
+	pill.scale = Vector2(0.55, 0.55)
+	pill.modulate.a = 0.0
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(pill, "modulate:a", 1.0, 0.10)
+	tw.tween_property(pill, "scale", Vector2(peak, peak), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_property(pill, "scale", Vector2.ONE, 0.12)
+	tw.tween_interval(0.55)
+	tw.tween_property(pill, "position:y", pill.position.y - 24.0 * u, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(pill, "modulate:a", 0.0, 0.32)
+	tw.tween_callback(func():
+		if is_instance_valid(pill):
+			pill.queue_free())
+
+
+class BossCounterStamp extends Control:
+	const T = preload("res://ui/tokens.gd")
+	var u := 1.0
+	var headline := "보스 저지!"
+	var subline := ""
+	var player_won := true
+	var progress := 0.0:
+		set(v):
+			progress = v
+			queue_redraw()
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	func _draw() -> void:
+		if progress <= 0.001:
+			return
+		var w := size.x
+		var h := size.y
+		var c := Vector2(w * 0.5, h * 0.44)
+		var p := clampf(progress, 0.0, 1.0)
+		var al := minf(1.0, p * 2.2)
+		var accent: Color = T.GOLD if player_won else Color("ff7866")
+
+		# Expanding golden shockwave ring & 14 Art Deco starburst rays
+		var ring_r := lerpf(40.0 * u, 210.0 * u, p)
+		var ring_a := (1.0 - p * 0.72) * 0.75
+		draw_arc(c, ring_r, 0.0, TAU, 40, Color(accent, ring_a), maxf(2.0, 4.0 * u * (1.0 - p * 0.5)), true)
+		for ri in range(14):
+			var ang := float(ri) * (TAU / 14.0) + 0.08
+			var r0 := ring_r * 0.65
+			var r1 := ring_r * (1.08 + 0.16 * float(ri % 2))
+			draw_line(c + Vector2(cos(ang), sin(ang)) * r0, c + Vector2(cos(ang), sin(ang)) * r1, Color(accent, ring_a * 0.7), maxf(1.5, 2.4 * u))
+
+		# Angled crimson-and-gold rubber seal
+		var k := lerpf(1.85, 1.0, p)
+		draw_set_transform(c, deg_to_rad(-5.5), Vector2(k, k))
+		var hf := T.font("display", 800)
+		var hp := int(round(46.0 * u))
+		var sf := T.font("ui", 700)
+		var sp := int(round(16.0 * u))
+		var hw := hf.get_string_size(headline, HORIZONTAL_ALIGNMENT_LEFT, -1, hp).x
+		var sw := sf.get_string_size(subline, HORIZONTAL_ALIGNMENT_LEFT, -1, sp).x
+		var bw := maxf(hw, sw) + 64.0 * u
+		var bh := float(hp + sp) + 46.0 * u
+		var outer := Rect2(-bw * 0.5, -bh * 0.5, bw, bh)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.10, 0.05, 0.04, 0.94 * al)
+		sb.border_color = Color(accent, al)
+		sb.set_border_width_all(maxi(3, int(4.0 * u)))
+		sb.set_corner_radius_all(int(10.0 * u))
+		sb.shadow_color = Color(0, 0, 0, 0.75 * al)
+		sb.shadow_size = int(18.0 * u)
+		sb.draw(get_canvas_item(), outer)
+		draw_rect(outer.grow(-7.0 * u), Color(accent, 0.55 * al), false, maxf(1.2, 1.8 * u))
+		draw_string(hf, Vector2(outer.position.x, outer.position.y + 18.0 * u + float(hp) * 0.84), headline, HORIZONTAL_ALIGNMENT_CENTER, outer.size.x, hp, Color(accent, al))
+		draw_string(sf, Vector2(outer.position.x, outer.end.y - 16.0 * u), subline, HORIZONTAL_ALIGNMENT_CENTER, outer.size.x, sp, Color("fff4d8", al))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
