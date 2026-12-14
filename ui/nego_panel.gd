@@ -166,6 +166,18 @@ func _init() -> void:
 	vb.add_child(_action_box)
 
 
+## v20 (Godot 4.8 check): a row of buttons is linked left <-> right explicitly. Left to the engine, the step row
+## "−20K −5K [amount] +5K +20K" could not cross the amount label in Godot 4.7+ (its neighbour search changed), so the
+## +5K / +20K buttons were out of a pad player's reach there; 4.3 happened to cross it. Explicit links hold on every version.
+static func _link_row(btns: Array) -> void:
+	var live: Array = btns.filter(func(b): return b != null and is_instance_valid(b) and (b as Control).is_inside_tree())
+	var n := live.size()
+	for i in n:
+		var b: Control = live[i]
+		b.focus_neighbor_left = b.get_path_to(live[(i - 1 + n) % n])
+		b.focus_neighbor_right = b.get_path_to(live[(i + 1) % n])
+
+
 ## v19: the old check read only joypad device 0, so only the first pad counted. A pad that connects as device 1 (a second
 ## controller, a Steam Deck with a pad plugged in, Steam Input's virtual pad after a reconnect) could not fast-forward.
 func _any_pad_a() -> bool:
@@ -1942,6 +1954,7 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 			id_row.add_child(p_badge)
 		hb.add_child(id_row)
 		var specs := [["−20K", -step_big], ["−5K", -step_small], [null, 0], ["+5K", step_small], ["+20K", step_big]]
+		var step_btns: Array = []
 		for sp in specs:
 			if sp[0] == null:
 				var al := W.label("", _fs(20), T.GOLD, "money", HORIZONTAL_ALIGNMENT_CENTER, 800)
@@ -1955,7 +1968,9 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 					Audio.play("tick")
 					set_amt.call(o, int(alloc[o]) + delta))
 				hb.add_child(bt)
+				step_btns.append(bt)
 		box.add_child(hb)
+		_link_row.call_deferred(step_btns)
 		if personalities.has(o):
 			var o_tell := Characters.tell_for(_nm(o), personalities[o])
 			if o_tell != "":
@@ -2068,6 +2083,7 @@ func ask_proposal(view: Dictionary) -> Dictionary:
 	if Settings.beginner_hints:
 		preset_btns.append(sugg_btn)
 	preset_btns.append_array([hard_btn, half_btn, gen_btn])
+	_link_row.call_deferred(preset_btns)
 	_proposal_presets = preset_btns
 	_proposal_preset_idx = 0
 	_proposal_apply_preset = func(idx: int):
