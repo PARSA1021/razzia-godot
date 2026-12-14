@@ -115,3 +115,23 @@ T.update({
     "추가 머니카드 %s — 술집 하나를 누르세요": "Extra money card %s — tap a venue",
     "술집을 누르세요": "Tap a venue",
 })
+T.update({
+    "단속 %d · 큰판 %d/%d": "Raids %d · top %d/%d",
+    "라이벌 성향 (공개 기록)": "Rival habits (public)",
+    "지난 판": "Last round",
+    "남은 머니카드": "Money cards left",
+    "머니카드": "Money cards",
+    "남은 머니카드 %d장 · 라운드마다 %d장씩 술집에 깔려요": "%d money cards left · %d are dealt to the venues each round",
+    "%d라운드 남음": "%d rounds left",
+    "%d 남음": "%d left",
+    "라운드 %d / %d · 이번 라운드 뒤 %d라운드 남음": "Round %d / %d · %d more after this one",
+    "딜러 추가": "Dealer extra",
+    "이번 라운드": "This round",
+    "이 술집에 깔린 머니카드 %d장 · 합계 %s": "%d money cards on this venue · total %s",
+    "지금은 비어 있어요. 다음 라운드에 머니카드가 깔려요.": "Empty for now. Money cards are dealt next round.",
+    "%d장은 지난 라운드부터 쌓인 돈이에요 (아무도 못 가져감)": "%d of them carried over from earlier rounds (nobody took them)",
+    "이 술집 카드 (도박꾼 · 경찰)": "This venue's cards (gamblers · police)",
+    "덱에 남은 머니카드 %d장 · 라운드마다 %d장": "%d money cards left in the deck · %d per round",
+    "이번이 마지막 라운드": "this is the last round",
+    "이번 라운드 뒤 %d라운드": "%d more rounds after this one",
+})

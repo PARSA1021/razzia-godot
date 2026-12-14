@@ -26,6 +26,61 @@ func _money_card_counts_from_log() -> Dictionary:
 	return count
 
 
+## v28: the money cards lying on one venue, oldest first: [{value, extra, this_round}]. Same rule as the count above
+## (+1 per MONEY_PLACED, cleared when the venue is paid out to $0). Public: every money card is dealt face up.
+func _money_cards_on(bar_id: String) -> Array:
+	var cards: Array = []
+	var money := 0
+	var rnd := 0
+	for ev in state["events"]:
+		match str(ev["type"]):
+			"ROUND_STARTED":
+				rnd = int(ev.get("round", rnd + 1))
+			"MONEY_PLACED":
+				if str(ev["barId"]) == bar_id:
+					cards.append({"value": int(ev["value"]), "extra": bool(ev.get("extra", false)), "round": rnd})
+					money += int(ev["value"])
+			"MONEY_AWARDED":
+				if str(ev.get("barId", "")) == bar_id:
+					money = maxi(0, money - int(ev["amount"]))
+					if money <= 0:
+						cards.clear()
+	for c in cards:
+		c["this_round"] = int(c["round"]) == int(disp["round"])
+	return cards
+
+
+## v28: what is left in the money deck by face value (public: the printed set minus every card dealt face up).
+func _deck_by_value() -> Array:
+	var cnt := {}
+	for c in state.get("moneyDeck", []):
+		var v := int(c["value"])
+		cnt[v] = int(cnt.get(v, 0)) + 1
+	var keys := cnt.keys()
+	keys.sort()
+	var out: Array = []
+	for v in keys:
+		out.append([int(v), int(cnt[v])])
+	return out
+
+
+func _money_plate(value: int, extra: bool, fresh: bool) -> Control:
+	var pc := PanelContainer.new()
+	var edge: Color = Color("ffd66b") if extra else (T.GOLD if fresh else Color(T.BRASS, 0.7))
+	pc.add_theme_stylebox_override("panel", W.sb(Color("2b2412") if (extra or fresh) else Color("1d1810"), edge, 2 if (extra or fresh) else 1, 6, Vector4(8, 3, 8, 3)))
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 0)
+	vb.add_child(W.label(T.money(value), int(16 * u), T.GOLD if (extra or fresh) else T.TEXT, "money", HORIZONTAL_ALIGNMENT_CENTER, 800))
+	if extra or fresh:
+		vb.add_child(W.label(tr("딜러 추가") if extra else tr("이번 라운드"), int(10 * u), edge, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
+	pc.add_child(vb)
+	return pc
+
+
+func _section_head(text: String, col: Color = T.TEXT) -> Control:
+	return W.label(text, int(16 * u), col, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
+
+
 ## Continue: put this round's gold "extra money" tag back where the log says the dealer placed it (unless already paid out).
 func _restore_extra_tag() -> void:
 	var evs: Array = state["events"]
@@ -57,6 +112,7 @@ func _rebuild_from_state() -> void:
 		Audio.intensity(1)                # Continue into the last round: its music, not the normal table's
 	var in_deck: int = state["moneyDeck"].size()
 	disp["deck"] = in_deck
+	_total_rounds = _rounds_total_from(int(state["round"]), in_deck)        # v28 (resume: this round's deal is done)
 	var piles := _money_card_counts_from_log()
 	for b in state["bars"]:
 		if b["active"]:
@@ -210,7 +266,30 @@ func _show_bar_info(bar_id: String) -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", int(8 * u))
 	fit.add_child(vb)
+	# --- v28: the money on this venue, card by card (playtest: "how much is there, in how many cards?")
+	var mcards := _money_cards_on(bar_id)
+	var msum := 0
+	for c in mcards:
+		msum += int(c["value"])
+	vb.add_child(_section_head(tr("이 술집에 깔린 머니카드 %d장 · 합계 %s") % [mcards.size(), T.money(msum)], T.GOLD))
+	if mcards.is_empty():
+		vb.add_child(W.label(tr("지금은 비어 있어요. 다음 라운드에 머니카드가 깔려요."), int(14 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600))
+	else:
+		var mrow := HFlowContainer.new()
+		mrow.add_theme_constant_override("h_separation", int(6 * u))
+		mrow.add_theme_constant_override("v_separation", int(6 * u))
+		for c in mcards:
+			mrow.add_child(_money_plate(int(c["value"]), bool(c["extra"]), bool(c["this_round"])))
+		vb.add_child(mrow)
+		var older := 0
+		for c in mcards:
+			if not bool(c["this_round"]):
+				older += 1
+		if older > 0:
+			vb.add_child(W.label(tr("%d장은 지난 라운드부터 쌓인 돈이에요 (아무도 못 가져감)") % older, int(13 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600))
+	vb.add_child(W.rule(u, 1))
 	var total := int(cen["total_z"]) + int(cen["total_r"])
+	vb.add_child(_section_head(tr("이 술집 카드 (도박꾼 · 경찰)")))
 	vb.add_child(W.label(tr("이 술집 카드는 게임 전체에 %d장 — 한 장은 아래 칸 중 한 곳에만 세요") % total, int(14 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600))
 	# --- the count table: total = out + mine + left, row by row
 	var grid := GridContainer.new()
@@ -291,9 +370,38 @@ func _show_bar_info(bar_id: String) -> void:
 			if int(h["razzia"]) > 0:
 				bits.append(tr("경찰 %d장") % int(h["razzia"]))
 			vb.add_child(W.label("%s%s — %s" % [(tr("나") if str(h["name"]) == "나" else str(h["name"])), tr(" (나)") if bool(h["me"]) and str(h["name"]) != "나" else "", " · ".join(bits)], int(15 * u), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600))
+	# --- v28: the money deck: how many are left, what values, how many rounds that makes
+	# (not in the tutorial: it does not teach the deck, and Sal's box sits under the card's lower half)
+	if tutorial != null:
+		pass
+	else:
+		_add_deck_section(vb)
 	var close := W.button("닫기", "primary", int(18 * u), Vector2(150.0 * u, 44.0 * u))
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	outer.add_child(close)
+	_finish_bar_info(panel, outer, fit, close)
+
+
+func _add_deck_section(vb: VBoxContainer) -> void:
+	vb.add_child(W.rule(u, 1))
+	var per := maxi(1, int(state.get("perRound", 7)))
+	var rleft := maxi(0, _total_rounds - int(disp["round"])) if _total_rounds > 0 else -1
+	var deck_line := tr("덱에 남은 머니카드 %d장 · 라운드마다 %d장") % [int(disp["deck"]), per]
+	if rleft >= 0:
+		deck_line += "  ·  " + (tr("이번이 마지막 라운드") if rleft == 0 else tr("이번 라운드 뒤 %d라운드") % rleft)
+	vb.add_child(_section_head(deck_line))
+	var drow := HFlowContainer.new()
+	drow.add_theme_constant_override("h_separation", int(6 * u))
+	drow.add_theme_constant_override("v_separation", int(4 * u))
+	for pair in _deck_by_value():
+		var dc := PanelContainer.new()
+		dc.add_theme_stylebox_override("panel", W.sb(Color("1a1510"), Color(T.BRASS, 0.5), 1, 6, Vector4(7, 2, 7, 2)))
+		dc.add_child(W.label("%s ×%d" % [T.money(int(pair[0])), int(pair[1])], int(13 * u), T.TEXT, "money", HORIZONTAL_ALIGNMENT_CENTER, 700))
+		drow.add_child(dc)
+	vb.add_child(drow)
+
+
+func _finish_bar_info(panel: PanelContainer, outer: VBoxContainer, fit: Control, close: Button) -> void:
 	modal_layer.add_child(panel)
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_PASS
 	close.pressed.connect(func():
@@ -302,5 +410,7 @@ func _show_bar_info(bar_id: String) -> void:
 	# as tall as its content, but never taller than the screen allows (then scaled, not scrolled)
 	var other_h: float = outer.get_combined_minimum_size().y - fit.get_combined_minimum_size().y
 	var avail: float = get_viewport_rect().size.y * 0.92 - other_h - 50.0 * u
+	if tutorial != null:
+		avail -= 150.0 * u          # keep the close button above Sal's box
 	fit.set_max(Vector2(get_viewport_rect().size.x * 0.94, maxf(140.0 * u, avail)))
 	W.arm_focus(close, 0.3)

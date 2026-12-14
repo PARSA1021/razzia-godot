@@ -98,6 +98,18 @@ func _run() -> void:
 	Engine.time_scale = 1.0
 	await create_timer(1.0, true, false, true).timeout
 	await _shot("select")
+	if str(args.get("info", "0")) == "1":
+		# v28: the venue card window for the venue holding the most money
+		var best := ""
+		for bid in game.bar_order:
+			if best == "" or int(game.disp["bar_money"][bid]) > int(game.disp["bar_money"][best]):
+				best = bid
+		game._show_bar_info(best)
+		await _frames(12)
+		await _shot("info")
+		for mn in game.modal_layer.get_children():
+			mn.queue_free()
+		await _frames(4)
 	await _pad(JOY_BUTTON_A)                       # choose the focused card
 	await _frames(10)
 	await _shot("picked")

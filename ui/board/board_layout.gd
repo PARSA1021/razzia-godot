@@ -91,7 +91,8 @@ func _build_ui() -> void:
 	exit_btn.pressed.connect(_on_exit_pressed)
 	add_child(exit_btn)
 	stat_deck = W.StatView.new()
-	stat_deck.title = "MONEY DECK"
+	stat_deck.title = tr("남은 머니카드")          # v28: was "MONEY DECK" (playtest: say what it is)
+	stat_deck.short_title = tr("머니카드")
 	stat_deck.value = "0"
 	add_child(stat_deck)
 	pile = W.PileView.new()
@@ -323,15 +324,10 @@ func _relayout() -> void:
 		combo_meter.u = u
 		var cm_sz: Vector2 = Vector2(maxf(me_chip.size.x, 180.0 * u), 104.0 * u)
 		var cm_pos: Vector2 = me_chip.position + Vector2(me_chip.size.x - cm_sz.x, -cm_sz.y - 14.0 * u)
-		if not landscape and stat_deck != null:
-			# v22: portrait put the meter above my chip, which sits in the header: it was pushed up onto the header and
-			# covered my own money. It now takes the deck counter's slot (the slim plate), the counter showing whenever
-			# the meter is hidden.
-			cm_sz = stat_deck.size
-			cm_pos = stat_deck.position
-			if not combo_meter.visibility_changed.is_connected(_on_combo_visibility):
-				combo_meter.visibility_changed.connect(_on_combo_visibility)
-			_on_combo_visibility()
+		if not landscape and _portrait_combo_slot.size.x > 0.0:
+			# v28: portrait: the meter has its own third of the stats row (the slim plate); the deck counter stays
+			cm_sz = _portrait_combo_slot.size
+			cm_pos = _portrait_combo_slot.position
 		combo_meter.position = Vector2(clampf(cm_pos.x, m, W_ - m - cm_sz.x), maxf(m if landscape else 0.0, cm_pos.y))
 		# landscape: the meter sits in the free left column, so it can stay above the negotiation / duel panel (z 45).
 		# portrait: that panel fills the width and its buttons would sit under the meter, so the meter stays below it.
@@ -345,8 +341,9 @@ func _relayout() -> void:
 
 
 func _on_combo_visibility() -> void:
-	if not landscape and stat_deck != null and is_instance_valid(stat_deck) and combo_meter != null and is_instance_valid(combo_meter):
-		stat_deck.visible = not (combo_meter.visible and combo_meter.combo > 0)
+	pass          # v28: the deck counter no longer gives its slot to the combo meter (kept for old connections)
+
+var _portrait_combo_slot := Rect2()
 
 
 func _place(c: Control, pos: Vector2, sz: Vector2) -> void:
@@ -378,10 +375,14 @@ func _layout_landscape(W_: float, H: float, m: float) -> void:
 	_place(exit_btn, Vector2(rx, ry), Vector2(exit_w, bh))
 	_place(stat_round, Vector2(rx + exit_w + gap_x, ry), Vector2(maxf(40.0 * u, rail_w - exit_w - gap_x), bh))
 	ry += bh + gap_y
-	stat_deck.visible = false                    # the deck is a real pile of cards integrated right beside the center stage
 	pile.visible = true
 	var table_h := maxf(40.0, 40.0 * u)
 	_place(stat_table, Vector2(rx, ry), Vector2(rail_w, table_h))
+	ry += table_h + 8.0 * u
+	# v28: the money deck is counted in the column too (the pile on the stage is small and often behind the stage's
+	# panels): "남은 머니카드 63장" with a bar that empties as cards go out
+	stat_deck.visible = true
+	_place(stat_deck, Vector2(rx, ry), Vector2(rail_w, table_h))
 	ry += table_h + 10.0 * u
 	opp_rail_pos = Vector2(rx, ry)
 	opp_rail_w = rail_w
@@ -514,11 +515,14 @@ func _layout_portrait(W_: float, H: float, m: float) -> void:
 	_place(me_chip, Vector2(W_ - m - 232.0 * u, y), Vector2(232.0 * u, h1 + 4.0 * u))
 	var y2 := y + h1 + 8.0 * u
 	var h2 := 46.0 * u
-	var half := (W_ - 2.0 * m - 12.0 * u) / 2.0
+	# v28: three fixed slots — money cards left | table pot | combo. The combo used to take the deck counter's slot,
+	# so the deck count vanished for the rest of a streak (playtest: "the deck no longer counts down").
+	var third := (W_ - 2.0 * m - 16.0 * u) / 3.0
 	stat_deck.visible = true
 	pile.visible = false
-	_place(stat_deck, Vector2(m, y2), Vector2(half, h2))
-	_place(stat_table, Vector2(m + half + 12.0 * u, y2), Vector2(half, h2))
+	_place(stat_deck, Vector2(m, y2), Vector2(third, h2))
+	_place(stat_table, Vector2(m + third + 8.0 * u, y2), Vector2(third, h2))
+	_portrait_combo_slot = Rect2(m + 2.0 * (third + 8.0 * u), y2, third, h2)
 	final_badge.position = Vector2((W_ - 120.0 * u) / 2.0, y + h1 - 2.0 * u)
 	# v27: the relic / event tray gets its own row under the stats (it used to sit on top of the table-pot stat)
 	var tray_h := 0.0

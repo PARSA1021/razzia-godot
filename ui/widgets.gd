@@ -307,9 +307,26 @@ class StatView extends Control:
 	var short_title := ""          # used when the pill is too narrow for the title at a readable size ("FINAL ROUND" -> "FINAL")
 	var value := "": set = _set_value
 	var accent := false: set = _set_accent
+	## v28: an optional thin bar along the bottom (0..1; < 0 = none): how full the money deck is, how far the game is
+	var progress := -1.0: set = _set_progress
+	var _flash := 0.0
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_process(false)
+
+	func _set_progress(v: float) -> void:
+		if progress >= 0.0 and v >= 0.0 and absf(v - progress) > 0.0001 and is_inside_tree():
+			_flash = 1.0                 # the number just moved (a card left the deck): a short glow, faded in _process
+			set_process(true)
+		progress = v
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		_flash = maxf(0.0, _flash - delta * 3.0)
+		queue_redraw()
+		if _flash <= 0.0:
+			set_process(false)
 
 	func _set_title(v: String) -> void:
 		title = v
@@ -355,7 +372,15 @@ class StatView extends Control:
 		T.note_text(self, ts, ttl)
 		T.note_text(self, vs, value)
 		draw_string(tf, Vector2(x, h * 0.63), ttl, HORIZONTAL_ALIGNMENT_LEFT, -1, ts, T.TEXT_DIM)
-		draw_string(vf, Vector2(x + tw + gap, h * 0.68), value, HORIZONTAL_ALIGNMENT_LEFT, -1, vs, T.GOLD if accent else T.TEXT)
+		var vcol: Color = T.GOLD if accent else T.TEXT
+		draw_string(vf, Vector2(x + tw + gap, h * 0.68), value, HORIZONTAL_ALIGNMENT_LEFT, -1, vs, vcol.lerp(Color("fff1b8"), _flash))
+		if progress >= 0.0:
+			var bx := h * 0.30
+			var bw := size.x - 2.0 * bx
+			var bh := maxf(2.0, h * 0.07)
+			var by := size.y - bh - maxf(3.0, h * 0.09)
+			draw_rect(Rect2(bx, by, bw, bh), Color(1, 1, 1, 0.10))
+			draw_rect(Rect2(bx, by, bw * clampf(progress, 0.0, 1.0), bh), Color(T.GOLD, 0.75 + 0.25 * _flash))
 
 
 ## One player: avatar, name, money, dealer tag, ready mark.

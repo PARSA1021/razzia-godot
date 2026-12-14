@@ -384,6 +384,9 @@ func _play_event(ev: Dictionary) -> void:
 func _ev_round_started(ev: Dictionary) -> void:
 	_relic_combo = 0
 	_duel_winner.clear()
+	# v28: rounds in the game, from the deck before this round's deal
+	var deck_now := int(disp["deck"])
+	_total_rounds = _rounds_total_from(int(ev.get("round", int(disp["round"]) + 1)), deck_now - mini(deck_now, int(state.get("perRound", 7))))
 	_barks_this_round = 0
 	_seats_open = true
 	_rematch_bark()            # once per game (the first round this board plays)

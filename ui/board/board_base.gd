@@ -380,18 +380,39 @@ func _is_me(pid) -> bool:
 	return pid == human_id
 
 
+## v28: how long the game lasts. A round is the last one when the money cards left at its start are no more than one
+## round's deal (engine RULE-028: perRound = venues + 1), so from the deck left AFTER this round's deal:
+## total rounds = this round + ceil(left / perRound). Set at ROUND_STARTED (replay) and on resume (board_info).
+var _total_rounds := 0
+var _deck_full := 0
+
+
+func _rounds_total_from(round_n: int, deck_after_deal: int) -> int:
+	var per := maxi(1, int(state.get("perRound", 7)))
+	return round_n + int(ceil(float(maxi(0, deck_after_deal)) / float(per)))
+
+
 func _update_hud() -> void:
-	stat_round.value = "%d" % int(disp["round"])
+	var rnd := int(disp["round"])
+	var tot := maxi(_total_rounds, rnd)
+	stat_round.value = ("%d / %d" % [rnd, tot]) if _total_rounds > 0 else "%d" % rnd
+	stat_round.progress = (float(rnd) / float(tot)) if _total_rounds > 0 else -1.0
 	stat_deck.value = tr("%d 장") % int(disp["deck"])
+	if _deck_full <= 0:
+		_deck_full = maxi(1, int(pile.total))
+	stat_deck.progress = clampf(float(disp["deck"]) / float(_deck_full), 0.0, 1.0)
+	stat_deck.tooltip_text = tr("남은 머니카드 %d장 · 라운드마다 %d장씩 술집에 깔려요") % [int(disp["deck"]), int(state.get("perRound", 7))]
 	pile.count = int(disp["deck"])
 	var total := 0
 	for id in bar_order:
 		total += int(disp["bar_money"][id])
 	stat_table.value = T.money(total)
 	var is_final := bool(disp["final"])
-	stat_round.title = tr("최종 라운드") if is_final else tr("라운드")
-	stat_round.short_title = tr("최종") if is_final else ""
-	stat_round.accent = is_final
+	var left := tot - rnd                      # rounds after this one
+	stat_round.title = tr("최종 라운드") if is_final else (tr("%d라운드 남음") % (left + 1) if (_total_rounds > 0 and left + 1 <= 3) else tr("라운드"))
+	stat_round.tooltip_text = (tr("라운드 %d / %d · 이번 라운드 뒤 %d라운드 남음") % [rnd, tot, left]) if _total_rounds > 0 else ""
+	stat_round.short_title = tr("최종") if is_final else (tr("%d 남음") % (left + 1) if (_total_rounds > 0 and left + 1 <= 3) else "")
+	stat_round.accent = is_final or (_total_rounds > 0 and left + 1 <= 3)
 	final_badge.visible = false
 	var my_v_target: String = RelicManager.get_vendetta_target(state, human_id) if RelicManager.is_relic_mode(state) else ""
 	var run_boss_id: String = RelicManager.boss_id(state) if RelicManager.is_relic_mode(state) else ""
