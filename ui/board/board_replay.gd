@@ -384,6 +384,7 @@ func _play_event(ev: Dictionary) -> void:
 func _ev_round_started(ev: Dictionary) -> void:
 	_relic_combo = 0
 	_duel_winner.clear()
+	_barks_this_round = 0
 	for pid in chips:
 		if is_instance_valid(chips[pid]):
 			chips[pid].clear_shift(0.0 if skip else Settings.dur(0.2))
@@ -582,6 +583,83 @@ func _ev_cards_revealed(ev: Dictionary) -> void:
 var _duel_winner := {}
 
 
+## v24: rivals react ON the table, in their own voice, at the moments the board decides (the negotiation panel already
+## voices the negotiations I sit in). One voice at a time, at most BARK_PER_ROUND a round, never while skipping.
+const BarkBubble = preload("res://ui/board/bark_bubble.gd")
+const BARK_PER_ROUND := 3
+var _bark_node: Control = null
+var _barks_this_round := 0
+var _nego_claimants: Array = []
+
+
+func _pers(pid: String) -> String:
+	for p in state.get("players", []):
+		if str(p["id"]) == pid:
+			return str(p.get("personality", "")) if p.get("personality", null) != null else ""
+	return ""
+
+
+func _bark(pid: String, situation: String, seed_n: int, bar_id: String = "") -> void:
+	if skip or pid == "" or _is_me(pid) or tutorial != null or _barks_this_round >= BARK_PER_ROUND:
+		return
+	var chip: Control = chips.get(pid)
+	var on_rail := chip != null and is_instance_valid(chip) and chip.is_visible_in_tree()
+	var bv: BarView = bar_views.get(bar_id) if bar_views.has(bar_id) else null
+	if not on_rail and (bv == null or not is_instance_valid(bv)):
+		return
+	var line := Characters.line_for(_nm(pid), _pers(pid), situation, seed_n)
+	if line == "":
+		return
+	_barks_this_round += 1
+	if _bark_node != null and is_instance_valid(_bark_node):
+		_bark_node.queue_free()
+	var b := BarkBubble.new()
+	b.speaker = _nm(pid)
+	b.text = line
+	b.accent = Color("c0392b") if situation.begins_with("lose") else T.GOLD
+	b.life = maxf(1.4, Settings.dur(2.6))
+	b.tail = "left" if on_rail else "up"
+	b.z_index = 60
+	add_child(b)
+	b.setup(u, minf(300.0 * u, size.x * 0.62))
+	var pos: Vector2
+	if on_rail:
+		# beside the speaker's own chip: who is talking is never in doubt
+		var cr := Rect2(chip.global_position - global_position, chip.size)
+		pos = Vector2(cr.end.x + 14.0 * u, cr.position.y + cr.size.y * 0.5 - b.size.y * 0.5)
+	else:
+		# no rail (portrait): under the stamp the venue just got, pointing up at it
+		var vr := Rect2(bv.global_position - global_position, bv.size)
+		var area_h: float = bv.venue_h if (bv.mode == "card" and bv.venue_h > 20.0 and bv.venue_h <= bv.size.y) else bv.size.y
+		var stamp_h := clampf(clampf(vr.size.x * 0.92, 96.0, 260.0) * 0.40, 44.0, 92.0) * 0.86
+		pos = Vector2(vr.position.x + vr.size.x * 0.5 - b.size.x * 0.5, vr.position.y + area_h * 0.46 + stamp_h * 0.5 + 14.0 * u)
+	pos.x = clampf(pos.x, 6.0 * u, size.x - b.size.x - 6.0 * u)
+	pos.y = clampf(pos.y, 6.0 * u, size.y - b.size.y - 6.0 * u)
+	b.position = pos
+	_bark_node = b
+
+
+func _bark_bar(ev: Dictionary) -> void:
+	var seed_n := int(ev.get("seq", 0))
+	var bid := str(ev.get("barId", ""))
+	var big := int(ev.get("money", 0)) >= 60000
+	match str(ev.get("kind", "")):
+		"SINGLE_ZOCKER", "RAZZIA_SOLE_CLAIMANT":
+			_bark(str(ev["winnerId"]), "win_big" if big else "win", seed_n, bid)
+		"RAZZIA_NO_ZOCKER":
+			var rs: Array = ev.get("razzias", [])
+			if rs.size() == 1:
+				_bark(str(rs[0]), "lose", seed_n, bid)
+		"ZOCKER", "RAZZIA":
+			if human_id in _nego_claimants:
+				return                                   # the panel already spoke for this one
+			if str(ev.get("outcome", "")) == "DEAL":
+				_bark(str(ev.get("proposerId", "")), "accept", seed_n, bid)
+			else:
+				var w: String = str(_duel_winner.get(bid, ""))
+				_bark(w, "win_big" if big else "win", seed_n, bid)
+
+
 func _stamp_bar(ev: Dictionary) -> void:
 	var id: String = str(ev.get("barId", ""))
 	if not bar_views.has(id) or not is_instance_valid(bar_views[id]):
@@ -608,6 +686,7 @@ func _ev_bar_resolved(ev: Dictionary) -> void:
 	var id: String = ev["barId"]
 	var kind: String = ev["kind"]
 	_stamp_bar(ev)
+	_bark_bar(ev)
 	match kind:
 		"SINGLE_ZOCKER":
 			_round_reason[id] = "단독 도박꾼"          # a key: compared in board_results, translated where shown
@@ -661,6 +740,7 @@ func _ev_bar_resolved(ev: Dictionary) -> void:
 
 
 func _ev_negotiation_started(ev: Dictionary) -> void:
+	_nego_claimants = ev.get("claimantIds", []).duplicate()
 	if human_id in ev.get("claimantIds", []):
 		_coach("nego", "협상", "눈이 가장 높은 사람이 돈을 나눠 제안해요. 나머지는 수락하거나 결투를 걸 수 있어요. 결투했을 때의 기대값보다 후하게 주면 잘 받아들여져요.", true)
 	bar_views[ev["barId"]].highlight = true

@@ -330,7 +330,7 @@ func _fit_to_screen() -> void:
 	if anchored:
 		# reserve the duel's width from the first frame (the duel felt is the widest stage): no growth mid-negotiation
 		_anchor_w = maxf(_anchor_w, maxf(maxf(m.x, panel_width), minf(minf(pw * 0.54, 680.0 * u), pw - 16.0)))
-		target = Vector2(_anchor_w, maxf(m.y, ph - 16.0))         # full height, a width that only ever grows
+		target = Vector2(_anchor_w, maxf(m.y, ph - 16.0))
 		if not size.is_equal_approx(target):
 			size = target
 		var ka := minf(1.0, minf((ph - 16.0) / maxf(1.0, target.y), (pw - 16.0) / maxf(1.0, target.x)))

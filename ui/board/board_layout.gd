@@ -516,16 +516,20 @@ func _layout_portrait(W_: float, H: float, m: float) -> void:
 	_place(opp_btn, Vector2((W_ - 290.0 * u) / 2.0, y2 + h2 + 8.0 * u), Vector2(290.0 * u, 32.0 * u))
 	var y0 := y2 + h2 + 8.0 * u + 32.0 * u + 10.0 * u
 
-	var hand_gap := 10.0 * u
-	var hand_w := minf((W_ - 2.0 * m - 4.0 * hand_gap) / 5.0, 140.0 * u)        # tablets: the hand must not eat the posters
+	# v24: the hand is the thing you touch, so it gets the room: ~4 card widths across the screen (was 5 with gaps), and a
+	# 5-card hand overlaps a little like a real hand of cards (the picked / focused card comes to the front, full size).
+	# The venue posters give up some of their tall art for it; their name, pot and cards stay the same size.
+	var hand_gap := 8.0 * u
+	# capped by screen HEIGHT (~19 %), not by u: on phones u is small and a u-cap kept the hand at ~84 px
+	var hand_w := minf((W_ - 2.0 * m) / 3.6, H * 0.19 / 1.385)        # tablets: the hand must not eat the posters
 	var hand_h := hand_w * 1.385
 	var confirm_h := 62.0 * u
 	var pad := 16.0 * u
-	var hand_y := H - pad - confirm_h - 18.0 * u - hand_h
-	var now_y := hand_y - 92.0 * u
+	var hand_y := H - pad - confirm_h - 16.0 * u - hand_h
+	var now_y := hand_y - 84.0 * u
 	var n_pl: int = state["players"].size()
-	var s_gap := 12.0 * u
-	var s_w := minf((W_ - 2.0 * m - float(n_pl - 1) * s_gap) / float(n_pl), 84.0 * u)    # as big as the row allows (was fixed 48u)
+	var s_gap := 10.0 * u
+	var s_w := minf((W_ - 2.0 * m - float(n_pl - 1) * s_gap) / float(n_pl), hand_w * 0.6)    # the played-cards row: readable, not a billboard
 	var strip_h := s_w * 1.38 + 16.0 * u
 	var strip_y := now_y - strip_h - 4.0 * u
 	_tray_rect = Rect2(0, now_y - 6.0 * u, W_, H - (now_y - 6.0 * u))
@@ -539,8 +543,8 @@ func _layout_portrait(W_: float, H: float, m: float) -> void:
 		var pw := minf((W_ - 2.0 * m - float(cols - 1) * g) / float(cols), 240.0 * u)
 		var ph_avail := (avail - float(rows - 1) * g) / float(rows)
 		var ph := clampf(ph_avail, 0.0, pw * 1.85)
-		if ph < pw * 1.2:
-			pw = ph / 1.2
+		if ph < pw * 1.12:
+			pw = ph / 1.12
 		var score := pw * ph * (1.0 if cols != 6 else 0.9)
 		if pw >= 70.0 * u and score > float(best["score"]):
 			best = {"score": score, "cols": cols, "rows": rows, "pw": pw, "ph": ph}
@@ -572,12 +576,12 @@ func _layout_portrait(W_: float, H: float, m: float) -> void:
 	_place(confirm_btn, Vector2(m, H - pad - confirm_h), Vector2(W_ - 2.0 * m, confirm_h))
 	confirm_note.visible = false          # portrait: the wide button itself names the venue (see _update_confirm_note)
 	_place(skip_btn, Vector2(W_ - m - 112.0 * u, now_y + 2.0 * u), Vector2(112.0 * u, 38.0 * u))
-	_set_hand_metrics(hand_w, hand_h, hand_y, W_, hand_gap)
+	_set_hand_metrics(hand_w, hand_h, hand_y, W_, hand_gap, 0.0, W_ - 2.0 * m)
 	_set_strip_metrics(Vector2(s_w, s_w * 1.38), strip_y, strip_h, W_)
 
 
-func _set_hand_metrics(cw: float, ch: float, y: float, W_: float, gap: float, x_off: float = 0.0) -> void:
-	_hand_metrics = {"w": cw, "h": ch, "y": y, "W": W_, "gap": gap, "x": x_off}
+func _set_hand_metrics(cw: float, ch: float, y: float, W_: float, gap: float, x_off: float = 0.0, fit_w: float = 0.0) -> void:
+	_hand_metrics = {"w": cw, "h": ch, "y": y, "W": W_, "gap": gap, "x": x_off, "fit": fit_w}
 
 
 func _set_strip_metrics(card: Vector2, y: float, h: float, W_: float, x_off: float = 0.0) -> void:
@@ -586,7 +590,12 @@ func _set_strip_metrics(card: Vector2, y: float, h: float, W_: float, x_off: flo
 func _hand_target(i: int, n: int) -> Dictionary:
 	var cw: float = _hand_metrics["w"]
 	var gap: float = _hand_metrics["gap"]
+	var step := cw + gap
 	var total := n * cw + maxi(0, n - 1) * gap
+	var fit: float = float(_hand_metrics.get("fit", 0.0))
+	if fit > 0.0 and n > 1 and total > fit:      # v24 portrait: overlap instead of shrinking the cards
+		step = (fit - cw) / float(n - 1)
+		total = fit
 	var x0: float = float(_hand_metrics.get("x", 0.0)) + (float(_hand_metrics["W"]) - total) / 2.0
 	var cv: Control = hand_views[i]
 	var t := 0.0 if n <= 1 else (float(i) - float(n - 1) / 2.0) / (float(n - 1) / 2.0)    # -1 .. 1 across the hand
@@ -611,7 +620,7 @@ func _hand_target(i: int, n: int) -> Dictionary:
 	if front:
 		rot *= 0.22            # lifted cards straighten up so their text is easy to read
 		dy *= 0.25
-	return {"pos": Vector2(x0 + i * (cw + gap), float(_hand_metrics["y"]) + dy + up), "rot": rot, "scale": sc, "front": front, "rise": ((dy_rest - dy) - up) if front else 0.0}
+	return {"pos": Vector2(x0 + i * step, float(_hand_metrics["y"]) + dy + up), "rot": rot, "scale": sc, "front": front, "rise": ((dy_rest - dy) - up) if front else 0.0}
 
 
 ## Hand cards show what they are worth THIS round (Blackout / Corrupt Chief), with the reason on the card.
