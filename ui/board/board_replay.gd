@@ -120,6 +120,7 @@ func _play_event(ev: Dictionary) -> void:
 				var lose_s := mini(s_a, s_b)
 				var tie_str := (" · " + tr("동점 도전자")) if bool(ev.get("tie", false)) else ""
 				_round_reason[bar_id] = tr("결투: %s 승 (%d vs %d%s)") % [_nm(win_id), win_s, lose_s, tie_str]
+				_duel_winner[bar_id] = win_id
 
 			if _compact_duel != null and is_instance_valid(_compact_duel):
 				_compact_duel.resolve(ev)
@@ -382,6 +383,15 @@ func _play_event(ev: Dictionary) -> void:
 
 func _ev_round_started(ev: Dictionary) -> void:
 	_relic_combo = 0
+	_duel_winner.clear()
+	for pid in chips:
+		if is_instance_valid(chips[pid]):
+			chips[pid].clear_shift(0.0 if skip else Settings.dur(0.2))
+	if _rank_at_round_start.is_empty():
+		_rank_at_round_start = _table_ranks()
+	for bid in bar_views:
+		if is_instance_valid(bar_views[bid]):
+			bar_views[bid].clear_stamp()
 	_between_rounds = false
 	_last_award = {}
 	if combo_meter != null and is_instance_valid(combo_meter):
@@ -568,9 +578,36 @@ func _ev_cards_revealed(ev: Dictionary) -> void:
 	await _wait(0.5)
 
 
+## v23: the venue that just settled says HOW, on itself (BarView.stamp). Winner names use "나" for me.
+var _duel_winner := {}
+
+
+func _stamp_bar(ev: Dictionary) -> void:
+	var id: String = str(ev.get("barId", ""))
+	if not bar_views.has(id) or not is_instance_valid(bar_views[id]):
+		return
+	var bv: BarView = bar_views[id]
+	var money := T.money(int(ev.get("money", 0)))
+	var d := 0.0 if skip else Settings.dur(0.32)
+	match str(ev.get("kind", "")):
+		"SINGLE_ZOCKER":
+			bv.stamp(tr("단독 차지"), "%s · %s" % [_nm(str(ev["winnerId"])), money], T.GOLD, d)
+		"RAZZIA_SOLE_CLAIMANT":
+			bv.stamp(tr("단속 성공"), "%s · %s" % [_nm(str(ev["winnerId"])), money], Color("6fa8ff"), d)
+		"RAZZIA_NO_ZOCKER":
+			bv.stamp(tr("단속 허탕"), tr("판돈 %s 유지") % money, Color("9a948a"), d)
+		"ZOCKER", "RAZZIA":
+			if str(ev.get("outcome", "")) == "DEAL":
+				bv.stamp(tr("합의"), money, T.OK, d)
+			else:
+				var w: String = str(_duel_winner.get(id, ""))
+				bv.stamp(tr("결투 승리"), (_nm(w) if w != "" else money), Color("e0524a"), d)
+
+
 func _ev_bar_resolved(ev: Dictionary) -> void:
 	var id: String = ev["barId"]
 	var kind: String = ev["kind"]
+	_stamp_bar(ev)
 	match kind:
 		"SINGLE_ZOCKER":
 			_round_reason[id] = "단독 도박꾼"          # a key: compared in board_results, translated where shown
@@ -632,7 +669,8 @@ func _ev_negotiation_started(ev: Dictionary) -> void:
 	var tid: String = ev["barId"]
 	bar_views[tid].z_index = 41
 	var ti := bar_order.find(tid)
-	nego.side = "" if not landscape else ("right" if ti < bar_order.size() / 2 else "left")
+	nego.anchored = landscape and not compact          # v23: PC / Deck / UMPC: one fixed place (phones keep the old docking)
+	nego.side = "" if not landscape else ("right" if (nego.anchored or ti < bar_order.size() / 2) else "left")
 	nego.side_x0 = _land_x0
 	nego.side_x1 = _land_x1
 	if not skip and Settings.dur(0.25) > 0.0:

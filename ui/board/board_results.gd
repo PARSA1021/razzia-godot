@@ -113,6 +113,7 @@ func _ev_round_ended(ev: Dictionary) -> void:
 	dim.visible = false
 	for pid in ev["money"]:
 		_set_player_money(pid, int(ev["money"][pid]), 0.0)
+	_show_rank_shifts()
 	var prev_leader := _leader_id
 	if Settings.nonstop_tempo and not bool(ev.get("finalRound", false)) and tutorial == null and not bot.is_valid():
 		var note := _my_round_note(ev)
@@ -703,3 +704,24 @@ func _ev_game_ended(ev: Dictionary) -> void:
 			again_btn.disabled = false
 			if again_btn.is_visible_in_tree():
 				again_btn.grab_focus())
+
+
+## Once per round, at the round's end: who climbed and who slipped (vs. the places when the round began).
+func _show_rank_shifts() -> void:
+	var now := _table_ranks()
+	var before: Dictionary = _rank_at_round_start
+	_rank_at_round_start = now
+	if now.is_empty() or before.is_empty():
+		return
+	var pop := 0.0 if skip else Settings.dur(0.22)
+	for pid in now:
+		if not before.has(pid) or not chips.has(pid) or not is_instance_valid(chips[pid]):
+			continue
+		var d := int(before[pid]) - int(now[pid])        # a smaller place number is a climb
+		if d == 0:
+			continue
+		chips[pid].show_shift(d, pop)
+		if _is_me(pid):
+			_pop(chips[pid])
+			if d > 0 and not skip:
+				Audio.play_pitched("coin", 1.3)

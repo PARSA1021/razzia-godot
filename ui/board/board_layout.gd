@@ -271,7 +271,10 @@ func _draw() -> void:
 	# Subtle guidance backdrop behind prompt line only when prompt text is active
 	if now_label != null and now_label.visible and now_label.text.strip_edges() != "":
 		var nr := Rect2(now_label.position - Vector2(6.0, 2.0), now_label.size + Vector2(12.0, 4.0))
-		W.sb(Color(0.04, 0.05, 0.04, 0.58), Color(T.FRAME_MUTED, 0.55), 1, 6, Vector4.ZERO).draw(get_canvas_item(), nr)
+		if _now_narration:
+			W.sb(Color(0.04, 0.05, 0.04, 0.34), Color(T.FRAME_MUTED, 0.0), 0, 6, Vector4.ZERO).draw(get_canvas_item(), nr)
+		else:
+			W.sb(Color(0.04, 0.05, 0.04, 0.58), Color(T.FRAME_MUTED, 0.55), 1, 6, Vector4.ZERO).draw(get_canvas_item(), nr)
 
 
 func _relayout() -> void:
@@ -736,7 +739,7 @@ func _update_hint() -> void:
 			else:
 				parts.append(tr("카드를 선택해 이번 라운드 승부처를 고르세요"))
 		return "   ·   ".join(parts)
-	)
+	, true)
 
 
 ## v22: the centre-stage preview follows the card under the cursor / D-pad focus, else the chosen one.

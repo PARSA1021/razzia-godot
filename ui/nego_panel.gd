@@ -30,6 +30,12 @@ var dock_x1 := 0.0
 var wide_width := 700.0        # landscape bottom dock: panel width (canvas px)
 var dock_limit_y := -1.0       # >= 0 (portrait): dock the panel to the bottom, never above this y, so the venue grid stays visible
 var side := ""                # landscape: "left" / "right" = park the panel at that side of [side_x0, side_x1] so the target venue stays uncovered
+## v23: "one place for one thing". On PC / Steam Deck / UMPC screens the panel is ANCHORED: always the right side, always the
+## full table height, never narrower than the widest stage it has shown this session. Offer, answer, duel and settlement
+## swap content inside that frame; the frame itself never moves (it used to go bottom -> side -> centre, and left / right by
+## venue). The contested venue stays lit above the dim, and the panel's own header carries its art, name and pot.
+var anchored := false
+var _anchor_w := 0.0
 var side_x0 := 0.0
 var side_x1 := 0.0
 var skipping: Callable = Callable()    # returns true while the player asked to skip
@@ -321,6 +327,19 @@ func _fit_to_screen() -> void:
 	var ph: float = par.size.y if par != null and par.size.y > 10.0 else get_viewport_rect().size.y
 	var m := get_combined_minimum_size()
 	var target := Vector2(maxf(m.x, _eff_w), m.y)
+	if anchored:
+		# reserve the duel's width from the first frame (the duel felt is the widest stage): no growth mid-negotiation
+		_anchor_w = maxf(_anchor_w, maxf(maxf(m.x, panel_width), minf(minf(pw * 0.54, 680.0 * u), pw - 16.0)))
+		target = Vector2(_anchor_w, maxf(m.y, ph - 16.0))         # full height, a width that only ever grows
+		if not size.is_equal_approx(target):
+			size = target
+		var ka := minf(1.0, minf((ph - 16.0) / maxf(1.0, target.y), (pw - 16.0) / maxf(1.0, target.x)))
+		pivot_offset = target / 2.0
+		scale = Vector2(ka, ka)
+		var right := side_x1 if side_x1 > side_x0 else pw - 8.0
+		_base_pos = Vector2(right - target.x * (1.0 + ka) / 2.0, (ph - target.y) / 2.0)
+		position = _base_pos + Vector2(slide, 0.0)
+		return
 	if _stage_mode:
 		target.x = maxf(m.x, minf(pw - 24.0, 860.0 * u))
 	if not size.is_equal_approx(target):
@@ -362,7 +381,7 @@ func _fit_to_screen() -> void:
 
 func _set_slide(v: float) -> void:
 	slide = v
-	position = _base_pos + Vector2(0.0, v)
+	position = _base_pos + (Vector2(v * 1.6, 0.0) if anchored else Vector2(0.0, v))      # anchored: in from the right edge
 
 
 ## Slide-in / slide-out is purely visual: engine state and the game flow never wait for it.
@@ -592,6 +611,9 @@ func _decide_dock() -> void:
 	_bottom = dock_limit_y >= 0.0
 	_compact = false
 	_eff_w = panel_width
+	if anchored:
+		_bottom = false
+		return
 	if landscape and dock_limit_y >= 0.0:
 		var room := get_viewport_rect().size.y - dock_limit_y - 12.0
 		var par := get_parent() as Control

@@ -444,7 +444,7 @@ func _press_kind(from: Node, kind: String) -> void:
 			(b as Button).grab_focus()
 			await _pad(JOY_BUTTON_A)
 			await _frames(4)
-			if str(b.get_meta("kind", "")) == kind and (b as Button).is_visible_in_tree():
+			if is_instance_valid(b) and str(b.get_meta("kind", "")) == kind and (b as Button).is_visible_in_tree():
 				await _pad(JOY_BUTTON_A)                   # a two-step answer (select, then confirm)
 			return
 

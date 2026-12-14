@@ -249,16 +249,29 @@ func _wait(sec: float) -> void:
 var _now_fn: Callable = Callable()        # how the current narration line was built (re-run when the language changes)
 
 
+## v23: the line has two voices. A prompt (what to do now) stays bright; a narration (what just happened, from the
+## engine replay) is dimmer, because the venue itself now shows the outcome (BarView.stamp) and the line is only a log.
+var _now_narration := false
+var _rank_at_round_start := {}      # v23: places when the round began (board_results._show_rank_shifts)
+
+
+func _set_now_voice(narration: bool) -> void:
+	_now_narration = narration
+	now_label.add_theme_color_override("font_color", T.TEXT_DIM.darkened(0.12) if narration else T.TEXT)
+
+
 func _now(text: String) -> void:
 	_now_fn = Callable()
+	_set_now_voice(false)
 	now_label.text = text              # a fixed line is a translation key: the label translates it by itself, live
 	queue_redraw()
 
 
 ## A narration line put together from values: kept as a function, so a language switch rebuilds it in the new language
 ## at once (Phase 29) instead of waiting for the next event.
-func _now_live(fn: Callable) -> void:
+func _now_live(fn: Callable, prompt := false) -> void:
 	_now_fn = fn
+	_set_now_voice(not prompt)
 	now_label.text = str(fn.call())
 	queue_redraw()
 
@@ -612,6 +625,25 @@ func _update_my_rank() -> void:
 		if pid != human_id and int(disp["money"][pid]) > mine:
 			ahead += 1
 	chips[human_id].rank = (ahead + 1) if anyone else 0          # nothing to rank while every purse is still empty
+
+
+## v23: places at the table, competition style (equal purses share a place). Empty while every purse is still $0.
+func _table_ranks() -> Dictionary:
+	var out := {}
+	var any := false
+	for pid in disp["money"]:
+		if int(disp["money"][pid]) > 0:
+			any = true
+	if not any:
+		return out
+	for pid in disp["money"]:
+		var mine := int(disp["money"][pid])
+		var ahead := 0
+		for q in disp["money"]:
+			if int(disp["money"][q]) > mine:
+				ahead += 1
+		out[pid] = ahead + 1
+	return out
 
 
 ## Small scale bump on a control (score feedback). Purely visual.

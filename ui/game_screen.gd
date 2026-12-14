@@ -228,7 +228,7 @@ func _ask_human(pending: Dictionary) -> Dictionary:
 	match pending["type"]:
 		"PLACE_EXTRA_MONEY":
 			var extra: int = int(state["extraMoneyCard"]["value"]) if state["extraMoneyCard"] != null else 0
-			_now_live(func(): return tr("내가 딜러 — 추가 머니카드 %s를 놓을 술집을 고르세요") % T.money(extra))
+			_now_live(func(): return tr("내가 딜러 — 추가 머니카드 %s를 놓을 술집을 고르세요") % T.money(extra), true)
 			if not bot.is_valid() and tutorial == null:
 				_toast(tr("내가 딜러 — 추가 머니카드 %s를 놓을 술집을 고르세요") % T.money(extra), 3.6)
 			W.set_kind(confirm_btn, "primary", int(round(22.0 * u)))

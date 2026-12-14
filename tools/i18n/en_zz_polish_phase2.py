@@ -71,3 +71,7 @@ T.update({
     "단속 → %s": "RAID → %s",
     "모두 제출 완료": "All players ready",
 })
+T.update({
+    "단속 허탕": "Raid busted",
+    "판돈 %s 유지": "Pot stays %s",
+})

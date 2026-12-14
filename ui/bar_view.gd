@@ -259,6 +259,7 @@ func _notification(what: int) -> void:
 					c._redraw_tag()
 	elif what == NOTIFICATION_RESIZED:
 		layout_minis()
+		_place_stamp()
 		queue_redraw()
 		_redraw_tag()
 
@@ -697,3 +698,90 @@ func _draw_icon(c: Vector2, u: float, col: Color) -> void:
 			draw_line(c + Vector2(-u * 0.27, -u * 0.8), c + Vector2(u * 0.77, -u), lt, line * 2.6)
 		_:
 			draw_circle(c, u * 0.6, lt)
+
+
+## ---------- v23: outcome stamp ----------
+## How a venue ended is told ON the venue (not by a line of text at the bottom of the table): a lacquer plaque stamps
+## onto the venue art ("단독 차지", "합의", "결투 승리", "단속 성공", "단속 허탕") in one short pop and stays until the next
+## round (no long-running tween: the result board waits for the board's animations), so a glance at the board says what happened where. Display only: input passes through it.
+var _stamp: Control = null
+
+
+func stamp(title: String, sub: String, col: Color, dur: float = 0.32) -> void:
+	clear_stamp()
+	var s := OutcomeStamp.new()
+	s.title = title
+	s.sub = sub
+	s.col = col
+	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	s.z_index = 3
+	add_child(s)
+	_stamp = s
+	_place_stamp()
+	if dur <= 0.0 or not is_inside_tree():
+		s.scale = Vector2.ONE * 0.86
+		return
+	s.modulate.a = 0.0
+	s.scale = Vector2.ONE * 1.4
+	var tw := s.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(s, "scale", Vector2.ONE * 0.86, dur).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(s, "modulate:a", 1.0, dur * 0.5)
+
+
+func clear_stamp() -> void:
+	if _stamp != null and is_instance_valid(_stamp):
+		_stamp.queue_free()
+	_stamp = null
+
+
+func _place_stamp() -> void:
+	if _stamp == null or not is_instance_valid(_stamp):
+		return
+	var area_h := venue_h if (mode == "card" and venue_h > 20.0 and venue_h <= size.y) else size.y
+	var w := clampf(size.x * 0.92, 96.0, 260.0)
+	var h := clampf(w * 0.40, 44.0, 92.0)
+	if mode != "card":
+		h = clampf(size.y * 0.78, 30.0, 64.0)
+		w = clampf(h * 3.2, 96.0, size.x * 0.6)
+	_stamp.size = Vector2(w, h)
+	_stamp.pivot_offset = _stamp.size / 2.0
+	var cy := area_h * 0.46 if mode == "card" else size.y * 0.5
+	var cx := size.x * 0.5 if mode == "card" else size.x - w * 0.5 - 8.0
+	_stamp.position = Vector2(cx - w * 0.5, cy - h * 0.5)
+
+
+class OutcomeStamp extends Control:
+	const TK = preload("res://ui/tokens.gd")
+	var title := ""
+	var sub := ""
+	var col := Color.WHITE
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		draw_set_transform(size / 2.0, deg_to_rad(-5.0), Vector2.ONE)
+		var r := Rect2(-w / 2.0, -h / 2.0, w, h)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.05, 0.04, 0.03, 0.93)
+		sb.border_color = col
+		sb.set_border_width_all(int(maxf(2.0, h * 0.05)))
+		sb.set_corner_radius_all(int(h * 0.12))
+		sb.shadow_color = Color(0, 0, 0, 0.6)
+		sb.shadow_size = int(h * 0.18)
+		draw_style_box(sb, r)
+		var inset := r.grow(-h * 0.11)
+		draw_rect(inset, Color(col, 0.45), false, 1.0)
+		var tf := TK.font("title", 800)
+		var sf := TK.font("ui", 700)
+		var tsz := int(h * (0.36 if sub != "" else 0.46))
+		while tsz > 9 and tf.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, tsz).x > inset.size.x - 8.0:
+			tsz -= 1
+		var ty := (-h * 0.08 if sub != "" else 0.0) + tsz * 0.36
+		draw_string(tf, Vector2(r.position.x, ty), title, HORIZONTAL_ALIGNMENT_CENTER, w, tsz, col.lightened(0.25))
+		if sub != "":
+			var ssz := int(h * 0.22)
+			while ssz > 8 and sf.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, ssz).x > inset.size.x - 6.0:
+				ssz -= 1
+			draw_string(sf, Vector2(r.position.x, h * 0.30), sub, HORIZONTAL_ALIGNMENT_CENTER, w, ssz, Color("efe4cc"))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

@@ -175,6 +175,15 @@ func _coach(key: String, title: String, body: String, at_top: bool = false) -> v
 	var text := W.label(tr(body), int(16 * u), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var body_w := minf(size.x - 80.0 * u, 440.0 * u)
+	# v23: negotiation notes go LEFT of the fixed negotiation frame (PC / Deck / UMPC), so they fit that free lane
+	var beside_nego: bool = landscape and not compact and key in ["nego", "duel", "respond"] and _land_x1 > _land_x0 + 120.0
+	var nego_free_w := 0.0
+	if beside_nego:
+		var frame_l: float = _land_x1 - maxf(nego._anchor_w, nego.panel_width) * maxf(0.5, nego.scale.x)
+		nego_free_w = frame_l - 12.0 * u - _land_x0
+		beside_nego = nego_free_w >= 200.0 * u
+		if beside_nego:
+			body_w = minf(body_w, nego_free_w - 44.0 * u)
 	text.custom_minimum_size = Vector2(body_w, 0)
 	text.size = Vector2(body_w, 0)
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -190,13 +199,16 @@ func _coach(key: String, title: String, body: String, at_top: bool = false) -> v
 	_coach_panel = panel
 	var pmin := panel.get_combined_minimum_size()
 	var pw := clampf(pmin.x, body_w + 44.0 * u, size.x - 24.0 * u)
-	var ph := clampf(pmin.y, 70.0 * u, 180.0 * u)
+	var ph := clampf(pmin.y, 70.0 * u, (240.0 if beside_nego else 180.0) * u)
 	panel.size = Vector2(pw, ph)
 	# Park in the open green-felt band beneath the venue row (never overlapping clubs or hand cards)
 	var lane_x0: float = _land_x0 if (landscape and _land_x1 > _land_x0 + 120.0) else 0.0
 	var lane_w: float = (_land_x1 - _land_x0) if (landscape and _land_x1 > _land_x0 + 120.0) else size.x
 	var px := lane_x0 + (lane_w - pw) * 0.5
 	var py := (8.0 * u) if at_top else (_grid_bottom + 10.0 * u)
+	if beside_nego:                     # v23: left of the fixed negotiation frame, under the venue row
+		px = _land_x0 + (nego_free_w - pw) * 0.5
+		py = _grid_bottom + 10.0 * u
 	if not at_top and _tray_rect.size.y > 0.0 and py + ph > _tray_rect.position.y - 6.0 * u:
 		py = maxf(_grid_bottom + 4.0 * u, _tray_rect.position.y - ph - 6.0 * u)
 	panel.position = Vector2(clampf(px, 8.0, maxf(8.0, size.x - pw - 8.0)), clampf(py, 8.0, maxf(8.0, size.y - ph - 8.0)))

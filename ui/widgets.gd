@@ -405,6 +405,58 @@ class PlayerChip extends Control:
 			rank = v
 			queue_redraw()
 
+	## v23: a place gained or lost this round: a ▲2 / ▼1 tag pops on the chip's top-right corner at the round's end and
+	## stays through the result board; the next round clears it (clear_shift). No long-running tween: the board only
+	## counts as settled once its animations end, and a tag is not a reason to hold the NEXT button.
+	## The chips never reorder (a moving rail is hard to follow); the tag is the whole story.
+	var shift := 0
+	var shift_a := 0.0
+	var _shift_tw: Tween
+
+	func show_shift(d: int, dur: float = 0.22) -> void:
+		if d == 0:
+			return
+		shift = d
+		_fade_shift(1.0, dur)
+
+	func clear_shift(dur: float = 0.2) -> void:
+		if shift != 0:
+			_fade_shift(0.0, dur)
+
+	func _fade_shift(to: float, dur: float) -> void:
+		if _shift_tw != null and _shift_tw.is_valid():
+			_shift_tw.kill()
+		if not is_inside_tree() or dur <= 0.0:
+			shift_a = to
+			queue_redraw()
+			return
+		var set_a := func(v: float): shift_a = v; queue_redraw()
+		_shift_tw = create_tween()
+		_shift_tw.tween_method(set_a, shift_a, to, dur).set_trans(Tween.TRANS_BACK if to > 0.5 else Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+	func _draw_shift() -> void:
+		if shift == 0 or shift_a <= 0.01:
+			return
+		var up := shift > 0
+		var txt := ("▲" if up else "▼") + str(absi(shift))
+		var f := T.font("ui", 800)
+		var fs := maxi(10, int(size.y * 0.24))
+		var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var ph := fs * 1.35
+		var pw := tw + fs * 0.9
+		var pop := 0.85 + 0.15 * minf(1.0, shift_a)
+		var r := Rect2(size.x - pw * pop - 2.0, -ph * 0.45, pw * pop, ph * pop)
+		var bg := Color("1f6b3a") if up else Color("7d1e1a")
+		var bd := Color("7fe0a0") if up else Color("ff8a7a")
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(bg, 0.96 * shift_a)
+		sb.border_color = Color(bd, shift_a)
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(int(ph * 0.5))
+		sb.anti_aliasing = true
+		sb.draw(get_canvas_item(), r)
+		draw_string(f, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + fs * pop * 0.36), txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(fs * pop), Color(1, 1, 1, shift_a))
+
 	func set_money(n: int, dur: float = 0.0) -> void:
 		money = n
 		if _tween != null and _tween.is_valid():
@@ -541,6 +593,7 @@ class PlayerChip extends Control:
 			var cs := minf(h * 0.15, status_col_w * 0.26)
 			draw_line(Vector2(cx - cs, cy), Vector2(cx - cs * 0.2, cy + cs), T.OK, 2.2, true)
 			draw_line(Vector2(cx - cs * 0.2, cy + cs), Vector2(cx + cs * 1.15, cy - cs), T.OK, 2.2, true)
+		_draw_shift()
 
 
 ## A six-sided die face (used by the duel scene). `value` 0 = blank ("?" while `idle`).
