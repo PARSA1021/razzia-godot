@@ -97,7 +97,9 @@ static func draw_hazard_frame(ci: CanvasItem, rect: Rect2, cut: float, border_w:
 	# 3. Pitch-black base
 	ci.draw_colored_polygon(outer, T.RAID_BLACK)
 	# 4. Diagonal crimson hazard stripes strictly clipped to the chamfered polygon
-	var stripe_w := maxf(5.5, rect.size.x * 0.062)
+	# v22: calmer stripes - deeper red, a little translucent, so the warning frames the art instead of out-shouting
+	# every other card on the table (the chamfered shape, the "경찰 단속" band and the red rim still say RAZZIA)
+	var stripe_w := maxf(4.5, rect.size.x * 0.05)
 	var step := stripe_w * 2.0
 	var x := rect.position.x - rect.size.y
 	while x < rect.end.x + rect.size.y:
@@ -110,7 +112,7 @@ static func draw_hazard_frame(ci: CanvasItem, rect: Rect2, cut: float, border_w:
 		var clipped := Geometry2D.intersect_polygons(band, outer)
 		for poly in clipped:
 			if poly.size() >= 3:
-				ci.draw_colored_polygon(poly, Color(T.RAID_RED, 0.92))
+				ci.draw_colored_polygon(poly, Color(T.RAID_RED.darkened(0.28), 0.72))
 		x += step
 	# 5. Inner pitch-black mask leaves the hazard stripes strictly in the outer border ring
 	var inner := chamfer_poly(rect.grow(-border_w), maxf(4.0, cut - border_w * 0.65))

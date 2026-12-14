@@ -290,6 +290,7 @@ func _ask_human(pending: Dictionary) -> Dictionary:
 			if tutorial != null:
 				tutorial.prompt_done(pending)
 			_awaiting_select = false
+			_update_confirm_note("", "")
 			_active_intel = {}
 			_show_rival_read(false)
 			_coach_hide()
@@ -326,14 +327,35 @@ func _show_rival_read(on: bool) -> void:
 	if not on:
 		if _rival_read != null and is_instance_valid(_rival_read):
 			_rival_read.visible = false
+		if _stage_preview != null and is_instance_valid(_stage_preview):
+			_stage_preview.visible = false
 		return
 	if _table_rect.size.x < 200.0 or human_id == "" or tutorial != null:
 		return
+	var stage := Rect2(_table_rect.position, Vector2(maxf(0.0, pile.position.x - _table_rect.position.x - 8.0 * u), _table_rect.size.y))
+	# v22: the left end of the stage previews the card in hand (stage_preview.gd); the rival read takes the rest
+	if _stage_preview == null or not is_instance_valid(_stage_preview):
+		_stage_preview = preload("res://ui/board/stage_preview.gd").new()
+		_stage_preview.name = "StagePreview"
+		_stage_preview.z_index = 5
+		add_child(_stage_preview)
+	var pv_w := clampf(stage.size.x * 0.36, 210.0 * u, 300.0 * u)
+	var inset := 8.0 * u
+	_stage_preview.u = u
+	_stage_preview.position = stage.position + Vector2(inset, inset)
+	_stage_preview.size = Vector2(pv_w, stage.size.y - 2.0 * inset)
+	_stage_preview.visible = true
+	_update_stage_preview()
 	if _rival_read == null or not is_instance_valid(_rival_read):
 		_rival_read = preload("res://ui/board/rival_read.gd").new()
 		_rival_read.name = "RivalRead"
 		_rival_read.z_index = 5
 		add_child(_rival_read)
-	var stage := Rect2(_table_rect.position, Vector2(maxf(0.0, pile.position.x - _table_rect.position.x - 8.0 * u), _table_rect.size.y))
-	_rival_read.show_for(state, human_id, stage, u)
+	var rest := Rect2(stage.position + Vector2(pv_w + inset * 2.0, 0), Vector2(stage.size.x - pv_w - inset * 2.0, stage.size.y))
+	_rival_read.show_for(state, human_id, rest, u)
+	if not _rival_read.visible:
+		# round 1 (no public record yet): the preview alone, centred in the stage and a little wider
+		var solo_w := clampf(stage.size.x * 0.5, 240.0 * u, 380.0 * u)
+		_stage_preview.position = stage.position + Vector2((stage.size.x - solo_w) * 0.5, inset)
+		_stage_preview.size = Vector2(solo_w, stage.size.y - 2.0 * inset)
 

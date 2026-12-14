@@ -372,6 +372,7 @@ class PlayerChip extends Control:
 	var relic_ids: Array = []: set = _set_relic_ids
 	var hand_size := 5
 	var personality := ""        # AI characters get their portrait instead of the initial
+	var rank := 0: set = _set_rank       # v22: my place at the table (shown on my own chip only)
 	var money := 0
 	var shown := 0.0
 	var _tween: Tween
@@ -398,6 +399,11 @@ class PlayerChip extends Control:
 	func _set_relic_ids(v: Array) -> void:
 		relic_ids = v
 		queue_redraw()
+
+	func _set_rank(v: int) -> void:
+		if v != rank:
+			rank = v
+			queue_redraw()
 
 	func set_money(n: int, dur: float = 0.0) -> void:
 		money = n
@@ -441,6 +447,8 @@ class PlayerChip extends Control:
 		# Build active status badges (all strictly confined left of the status checkmark column)
 		var badges: Array = []
 		var badge_fs := maxi(9, int(T.fs(h * 0.18, 1.45)))
+		if is_me and rank > 0:
+			badges.append({"text": T.t("%d위") % rank, "bg": Color("2a2114"), "bd": T.GOLD, "fg": Color("ffe7a6"), "font": T.font("ui", 800), "kind": "rank"})
 		if dealer:
 			badges.append({"text": "DEALER", "bg": T.GOLD, "bd": T.GOLD, "fg": Color("1a120e"), "font": T.font("title", 800), "kind": "dealer"})
 		if is_boss:

@@ -261,6 +261,13 @@ func _draw() -> void:
 		return
 	if combo <= 0:
 		return
+	# v22: before anything is earned this round the meter only says "the combo is alive" - no "+$0", no
+	# "새 라운드 · 콤보 유지 중" line. A plate half the height, sitting on the player's own chip below it.
+	# A slot too short for the full meter (the phone header) gets the same slim plate, with the take beside the title.
+	var quiet := total <= 0 and shown_total < 1.0 and milestone == "" and _punch <= 1.0
+	if quiet or size.y < 70.0 * u:
+		_draw_slim(quiet)
+		return
 	var w := size.x
 	var h := size.y
 	var col := tier_color()
@@ -328,6 +335,46 @@ func _draw() -> void:
 		draw_arc(Vector2(w * 0.5, h * 0.5), rr, 0.0, TAU, 40, Color(col, _ring * 0.9), maxf(2.0, 5.0 * u * _ring), true)
 	for s in _sparks:
 		draw_circle(s[0], maxf(1.5, 3.0 * u * clampf(s[2] / 0.6, 0.0, 1.0)), Color(s[3], clampf(s[2] * 1.8, 0.0, 1.0)))
+
+
+func _draw_slim(quiet: bool) -> void:
+	var w := size.x
+	var hs := minf(size.y, 46.0 * u)
+	var r := Rect2(0, size.y - hs, w, hs)
+	var col := tier_color()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("120c07e6")
+	sb.border_color = Color(col, 0.75 if quiet else 1.0)
+	sb.set_border_width_all(maxi(1, int(2.0 * u)))
+	sb.set_corner_radius_all(int(9.0 * u))
+	sb.draw(get_canvas_item(), r)
+	var x0 := r.position.x + 12.0 * u
+	var tf := T.font("title", 800)
+	var tp := int(round(17.0 * u))
+	var title := "COMBO ×%d" % combo
+	var ty := r.position.y + 8.0 * u + tp * 0.82
+	draw_string(tf, Vector2(x0, ty), title, HORIZONTAL_ALIGNMENT_LEFT, -1, tp, col)
+	var tx := x0 + tf.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, tp).x + 8.0 * u
+	var wf := T.font("ui", 800)
+	var wp := int(round(12.0 * u))
+	var right_txt := (T.t("%d라운드 유지") % streak) if streak >= 2 else (tier_word() if combo >= 2 else "")
+	if not quiet:
+		var mf := T.font("money", 800)
+		var mp := int(round(17.0 * u))
+		var money_txt := "+" + T.money(int(round(shown_total / 1000.0)) * 1000)
+		draw_string(mf, Vector2(tx, ty), money_txt, HORIZONTAL_ALIGNMENT_LEFT, r.end.x - tx - 8.0 * u, mp, Color("fff4d4"))
+	elif right_txt != "":
+		var rw := wf.get_string_size(right_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, wp).x
+		while wp > int(T.MIN_SCREEN_PX) and tx + rw > r.end.x - 8.0 * u:
+			wp -= 1
+			rw = wf.get_string_size(right_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, wp).x
+		if tx + rw <= r.end.x - 8.0 * u:
+			draw_string(wf, Vector2(r.end.x - 8.0 * u - rw, ty - 1.0 * u), right_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, wp, Color("ffd27a") if streak >= 2 else Color("fff1d6"))
+	var pips := 5
+	var pw := (w - 24.0 * u - 4.0 * u * float(pips - 1)) / float(pips)
+	for i in range(pips):
+		var pr := Rect2(x0 + float(i) * (pw + 4.0 * u), r.end.y - 10.0 * u, pw, 4.0 * u)
+		draw_rect(pr, Color(col, 0.95) if i < mini(combo, pips) else Color(1, 1, 1, 0.12))
 
 
 ## "COMBO xN 끊김": grey plate, the number struck through, the reason in one short line.

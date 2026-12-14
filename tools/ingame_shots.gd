@@ -1,0 +1,108 @@
+extends SceneTree
+## v22: screenshots of the REAL player prompts (not the bot path, which skips the prompt UI) for design reviews.
+##   xvfb-run -a godot --path . --rendering-driver opengl3 --script res://tools/ingame_shots.gd -- w=1280 h=800 \
+##       out=/tmp/shots/d [players=5] [round=3] [seed=7] [relic=1]
+## Writes <out>_select.png (prompt open, nothing chosen), <out>_picked.png (a card chosen with the pad),
+## <out>_police.png (a police card chosen, when the hand has one).
+const Settings = preload("res://ui/settings.gd")
+const Eng = preload("res://engine/engine.gd")
+const AI = preload("res://ai/ai.gd")
+const Game = preload("res://ui/game_screen.gd")
+
+var args := {}
+var game
+var rng := AI.new_rng(3)
+var _take := false
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _pad(b: int) -> void:
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = b as JoyButton
+		e.pressed = down
+		Input.parse_input_event(e)
+		await _frames(2)
+
+
+func _shot(tag: String) -> void:
+	await _frames(4)
+	var p := "%s_%s.png" % [str(args.get("out", "/tmp/ingame")), tag]
+	root.get_texture().get_image().save_png(p)
+	print("SHOT ", p)
+
+
+func _run() -> void:
+	for a in OS.get_cmdline_user_args():
+		var kv: PackedStringArray = a.split("=")
+		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	var w := int(args.get("w", 1280))
+	var h := int(args.get("h", 800))
+	root.size = Vector2i(w, h)
+	root.content_scale_size = Vector2i(720, 1280) if h > w else Vector2i(1280, 720)
+	Settings.load_settings()
+	Settings.tutorial_done = true
+	Settings.music_on = false
+	Settings.sfx_on = false
+	Settings.dialogue_on = false
+	Settings.coach_on = false
+	Settings.speed_name = "fast"
+	var n := int(args.get("players", 5))
+	var cfg := {"playerCount": n, "seed": int(args.get("seed", 7)), "humanPlayerId": "P1", "aiDifficulty": "NORMAL",
+		"names": ["나", "Vito", "Lola", "Mack", "Dutch", "Rosie", "Sal", "Nico"].slice(0, n)}
+	if str(args.get("relic", "0")) == "1":
+		cfg["relics"] = []
+		cfg["ascension"] = 0
+		cfg.merge(preload("res://ui/records.gd").relic_intro_flags(true), true)
+	Engine.time_scale = 4.0
+	game = Game.new()
+	game.autosave_enabled = false
+	game.bot = _bot
+	root.add_child(game)
+	game.idle.connect(func(p):
+		if str(p["type"]) == "SELECT_CARD" and int(game.state["round"]) >= int(args.get("round", 3)) and game.bot.is_valid():
+			game.bot = Callable()
+			_take = true)
+	game.begin(Eng.create_game(cfg))
+	var t0 := Time.get_ticks_msec()
+	while not _take and Time.get_ticks_msec() - t0 < 120000:
+		await _frames(5)
+	Engine.time_scale = 1.0
+	await create_timer(1.0, true, false, true).timeout
+	await _shot("select")
+	await _pad(JOY_BUTTON_A)                       # choose the focused card
+	await _frames(10)
+	await _shot("picked")
+	var police := -1
+	for i in game.hand_views.size():
+		var hv = game.hand_views[i]
+		if is_instance_valid(hv) and str(hv.card.get("type", "")) == "RAZZIA":
+			police = i
+	if police >= 0:
+		while game.focus_idx != police:
+			await _pad(JOY_BUTTON_DPAD_RIGHT)
+		await _pad(JOY_BUTTON_A)
+		await _frames(10)
+		await _shot("police")
+	quit()
+
+
+func _bot(pending: Dictionary, view: Dictionary, _g) -> Dictionary:
+	match pending["type"]:
+		"SELECT_CARD":
+			return {"type": "SELECT_CARD", "playerId": "P1", "cardId": AI.choose_card(view, rng)}
+		"PLACE_EXTRA_MONEY":
+			return {"type": "PLACE_EXTRA_MONEY", "playerId": "P1", "barId": AI.choose_extra_bar(view, rng)}
+		"MAKE_PROPOSAL":
+			return {"type": "MAKE_PROPOSAL", "playerId": "P1", "allocations": AI.make_proposal(view, rng)}
+		"RESPOND":
+			return {"type": "RESPOND", "playerId": "P1", "response": AI.respond_to_proposal(view, rng)}
+	return {}

@@ -64,6 +64,12 @@ func _build_ui() -> void:
 	confirm_btn.disabled = true
 	confirm_btn.pressed.connect(_on_confirm)
 	add_child(confirm_btn)
+	confirm_note = W.label("", 13, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	confirm_note.name = "ConfirmNote"
+	confirm_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	confirm_note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	confirm_note.visible = false
+	add_child(confirm_note)
 	skip_btn = W.button(tr("건너뛰기") + " ▶▶", "secondary", 13, Vector2(108, 44))
 	skip_btn.set_meta("no_auto_focus", true)
 	skip_btn.pressed.connect(func(): skip = true)
@@ -247,8 +253,21 @@ func _draw() -> void:
 		draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, 0), r.end, Vector2(0, r.end.y)]), PackedColorArray([top, top, bot, bot]))
 	# Center Table Stage backdrop: frames the active turn stage (submitted cards, raids, payouts) + adjacent deck
 	if _table_rect.size.x > 40.0 and _table_rect.size.y > 40.0:
-		var stage_sb := W.sb(Color(0.03, 0.06, 0.04, 0.34), Color(T.FRAME_MUTED, 0.55), 1, 10, Vector4.ZERO)
-		stage_sb.draw(get_canvas_item(), _table_rect)
+		# v22: an inlaid stage, not a grey box - a darker well in the felt, a brass double rule and Art Deco corner
+		# steps (the same stepped corner the posters and modals use), so the centre reads as the place where play happens
+		var tr_ := _table_rect
+		var well := W.sb(Color(0.015, 0.03, 0.02, 0.55), Color(0, 0, 0, 0), 0, 10, Vector4.ZERO)
+		well.shadow_color = Color(0, 0, 0, 0.35)
+		well.shadow_size = int(10.0 * u)
+		well.draw(get_canvas_item(), tr_)
+		W.sb(Color(0, 0, 0, 0), Color(T.BRASS, 0.55), 1, 10, Vector4.ZERO).draw(get_canvas_item(), tr_)
+		W.sb(Color(0, 0, 0, 0), Color(T.BRASS, 0.22), 1, 7, Vector4.ZERO).draw(get_canvas_item(), tr_.grow(-4.0 * u))
+		var st := 9.0 * u
+		var gold := Color(T.GOLD, 0.7)
+		for c in [tr_.position, Vector2(tr_.end.x, tr_.position.y), tr_.end, Vector2(tr_.position.x, tr_.end.y)]:
+			var sx := 1.0 if c.x <= tr_.position.x + 1.0 else -1.0
+			var sy := 1.0 if c.y <= tr_.position.y + 1.0 else -1.0
+			draw_polyline(PackedVector2Array([c + Vector2(sx * st * 2.2, sy * 2.0 * u), c + Vector2(sx * st, sy * 2.0 * u), c + Vector2(sx * st, sy * st), c + Vector2(sx * 2.0 * u, sy * st), c + Vector2(sx * 2.0 * u, sy * st * 2.2)]), gold, maxf(1.0, 1.5 * u), true)
 	# Subtle guidance backdrop behind prompt line only when prompt text is active
 	if now_label != null and now_label.visible and now_label.text.strip_edges() != "":
 		var nr := Rect2(now_label.position - Vector2(6.0, 2.0), now_label.size + Vector2(12.0, 4.0))
@@ -293,7 +312,16 @@ func _relayout() -> void:
 		combo_meter.u = u
 		var cm_sz: Vector2 = Vector2(maxf(me_chip.size.x, 180.0 * u), 104.0 * u)
 		var cm_pos: Vector2 = me_chip.position + Vector2(me_chip.size.x - cm_sz.x, -cm_sz.y - 14.0 * u)
-		combo_meter.position = Vector2(clampf(cm_pos.x, m, W_ - m - cm_sz.x), maxf(m, cm_pos.y))
+		if not landscape and stat_deck != null:
+			# v22: portrait put the meter above my chip, which sits in the header: it was pushed up onto the header and
+			# covered my own money. It now takes the deck counter's slot (the slim plate), the counter showing whenever
+			# the meter is hidden.
+			cm_sz = stat_deck.size
+			cm_pos = stat_deck.position
+			if not combo_meter.visibility_changed.is_connected(_on_combo_visibility):
+				combo_meter.visibility_changed.connect(_on_combo_visibility)
+			_on_combo_visibility()
+		combo_meter.position = Vector2(clampf(cm_pos.x, m, W_ - m - cm_sz.x), maxf(m if landscape else 0.0, cm_pos.y))
 		# landscape: the meter sits in the free left column, so it can stay above the negotiation / duel panel (z 45).
 		# portrait: that panel fills the width and its buttons would sit under the meter, so the meter stays below it.
 		combo_meter.z_index = 50 if landscape else 31
@@ -302,6 +330,11 @@ func _relayout() -> void:
 	_layout_opp()          # before the strip: in the phone layout the played cards sit next to the rail chips
 	_layout_strip()
 	queue_redraw()
+
+
+func _on_combo_visibility() -> void:
+	if not landscape and stat_deck != null and is_instance_valid(stat_deck) and combo_meter != null and is_instance_valid(combo_meter):
+		stat_deck.visible = not (combo_meter.visible and combo_meter.combo > 0)
 
 
 func _place(c: Control, pos: Vector2, sz: Vector2) -> void:
@@ -340,7 +373,7 @@ func _layout_landscape(W_: float, H: float, m: float) -> void:
 	ry += table_h + 10.0 * u
 	opp_rail_pos = Vector2(rx, ry)
 	opp_rail_w = rail_w
-	var me_h := 58.0 * u * _chip_k
+	var me_h := 64.0 * u * _chip_k              # v22: my own chip is the biggest in the rail (money + rank)
 	_place(me_chip, Vector2(rx, H - 12.0 * u - me_h), Vector2(rail_w, me_h))
 	final_badge.position = Vector2(rx + rail_w - 110.0 * u, 10.0 * u + bh - 6.0 * u)
 	opp_btn.visible = false
@@ -398,6 +431,8 @@ func _layout_landscape(W_: float, H: float, m: float) -> void:
 	var confirm_h := maxf(54.0, 62.0 * u)
 	confirm_btn.custom_minimum_size = Vector2(btn_w, confirm_h)
 	_place(confirm_btn, Vector2(gx + hand_total + btn_gap, hand_y + hand_h * 0.5 - confirm_h * 0.5), Vector2(btn_w, confirm_h))
+	confirm_note.add_theme_font_size_override("font_size", int(round(maxf(T.MIN_SCREEN_PX, 13.0 * u))))
+	_place(confirm_note, Vector2(confirm_btn.position.x - 12.0 * u, confirm_btn.position.y + confirm_h + 6.0 * u), Vector2(btn_w + 24.0 * u, 22.0 * u))
 	var skip_h := maxf(44.0, 44.0 * u)
 	skip_btn.custom_minimum_size = Vector2(maxf(100.0, 100.0 * u), skip_h)
 	_place(skip_btn, Vector2(bx0 + bw - skip_btn.custom_minimum_size.x, now_y + (now_h - skip_h) * 0.5), skip_btn.custom_minimum_size)
@@ -532,6 +567,7 @@ func _layout_portrait(W_: float, H: float, m: float) -> void:
 	_place(now_label, Vector2(m, now_y), Vector2(W_ - 2.0 * m - 124.0 * u, 62.0 * u))
 	confirm_btn.custom_minimum_size = Vector2(W_ - 2.0 * m, confirm_h)
 	_place(confirm_btn, Vector2(m, H - pad - confirm_h), Vector2(W_ - 2.0 * m, confirm_h))
+	confirm_note.visible = false          # portrait: the wide button itself names the venue (see _update_confirm_note)
 	_place(skip_btn, Vector2(W_ - m - 112.0 * u, now_y + 2.0 * u), Vector2(112.0 * u, 38.0 * u))
 	_set_hand_metrics(hand_w, hand_h, hand_y, W_, hand_gap)
 	_set_strip_metrics(Vector2(s_w, s_w * 1.38), strip_y, strip_h, W_)
@@ -673,6 +709,8 @@ func _update_hint() -> void:
 	for bid in bar_views:
 		if is_instance_valid(bar_views[bid]):
 			bar_views[bid].highlight = (bid == sel_bid) or (bid == hov_bid)
+	_update_confirm_note(sel_bid, str(selected_view.card.get("type", "")) if sel_bid != "" else "")
+	_update_stage_preview(target_cv.card if (target_cv != null and is_instance_valid(target_cv)) else {})
 
 	var c_dict: Dictionary = target_cv.card if (target_cv != null and is_instance_valid(target_cv) and not target_cv.card.is_empty()) else {}
 	_now_live(func():
@@ -699,6 +737,48 @@ func _update_hint() -> void:
 				parts.append(tr("카드를 선택해 이번 라운드 승부처를 고르세요"))
 		return "   ·   ".join(parts)
 	)
+
+
+## v22: the centre-stage preview follows the card under the cursor / D-pad focus, else the chosen one.
+func _update_stage_preview(card: Dictionary = {}) -> void:
+	if _stage_preview == null or not is_instance_valid(_stage_preview) or not _stage_preview.visible:
+		return
+	var ready_n := 0
+	for pid in disp["ready"]:
+		if bool(disp["ready"][pid]):
+			ready_n += 1
+	_stage_preview.show_seats(ready_n, disp["ready"].size())
+	var bid := str(card.get("barId", ""))
+	if bid == "" or not disp["bar_money"].has(bid):
+		_stage_preview.show_card("", "", 0, false, 0)
+		return
+	var pot := int(disp["bar_money"][bid])
+	var top := pot > 0
+	for other in disp["bar_money"]:
+		if other != bid and int(disp["bar_money"][other]) > pot:
+			top = false
+	_stage_preview.show_card(bid, str(card.get("type", "")), pot, top, int(card.get("dieSymbol", 0)))
+
+
+## v22: the PLAY button says where the card goes. Landscape: a line under the button in the venue's colour
+## ("→ SCARLET ALIBI", "단속 → SNITCH GARDEN"); before a choice, "카드를 고르세요". Portrait: the wide button carries it.
+func _update_confirm_note(bar_id: String, kind: String) -> void:
+	if confirm_note == null or not is_instance_valid(confirm_note):
+		return
+	if not _awaiting_select:
+		confirm_note.visible = false
+		if not landscape and confirm_btn.text.begins_with("PLAY"):
+			confirm_btn.text = "PLAY"
+		return
+	var txt := ""
+	if bar_id != "":
+		txt = (tr("단속 → %s") % T.bar_name(bar_id)) if kind == "RAZZIA" else ("→ " + T.bar_name(bar_id))
+	if landscape:
+		confirm_note.visible = true
+		confirm_note.text = txt if txt != "" else tr("카드를 고르세요")
+		confirm_note.add_theme_color_override("font_color", (T.RAID_RED.lightened(0.25) if kind == "RAZZIA" else T.bar_color(bar_id).lightened(0.35)) if bar_id != "" else T.TEXT_DIM)
+	else:
+		confirm_btn.text = ("PLAY  " + txt) if txt != "" else "PLAY"
 
 
 func _layout_strip() -> void:

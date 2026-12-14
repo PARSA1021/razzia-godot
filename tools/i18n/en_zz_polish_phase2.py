@@ -58,3 +58,16 @@ T.update({
     "만들기": "Create",
     "슬라이더 · %s ±$5,000 · [Enter] 확정": "Slider · %s ±$5,000 · [Enter] to confirm",
 })
+
+# v22: in-game screen (stage preview, PLAY note, rank)
+T.update({
+    "카드를 고르세요": "Choose a card",
+    "제출 %d / %d · ★ = 가장 큰 판돈": "Played %d / %d · ★ = biggest pot",
+    "이 카드를 내면": "Play this card to",
+    "현재 판돈": "pot now",
+    "도박꾼을 쫓아내고 판돈 차지 · 없으면 그대로": "Chase the gamblers out and take the pot · none there: nothing happens",
+    "혼자면 전부 · 여럿이면 협상": "Alone: all of it · with others: negotiate",
+    "%d위": "#%d",
+    "단속 → %s": "RAID → %s",
+    "모두 제출 완료": "All players ready",
+})

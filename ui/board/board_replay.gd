@@ -131,7 +131,10 @@ func _play_event(ev: Dictionary) -> void:
 					var target_pos := start_pos + Vector2(0, -60.0 * u)
 					if chips.has(win_id) and is_instance_valid(chips[win_id]):
 						var ch: Control = chips[win_id]
-						target_pos = ch.get_global_transform_with_canvas() * Vector2(ch.size.x * 0.5, ch.size.y * 0.5)
+						# v22: land just OUTSIDE the chip (right of it in the rail, above it in portrait). Landing on its centre
+						# put the "+$40,000" over the winner's own balance, so neither could be read.
+						var off := Vector2(ch.size.x + 84.0 * u, ch.size.y * 0.5) if landscape else Vector2(ch.size.x * 0.5, -22.0 * u)
+						target_pos = ch.get_global_transform_with_canvas() * off
 					_float_pot_to_winner(pot, start_pos, target_pos)
 				await _wait(0.55)
 				if is_instance_valid(_compact_duel):
@@ -480,7 +483,7 @@ func _ev_card_selected(ev: Dictionary) -> void:
 
 func _ev_cards_revealed(ev: Dictionary) -> void:
 	_round_plays = ev["cards"].duplicate()
-	_now("ALL PLAYERS READY")
+	_now(tr("모두 제출 완료"))          # (was English-only text on a Korean screen)
 	await _wait(0.5)
 	var played: Array = ev["cards"]
 	# 1) flip everything together
@@ -746,7 +749,8 @@ func _ev_money_awarded(ev: Dictionary) -> void:
 	if chips.has(pid) and is_instance_valid(chips[pid]) and chips[pid].is_visible_in_tree():
 		var ch: Control = chips[pid]
 		# Float outside the right edge of the chip so it NEVER covers adjacent rivals' portraits or balances
-		var float_off := Vector2(ch.size.x + 54.0 * u, ch.size.y * 0.35) if landscape else Vector2(ch.size.x * 0.5, -8.0 * u)
+		# (the label is 160u wide and centred on this point: +88u keeps its left edge clear of the chip)
+		var float_off := Vector2(ch.size.x + 88.0 * u, ch.size.y * 0.35) if landscape else Vector2(ch.size.x * 0.5, -8.0 * u)
 		if not (_is_me(pid) and amount > 0 and _combo_feeds_visible()):       # mine is shown by the meter right above
 			_float_text("+" + T.money(amount), ch.get_global_transform_with_canvas() * float_off, T.OK if _is_me(pid) else T.GOLD, 0.88)
 	var negotiated: bool = nego.visible and not nego.neg.is_empty()

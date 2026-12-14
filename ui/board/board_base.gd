@@ -82,6 +82,8 @@ var relic_tray: HBoxContainer
 var felt: FeltTable
 var felt_state := ""
 var confirm_btn: Button
+var _stage_preview: Control = null   # v22: ui/board/stage_preview.gd, the left end of the centre stage while choosing
+var confirm_note: Label = null     # v22: under PLAY: where the chosen card goes ("→ SCARLET ALIBI"), or what to do first
 var skip_btn: Button
 var dim: ColorRect
 var nego
@@ -594,6 +596,22 @@ func _set_player_money(pid: String, amount: int, dur: float = 0.4) -> void:
 	disp["money"][pid] = amount
 	if chips.has(pid):
 		chips[pid].set_money(amount, Settings.dur(dur) if not skip else 0.0)
+	_update_my_rank()
+
+
+## v22: my place at the table on my own chip ("2위"): the number a player checks most, next to my money.
+func _update_my_rank() -> void:
+	if human_id == "" or not chips.has(human_id) or not is_instance_valid(chips[human_id]):
+		return
+	var mine := int(disp["money"].get(human_id, 0))
+	var ahead := 0
+	var anyone := mine > 0
+	for pid in disp["money"]:
+		if int(disp["money"][pid]) > 0:
+			anyone = true
+		if pid != human_id and int(disp["money"][pid]) > mine:
+			ahead += 1
+	chips[human_id].rank = (ahead + 1) if anyone else 0          # nothing to rank while every purse is still empty
 
 
 ## Small scale bump on a control (score feedback). Purely visual.

@@ -192,6 +192,9 @@ func audit_board(name: String) -> void:
 	report.append({"screen": name, "controls": lst.size(), "reached": seen.size(), "start": "focus_idx=%d" % _game.focus_idx,
 		"start_ok": start_ok, "recovered_by_first_press": not start_ok and not seen.is_empty(), "missed": missed, "escaped": [], "dead": stray, "nofocus": []})
 	print("FOCUS %-26s %2d/%2d reached  start=%s  missed=%d (board highlight, D-pad cycles)%s" % [name, seen.size(), lst.size(), "ok" if start_ok else "NONE", missed.size(), (" STRAY " + str(stray)) if not stray.is_empty() else ""])
+	if shots != "":
+		await _frames(3)
+		root.get_texture().get_image().save_png("%s_%s.png" % [shots, name])
 
 
 func _btn(from: Node, names: Array) -> Button:
