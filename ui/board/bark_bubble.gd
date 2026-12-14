@@ -16,13 +16,13 @@ var _name: Label
 var _u := 1.0
 
 
-func setup(u: float, max_w: float) -> void:
+func setup(u: float, max_w: float, min_px: int = 13) -> void:
 	_u = u
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_name = Label.new()
 	_name.text = speaker
 	_name.add_theme_font_override("font", T.font("ui", 800))
-	_name.add_theme_font_size_override("font_size", maxi(11, int(12.0 * u)))
+	_name.add_theme_font_size_override("font_size", maxi(min_px - 2, int(12.0 * u)))
 	_name.add_theme_color_override("font_color", accent)
 	_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_name)
@@ -30,18 +30,18 @@ func setup(u: float, max_w: float) -> void:
 	_lbl.text = KoreanWrap.wrap_text(text)
 	_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl.add_theme_font_override("font", T.font("ui", 600))
-	_lbl.add_theme_font_size_override("font_size", maxi(13, int(15.0 * u)))
+	_lbl.add_theme_font_size_override("font_size", maxi(min_px, int(15.0 * u)))
 	_lbl.add_theme_color_override("font_color", Color("1d1712"))
 	_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_lbl)
 	var pad := 10.0 * u
-	var fs := maxi(13, int(15.0 * u))
+	var fs := maxi(min_px, int(15.0 * u))
 	var f: Font = T.font("ui", 600)
 	var one_line := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var inner_w := clampf(one_line + 4.0, 90.0 * u, max_w - 2.0 * pad)
 	# measured, not asked of the Label: an autowrapped Label reports its height for a zero width (one glyph a line)
 	var lh := f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, inner_w, fs, -1, TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND).y
-	var nh := maxf(15.0, 16.0 * u)
+	var nh := maxf(float(min_px) + 2.0, 16.0 * u)
 	_name.position = Vector2(pad, pad * 0.55)
 	_lbl.position = Vector2(pad, pad * 0.55 + nh)
 	_lbl.size = Vector2(inner_w + 2.0, lh + 2.0)
@@ -74,6 +74,8 @@ func _draw() -> void:
 	draw_style_box(sb, r)
 	var t := 9.0 * _u
 	var pts: PackedVector2Array
+	if tail == "none":
+		return
 	if tail == "up":
 		var cx := size.x * 0.5
 		pts = PackedVector2Array([Vector2(cx - t, 1.0), Vector2(cx + t, 1.0), Vector2(cx, -t)])

@@ -67,12 +67,20 @@ func _run() -> void:
 	game.autosave_enabled = false
 	game.bot = _bot
 	root.add_child(game)
+	if str(args.get("rivals", "0")) == "1":
+		# v26: a scratch record with a lopsided history against Lola, so the first round shows the rematch line
+		var Rec = load("res://ui/records.gd")
+		Rec.path = "user://records_film.json"
+		var rr: Dictionary = Rec.blank()
+		rr["rivals"] = {"Lola": {"games": 6, "beat": 1, "lost": 5, "duel_w": 0, "duel_l": 2}}
+		Rec.save_records(rr)
 	if str(args.get("film", "0")) == "1":
 		# v23: keep the bot playing and film the target round at real speed (venue stamps, rank shifts, nego frame)
 		game.begin(Eng.create_game(cfg))
 		var t1 := Time.get_ticks_msec()
-		while int(game.state.get("round", 0)) < int(args.get("round", 3)) and Time.get_ticks_msec() - t1 < 120000:
-			await _frames(5)
+		if int(args.get("round", 3)) > 1:
+			while int(game.state.get("round", 0)) < int(args.get("round", 3)) and Time.get_ticks_msec() - t1 < 120000:
+				await _frames(5)
 		Engine.time_scale = 1.0
 		for i in int(args.get("frames", 30)):
 			await create_timer(float(args.get("every", 0.8)), true, false, true).timeout

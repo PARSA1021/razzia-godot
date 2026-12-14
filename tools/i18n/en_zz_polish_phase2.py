@@ -78,3 +78,23 @@ T.update({
 T.update({
     "제출 %d / %d": "Played %d / %d",
 })
+T.update({
+    "경찰청장": "Police Commissioner",
+    "누적 경찰 단속 10번": "Call 10 police raids in total",
+    "주사위의 신": "Dice God",
+    "누적 결투 15승": "Win 15 duels in total",
+    "숙적": "Nemesis",
+    "같은 상대보다 높은 순위로 5번 끝내기": "Finish above the same rival 5 times",
+    "밤거리의 주인": "Owner of the Night",
+    "단골 7명 모두를 한 번 이상 순위로 앞서기": "Finish above each of the 7 regulars at least once",
+    "에메랄드": "Emerald",
+    "사파이어": "Sapphire",
+    "크림슨": "Crimson",
+    "금박": "Gilded",
+    "라이벌 전적": "Rivals",
+    "아직 만나지 않았어요": "Not met yet",
+    "%d판 · 앞섬 %d · 뒤짐 %d": "%d games · ahead %d · behind %d",
+    "카드 뒷면": "Card backs",
+    "사용 중": "In use",
+    "잠김": "Locked",
+})

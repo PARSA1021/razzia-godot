@@ -6,6 +6,7 @@ extends Control
 const T = preload("res://ui/tokens.gd")
 const W = preload("res://ui/widgets.gd")
 const Settings = preload("res://ui/settings.gd")
+const Rec = preload("res://ui/records.gd")
 const EventCardScript = preload("res://ui/cards/event_card.gd")
 
 signal pressed(card_view)
@@ -14,6 +15,7 @@ signal hover_changed(card_view)    # mouse entered / left (the hand fan reacts b
 
 var card: Dictionary = {}: set = _set_card          # {id, type, barId, dieSymbol}
 var face_up := true: set = _set_face_up
+var back_style := ""          # v26: force a card back (picker previews); "" = Settings.card_back
 var selected := false: set = _set_selected
 var sibling_dim := false: set = _set_sibling_dim    # gently dims unselected hand cards when another card is selected
 var locked := false: set = _set_locked
@@ -714,12 +716,18 @@ func _draw_back(w: float, h: float) -> void:
 	var k := w / 130.0
 	_sb(Color(0, 0, 0, 0.50), Color(0, 0, 0, 0), 0, 8.0 * k).draw(get_canvas_item(), Rect2(2.5 * k, 4.0 * k, w, h))
 	_sb(T.FRAME_OUTLINE, T.FRAME_OUTLINE, 2.0, 9.0 * k).draw(get_canvas_item(), Rect2(-1.0, -1.0, w + 2.0, h + 2.0))
-	_sb(Color("120d09"), T.FRAME_MUTED, maxf(1.5, 2.4 * k), 8.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, h))
+	# v26: the chosen back (records CARD_BACKS): a tint of the back art and its frame colour. back_style forces one
+	# (the picker in the records screen shows every back); "" = the player's setting.
+	var bs: Dictionary = Rec.card_back(back_style if back_style != "" else Settings.card_back)
+	var frame_col: Color = bs["frame"] if str(bs["id"]) != "classic" else T.FRAME_MUTED
+	_sb(Color("120d09"), frame_col, maxf(1.5, 2.4 * k), 8.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, h))
 	var back_tex: Texture2D = T.art("back")
 	if back_tex != null:
 		var pad := maxf(2.0, 3.0 * k)
-		T.draw_cover(self, back_tex, Rect2(pad, pad, w - pad * 2.0, h - pad * 2.0), 0.5)
-		_sb(Color(0, 0, 0, 0), T.FRAME_MUTED, maxf(1.5, 2.4 * k), 8.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, h))
+		T.draw_cover(self, back_tex, Rect2(pad, pad, w - pad * 2.0, h - pad * 2.0), 0.5, bs["mod"])
+		_sb(Color(0, 0, 0, 0), frame_col, maxf(1.5, 2.4 * k), 8.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, h))
+		if str(bs["id"]) != "classic":
+			draw_rect(Rect2(pad + 3.0 * k, pad + 3.0 * k, w - 2.0 * pad - 6.0 * k, h - 2.0 * pad - 6.0 * k), Color(frame_col, 0.7), false, maxf(1.0, 1.2 * k))
 		_caption_band(w, h, w / 52.0 if w < 84.0 else k)
 		return
 	var inner := Rect2(7 * k, 7 * k, w - 14 * k, h - 14 * k)

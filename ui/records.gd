@@ -28,8 +28,66 @@ const ACHIEVEMENTS := {
 	"wins_5": ["이 구역의 주인", "누적 5승", "total"],
 	"streak_3": ["연승 행진", "3연승", "total"],
 	"graduate": ["지하 입문", "Sal의 입문 3라운드를 끝까지 마침", "total"],
+	# v26: long goals over many games (progress shown in the records screen)
+	"razzia_10": ["경찰청장", "누적 경찰 단속 10번", "total"],
+	"duel_wins_15": ["주사위의 신", "누적 결투 15승", "total"],
+	"nemesis_5": ["숙적", "같은 상대보다 높은 순위로 5번 끝내기", "total"],
+	"rival_all": ["밤거리의 주인", "단골 7명 모두를 한 번 이상 순위로 앞서기", "total"],
 }
-const ORDER := ["graduate", "first_win", "first_razzia", "duel_3", "duel_flawless", "solo_5", "big_hit", "big_round", "dealmaker", "comeback", "full_table", "relic_win", "boss_slayer", "games_10", "wins_5", "streak_3"]
+const ORDER := ["graduate", "first_win", "first_razzia", "duel_3", "duel_flawless", "solo_5", "big_hit", "big_round", "dealmaker", "comeback", "full_table", "relic_win", "boss_slayer", "games_10", "wins_5", "streak_3", "razzia_10", "duel_wins_15", "nemesis_5", "rival_all"]
+
+## v26: the regulars of the speakeasy (ui/characters.gd BY_NAME). Rival records are kept per name.
+const REGULARS := ["Vito", "Lola", "Mack", "Dutch", "Rosie", "Sal", "Nico"]
+
+## v26: card backs, unlocked by achievements ("" = from the start). A look only: tint of the back art + frame colour.
+const CARD_BACKS := [
+	{"id": "classic", "ko": "클래식", "req": "", "mod": Color(1, 1, 1), "frame": Color("6b5a44")},
+	{"id": "emerald", "ko": "에메랄드", "req": "solo_5", "mod": Color(0.62, 1.0, 0.78), "frame": Color("3fae7a")},
+	{"id": "sapphire", "ko": "사파이어", "req": "duel_3", "mod": Color(0.66, 0.82, 1.0), "frame": Color("5b8fd6")},
+	{"id": "crimson", "ko": "크림슨", "req": "razzia_10", "mod": Color(1.0, 0.62, 0.62), "frame": Color("c0392b")},
+	{"id": "noir", "ko": "누아르", "req": "rival_all", "mod": Color(0.55, 0.55, 0.58), "frame": Color("cfcfd4")},
+	{"id": "gilded", "ko": "금박", "req": "wins_5", "mod": Color(1.0, 0.88, 0.55), "frame": Color("e2b84a")},
+]
+
+
+static func card_back(id: String) -> Dictionary:
+	for b in CARD_BACKS:
+		if str(b["id"]) == id:
+			return b
+	return CARD_BACKS[0]
+
+
+static func back_unlocked(id: String, r: Dictionary) -> bool:
+	var req := str(card_back(id)["req"])
+	return req == "" or (r.get("achievements", {}) as Dictionary).has(req)
+
+
+## Progress toward a "total" achievement: Vector2i(now, goal).
+static func progress(id: String, r: Dictionary) -> Vector2i:
+	var t: Dictionary = r.get("totals", {})
+	match id:
+		"games_10": return Vector2i(int(r["games"]), 10)
+		"wins_5": return Vector2i(int(r["wins"]), 5)
+		"streak_3": return Vector2i(int(r["best_streak"]), 3)
+		"razzia_10": return Vector2i(int(t.get("razzias", 0)), 10)
+		"duel_wins_15": return Vector2i(int(t.get("duel_wins", 0)), 15)
+		"nemesis_5":
+			var best := 0
+			for nm in r.get("rivals", {}):
+				best = maxi(best, int(r["rivals"][nm].get("beat", 0)))
+			return Vector2i(best, 5)
+		"rival_all":
+			var n := 0
+			for nm in REGULARS:
+				if int((r.get("rivals", {}) as Dictionary).get(nm, {}).get("beat", 0)) >= 1:
+					n += 1
+			return Vector2i(n, REGULARS.size())
+	return Vector2i(0, 1)
+
+
+static func total_done(id: String, r: Dictionary) -> bool:
+	var p := progress(id, r)
+	return p.y > 0 and p.x >= p.y
 
 const RANKS := [
 	{"xp": 0, "ko": "길거리 초짜", "en": "Street Rookie"},
@@ -45,7 +103,7 @@ static func blank() -> Dictionary:
 		"xp": 0, "max_ascension": 0, "relic_games": 0, "codex_relics": {}, "defeated_bosses": {}, "daily_best": {},
 		"totals": {"rounds": 0, "earned": 0, "duels": 0, "duel_wins": 0, "razzias": 0, "shut_out": 0, "solo_wins": 0, "deals": 0, "proposals": 0, "accepts": 0, "duel_calls": 0},
 		"best": {"money": 0, "award": 0, "round_gain": 0},
-		"by_count": {}, "achievements": {}, "history": [], "keys": []}
+		"by_count": {}, "achievements": {}, "history": [], "keys": [], "rivals": {}}
 
 
 static func rank_info(xp: int) -> Dictionary:
@@ -277,6 +335,40 @@ static func record_game(state: Dictionary, human_id: String, best_combo: int = 0
 	r["history"].append({"players": state["players"].size(), "rank": rank, "money": final_money, "won": won, "rounds": summary["rounds"].size()})
 	while r["history"].size() > HISTORY_MAX:
 		r["history"].pop_front()
+	# v26: per-rival record (by character name): games together, who finished higher, duels between the two
+	var place := {}
+	var pi := 0
+	for x in ranking:
+		pi += 1
+		place[str(x["playerId"])] = pi
+	for p in state["players"]:
+		var pid := str(p["id"])
+		if pid == human_id or bool(p.get("isHuman", false)):
+			continue
+		var nm := str(p.get("name", ""))
+		if nm == "":
+			continue
+		var rv: Dictionary = r["rivals"].get(nm, {"games": 0, "beat": 0, "lost": 0, "duel_w": 0, "duel_l": 0})
+		for kk in rv:
+			rv[kk] = int(rv[kk])
+		rv["games"] += 1
+		if place.has(pid) and place.has(human_id):
+			if int(place[human_id]) < int(place[pid]):
+				rv["beat"] += 1
+			elif int(place[human_id]) > int(place[pid]):
+				rv["lost"] += 1
+		for e in state["events"]:
+			if e["type"] != "DUEL_RESOLVED":
+				continue
+			var a := str(e.get("playerA", ""))
+			var b := str(e.get("playerB", ""))
+			if not ((a == human_id and b == pid) or (a == pid and b == human_id)):
+				continue
+			if str(e.get("winnerId", "")) == human_id:
+				rv["duel_w"] += 1
+			else:
+				rv["duel_l"] += 1
+		r["rivals"][nm] = rv
 	r["keys"].append(key)
 	while r["keys"].size() > 200:
 		r["keys"].pop_front()
@@ -289,6 +381,9 @@ static func record_game(state: Dictionary, human_id: String, best_combo: int = 0
 		earned.append("wins_5")
 	if int(r["best_streak"]) >= 3:
 		earned.append("streak_3")
+	for tid in ["razzia_10", "duel_wins_15", "nemesis_5", "rival_all"]:
+		if total_done(tid, r):
+			earned.append(tid)
 	for id in ORDER:
 		if id in earned and not r["achievements"].has(id):
 			r["achievements"][id] = int(r["games"])

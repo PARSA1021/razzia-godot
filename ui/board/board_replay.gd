@@ -386,6 +386,7 @@ func _ev_round_started(ev: Dictionary) -> void:
 	_duel_winner.clear()
 	_barks_this_round = 0
 	_seats_open = true
+	_rematch_bark()            # once per game (the first round this board plays)
 	queue_redraw()
 	for pid in chips:
 		if is_instance_valid(chips[pid]):
@@ -591,6 +592,7 @@ var _duel_winner := {}
 ## v24: rivals react ON the table, in their own voice, at the moments the board decides (the negotiation panel already
 ## voices the negotiations I sit in). One voice at a time, at most BARK_PER_ROUND a round, never while skipping.
 const BarkBubble = preload("res://ui/board/bark_bubble.gd")
+const Rec = preload("res://ui/records.gd")
 const BARK_PER_ROUND := 3
 var _bark_node: Control = null
 var _barks_this_round := 0
@@ -610,8 +612,8 @@ func _bark(pid: String, situation: String, seed_n: int, bar_id: String = "") -> 
 	var chip: Control = chips.get(pid)
 	var on_rail := chip != null and is_instance_valid(chip) and chip.is_visible_in_tree()
 	var bv: BarView = bar_views.get(bar_id) if bar_views.has(bar_id) else null
-	if not on_rail and (bv == null or not is_instance_valid(bv)):
-		return
+	if bv != null and not is_instance_valid(bv):
+		bv = null
 	var line := Characters.line_for(_nm(pid), _pers(pid), situation, seed_n)
 	if line == "":
 		return
@@ -623,15 +625,20 @@ func _bark(pid: String, situation: String, seed_n: int, bar_id: String = "") -> 
 	b.text = line
 	b.accent = Color("c0392b") if situation.begins_with("lose") else T.GOLD
 	b.life = maxf(1.4, Settings.dur(2.6))
-	b.tail = "left" if on_rail else "up"
+	b.tail = "left" if on_rail else ("up" if bv != null else "none")
 	b.z_index = 60
 	add_child(b)
-	b.setup(u, minf(300.0 * u, size.x * 0.62))
+	# portrait draws the whole board at ~0.6x (content scale): the line needs a bigger floor to stay readable there
+	b.setup(u, minf(maxf(300.0 * u, 420.0 if not landscape else 0.0), size.x * 0.86), 13 if landscape else 22)
 	var pos: Vector2
 	if on_rail:
 		# beside the speaker's own chip: who is talking is never in doubt
 		var cr := Rect2(chip.global_position - global_position, chip.size)
 		pos = Vector2(cr.end.x + 14.0 * u, cr.position.y + cr.size.y * 0.5 - b.size.y * 0.5)
+	elif bv == null:
+		# no rail and no venue (portrait, a line about the game itself): under the top bar, centred
+		var top := (opp_btn.position.y + opp_btn.size.y) if (opp_btn != null and opp_btn.visible) else 120.0 * u
+		pos = Vector2(size.x * 0.5 - b.size.x * 0.5, top + 10.0 * u)
 	else:
 		# no rail (portrait): under the stamp the venue just got, pointing up at it
 		var vr := Rect2(bv.global_position - global_position, bv.size)
@@ -642,6 +649,32 @@ func _bark(pid: String, situation: String, seed_n: int, bar_id: String = "") -> 
 	pos.y = clampf(pos.y, 6.0 * u, size.y - b.size.y - 6.0 * u)
 	b.position = pos
 	_bark_node = b
+
+
+## v26: a rematch. Once per game, at its first round: the rival with the most lopsided history against me says so
+## (records.rivals; at least 2 games together and a real lead one way). Names come from the seats, not the ids.
+var _rematch_said := false
+
+
+func _rematch_bark() -> void:
+	if _rematch_said or tutorial != null:
+		return
+	_rematch_said = true
+	var rv: Dictionary = Rec.load_records().get("rivals", {})
+	var best_pid := ""
+	var best_d := 0
+	for p in state.get("players", []):
+		if str(p["id"]) == human_id or bool(p.get("isHuman", false)):
+			continue
+		var e: Dictionary = rv.get(str(p.get("name", "")), {})
+		if int(e.get("games", 0)) < 2:
+			continue
+		var d := int(e.get("beat", 0)) - int(e.get("lost", 0))
+		if absi(d) >= 2 and absi(d) > absi(best_d):
+			best_d = d
+			best_pid = str(p["id"])
+	if best_pid != "":
+		_bark(best_pid, "rematch_ahead" if best_d > 0 else "rematch_behind", int(state.get("config", {}).get("seed", 0)))
 
 
 func _bark_bar(ev: Dictionary) -> void:

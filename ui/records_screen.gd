@@ -10,6 +10,7 @@ const Settings = preload("res://ui/settings.gd")
 const Audio = preload("res://ui/audio.gd")
 const Portrait = preload("res://ui/portrait.gd")
 const Characters = preload("res://ui/characters.gd")
+const CardView = preload("res://ui/card_view.gd")
 
 signal closed
 
@@ -275,6 +276,54 @@ func _build_stats_tab(r: Dictionary) -> void:
 			pill.add_child(W.label(T.t("%s인 %d승/%d판") % [k, int(r["by_count"][k]["wins"]), int(r["by_count"][k]["games"])], 13, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
 			flow.add_child(pill)
 		root.add_child(flow)
+	_build_rivals(r)
+
+
+## v26: one row per regular: games together, who finished higher more often, duels between us.
+func _build_rivals(r: Dictionary) -> void:
+	var rv: Dictionary = r.get("rivals", {})
+	if rv.is_empty():
+		return
+	var root := _frame.body_box
+	root.add_child(_section(T.t("라이벌 전적"), "players"))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 8)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for nm in Rec.REGULARS:
+		var e: Dictionary = rv.get(nm, {})
+		var games := int(e.get("games", 0))
+		var beat := int(e.get("beat", 0))
+		var lost := int(e.get("lost", 0))
+		var pc := PanelContainer.new()
+		pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var edge := T.OK if beat > lost else (Color("ff7866") if lost > beat else Color(T.FRAME_MUTED, 0.6))
+		pc.add_theme_stylebox_override("panel", W.sb(Color("16120e"), Color(edge, 0.8 if games > 0 else 0.4), 1, 8, Vector4(10, 8, 10, 8)))
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 10)
+		pc.add_child(hb)
+		var face := Portrait.new()
+		face.character = nm
+		face.custom_minimum_size = Vector2(40, 40)
+		if games == 0:
+			face.modulate = Color(0.5, 0.5, 0.5, 0.8)
+		hb.add_child(face)
+		var vb := VBoxContainer.new()
+		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vb.add_theme_constant_override("separation", 2)
+		hb.add_child(vb)
+		vb.add_child(W.label(nm, 15, T.GOLD if games > 0 else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800))
+		var line := T.t("아직 만나지 않았어요")
+		if games > 0:
+			line = T.t("%d판 · 앞섬 %d · 뒤짐 %d") % [games, beat, lost]
+			var dw := int(e.get("duel_w", 0))
+			var dl := int(e.get("duel_l", 0))
+			if dw + dl > 0:
+				line += "  ·  " + T.t("결투 %d승 %d패") % [dw, dl]
+		vb.add_child(W.label(line, 12, T.TEXT if games > 0 else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600))
+		grid.add_child(pc)
+	root.add_child(grid)
 
 
 ## ------------------------------------------------------------------ Tab 1: 업적
@@ -344,6 +393,7 @@ func _build_achievements_tab(r: Dictionary) -> void:
 
 		if not unlocked and info[2] == "total":
 			var prog := _progress_pair(id, r)
+			prog.x = mini(prog.x, prog.y)          # met but not yet granted: it unlocks (with NEW) at the end of the next game
 			var pr_row := HBoxContainer.new()
 			pr_row.add_theme_constant_override("separation", 8)
 			pr_row.add_child(_progress_bar(float(prog.x) / float(maxi(1, prog.y)), Color(T.BRASS, 0.85)))
@@ -352,6 +402,61 @@ func _build_achievements_tab(r: Dictionary) -> void:
 
 		grid.add_child(pc)
 	root.add_child(grid)
+	_build_card_backs(r)
+
+
+## v26: card backs unlocked by achievements. Pick one: every face-down card on the table wears it.
+func _build_card_backs(r: Dictionary) -> void:
+	var root := _frame.body_box
+	root.add_child(_section(T.t("카드 뒷면"), "award_duel_king"))
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 12)
+	flow.add_theme_constant_override("v_separation", 10)
+	for b in Rec.CARD_BACKS:
+		var id := str(b["id"])
+		var open := Rec.back_unlocked(id, r)
+		var chosen := Settings.card_back == id
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(112, 196)
+		btn.focus_mode = Control.FOCUS_ALL
+		btn.disabled = not open
+		btn.add_theme_stylebox_override("normal", W.sb(Color("15120f"), T.GOLD if chosen else Color(T.FRAME_MUTED, 0.5), 2 if chosen else 1, 8, Vector4(6, 6, 6, 6)))
+		btn.add_theme_stylebox_override("hover", W.sb(Color("1d1813"), T.GOLD, 2, 8, Vector4(6, 6, 6, 6)))
+		btn.add_theme_stylebox_override("focus", W.sb(Color(0, 0, 0, 0), Color("ffe28a"), 2, 8, Vector4(6, 6, 6, 6)))
+		btn.add_theme_stylebox_override("disabled", W.sb(Color("100d0b"), Color(T.FRAME_MUTED, 0.35), 1, 8, Vector4(6, 6, 6, 6)))
+		var vb := VBoxContainer.new()
+		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+		vb.alignment = BoxContainer.ALIGNMENT_CENTER
+		vb.add_theme_constant_override("separation", 4)
+		btn.add_child(vb)
+		var cv := CardView.new()
+		cv.card = {}
+		cv.face_up = false
+		cv.back_style = id
+		cv.interactive = false
+		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cv.custom_minimum_size = Vector2(84, 116)
+		cv.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		if not open:
+			cv.modulate = Color(0.45, 0.45, 0.45, 0.8)
+		vb.add_child(cv)
+		vb.add_child(W.label(T.t(str(b["ko"])), 13, T.GOLD if chosen else (T.TEXT if open else T.TEXT_DIM), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800))
+		var sub := T.t("사용 중") if chosen else (T.t("선택") if open else T.t(str(Rec.ACHIEVEMENTS[str(b["req"])][0])))
+		if not open:
+			sub = T.t("잠김") + " · " + sub
+		var sl := W.label(sub, 11, T.OK if chosen else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
+		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		vb.add_child(sl)
+		for c in vb.get_children():
+			(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+		btn.pressed.connect(func():
+			Settings.card_back = id
+			Settings.save_settings()
+			Audio.play("take")
+			_rebuild_tab())
+		flow.add_child(btn)
+	root.add_child(flow)
 
 
 ## ------------------------------------------------------------------ Tab 2: 도감
@@ -609,8 +714,4 @@ func _build_history_tab(r: Dictionary) -> void:
 
 
 func _progress_pair(id: String, r: Dictionary) -> Vector2i:
-	match id:
-		"games_10": return Vector2i(int(r["games"]), 10)
-		"wins_5": return Vector2i(int(r["wins"]), 5)
-		"streak_3": return Vector2i(int(r["best_streak"]), 3)
-	return Vector2i(0, 1)
+	return Rec.progress(id, r)

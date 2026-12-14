@@ -252,6 +252,28 @@ LINES = {
     },
 }
 
+# v26: a rematch, said once at the start of a game against someone with a history.
+# rematch_ahead = the PLAYER has finished above this character more often (they want it back)
+# rematch_behind = this character has the better record (they needle the player)
+_REMATCH = {
+    "Vito": {"rematch_ahead": [("지난번엔 당신이 웃었소. 오늘은 다를 거요.", "Last time you smiled. Tonight will be different.")],
+             "rematch_behind": [("또 왔구려. 지난번처럼 조용히 끝냅시다.", "Back again. Let's end it quietly, like last time.")]},
+    "Lola": {"rematch_ahead": [("지난번 일, 아직 안 잊었어. 오늘 갚아 줄게.", "I haven't forgotten last time. Payback tonight.")],
+             "rematch_behind": [("어머, 또 털리러 왔어?", "Oh, back to get fleeced again?")]},
+    "Mack": {"rematch_ahead": [("장부에 네 이름이 빨간 줄로 남아 있어. 오늘 지운다.", "Your name's in red in my ledger. Tonight I erase it.")],
+             "rematch_behind": [("우리 전적, 숫자가 다 말해 주지.", "Our record says it all. Numbers don't lie.")]},
+    "Dutch": {"rematch_ahead": [("자네한테 진 빚, 오늘은 갚아야겠네.", "I owe you one, young man. Tonight I settle it.")],
+              "rematch_behind": [("허허, 또 왔구먼. 늙은이 용돈 주러 왔나?", "Heh, back again? Come to fund an old man?")]},
+    "Rosie": {"rematch_ahead": [("지난번엔 제가 졌죠. 오늘은 제 무대예요.", "I lost last time. Tonight is my stage.")],
+              "rematch_behind": [("또 만났네요. 이번에도 제가 웃을 거예요.", "We meet again. I'll be the one smiling again.")]},
+    "Sal": {"rematch_ahead": [("너한테 털린 얘기, 거리에 다 퍼졌어. 오늘 되갚는다.", "The whole street knows you fleeced me. Tonight I get even.")],
+            "rematch_behind": [("또 왔네. 내 단골 지갑.", "Back again. My favourite wallet.")]},
+    "Nico": {"rematch_ahead": [("이번엔 진짜 이길 거야! 연습 많이 했어!", "This time I'll really win! I practised!")],
+             "rematch_behind": [("또 나랑 하는 거야? 좋아, 오늘도 이긴다!", "Playing me again? Great, I'm winning again!")]},
+}
+for _nm, _d in _REMATCH.items():
+    LINES[_nm].update(_d)
+
 # Unnamed seats (only in tests or custom names) speak by personality: polite 하오체, rough 반말, dry 반말.
 PERS_LINES = {
     "CONSERVATIVE": {
