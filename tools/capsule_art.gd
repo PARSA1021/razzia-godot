@@ -42,6 +42,14 @@ class Capsule extends Control:
 	const TK = preload("res://ui/tokens.gd")
 	var spec: Dictionary = {}
 	var tex: Dictionary = {}
+	# v31 animation (tools/trailer/logo_anim.gd); the still capsules leave these at their end values
+	var p_cards := 1.0        # the three cards fanning in
+	var p_word := 1.0         # ZOCARI landing (scale 1.5 -> 1, alpha)
+	var p_rules := 1.0        # the gold rules drawing outwards
+	var p_sub := 1.0          # TAKE IT OR LEAVE IT
+	var beam_turn := 0.0      # police lights swinging (radians)
+	var dark := 0.0           # a black veil over everything (fade in / out)
+	var extra_lines: Array = []   # [[text, font kind, weight, px, colour, y share, alpha]]
 
 	func _draw() -> void:
 		var w := size.x
@@ -65,15 +73,26 @@ class Capsule extends Control:
 				_vgrad(cy - band, cy, Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.55))
 				_vgrad(cy, cy + band, Color(0, 0, 0, 0.55), Color(0, 0, 0, 0.0))
 		if bool(spec.get("beams", false)):
-			_beam(Vector2(-w * 0.02, -h * 0.05), Vector2(w * 0.46, h * 1.05), Color(0.95, 0.18, 0.16), w, h)
-			_beam(Vector2(w * 1.02, -h * 0.05), Vector2(w * 0.54, h * 1.05), Color(0.2, 0.45, 1.0), w, h)
+			var src_l := Vector2(-w * 0.02, -h * 0.05)
+			var src_r := Vector2(w * 1.02, -h * 0.05)
+			_beam(src_l, src_l + (Vector2(w * 0.46, h * 1.05) - src_l).rotated(beam_turn), Color(0.95, 0.18, 0.16), w, h)
+			_beam(src_r, src_r + (Vector2(w * 0.54, h * 1.05) - src_r).rotated(-beam_turn), Color(0.2, 0.45, 1.0), w, h)
 		for f in spec.get("faces", []):
 			_face(str(f[0]), Vector2(w * float(f[1]), h * float(f[2])), w * float(f[3]))
 		var lc2: Array = spec.get("logo", [])
 		if not lc2.is_empty():
 			_logo(Vector2(w * float(lc2[0]), h * float(lc2[1])), float(spec.get("k", 1.0)), bool(spec.get("small", false)))
+		for ln in extra_lines:
+			var f := TK.font(str(ln[1]), int(ln[2]))
+			var px := int(ln[3])
+			var tw := f.get_string_size(str(ln[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+			var c: Color = ln[4]
+			draw_string(f, Vector2((w - tw) * 0.5 + 2, h * float(ln[5]) + 3), str(ln[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(0, 0, 0, 0.8 * float(ln[6])))
+			draw_string(f, Vector2((w - tw) * 0.5, h * float(ln[5])), str(ln[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(c, c.a * float(ln[6])))
 		if not posters.is_empty():
 			draw_rect(Rect2(1, 1, w - 2, h - 2), Color(TK.GOLD, 0.55), false, maxf(2.0, w / 400.0))
+		if dark > 0.0:
+			draw_rect(Rect2(0, 0, w, h), Color(0, 0, 0, dark))
 
 	func _vgrad(y0: float, y1: float, c0: Color, c1: Color) -> void:
 		var w := size.x
@@ -130,25 +149,39 @@ class Capsule extends Control:
 		var word_w := _spaced_w(f, "ZOCARI", px, px * 0.16)
 		var half := word_w * 0.5 + 40.0 * k
 		var cards_y := c.y - px * 0.95
-		if not small:
+		if not small and p_cards > 0.0:
 			var cw := 58.0 * k
-			_card(Vector2(c.x - cw * 0.78, cards_y + cw * 0.12), -16.0, cw * 0.94, tex.get("cop"), Color("c0503f"), maxf(1.5, 2.5 * k))
-			_card(Vector2(c.x + cw * 0.78, cards_y + cw * 0.12), 16.0, cw * 0.94, tex.get("gam"), TK.BRASS, maxf(1.5, 2.5 * k))
-			_card(Vector2(c.x, cards_y), 0.0, cw, tex.get("back"), TK.GOLD, maxf(1.5, 2.5 * k))
+			var e := 1.0 - pow(1.0 - clampf(p_cards, 0.0, 1.0), 3.0)
+			var rise := (1.0 - e) * cw * 2.2
+			_card(Vector2(c.x - cw * 0.78 * e, cards_y + cw * 0.12 + rise), -16.0 * e, cw * 0.94, tex.get("cop"), Color("c0503f"), maxf(1.5, 2.5 * k))
+			_card(Vector2(c.x + cw * 0.78 * e, cards_y + cw * 0.12 + rise), 16.0 * e, cw * 0.94, tex.get("gam"), TK.BRASS, maxf(1.5, 2.5 * k))
+			_card(Vector2(c.x, cards_y + rise), 0.0, cw, tex.get("back"), TK.GOLD, maxf(1.5, 2.5 * k))
 		var ly := c.y - px * 0.56
-		draw_line(Vector2(c.x - half, ly), Vector2(c.x - 70.0 * k, ly), Color(TK.GOLD, 0.8), maxf(1.0, 2.0 * k), true)
-		draw_line(Vector2(c.x + 70.0 * k, ly), Vector2(c.x + half, ly), Color(TK.GOLD, 0.8), maxf(1.0, 2.0 * k), true)
+		var pr := clampf(p_rules, 0.0, 1.0)
+		if pr > 0.0:
+			var reach := 70.0 * k + (half - 70.0 * k) * pr
+			draw_line(Vector2(c.x - reach, ly), Vector2(c.x - 70.0 * k, ly), Color(TK.GOLD, 0.8), maxf(1.0, 2.0 * k), true)
+			draw_line(Vector2(c.x + 70.0 * k, ly), Vector2(c.x + reach, ly), Color(TK.GOLD, 0.8), maxf(1.0, 2.0 * k), true)
 		var base := c.y + px * 0.32
-		_spaced(f, "ZOCARI", px, px * 0.16, c.x + px * 0.03, base + px * 0.05, Color(0, 0, 0, 0.85))
-		_spaced(f, "ZOCARI", px, px * 0.16, c.x, base, Color("f3e8cf"))
+		var pw := clampf(p_word, 0.0, 1.0)
+		if pw > 0.0:
+			var zs := 1.0 + 0.5 * pow(1.0 - pw, 2.0)
+			draw_set_transform(Vector2(c.x, base - px * 0.35) * (1.0 - zs), 0.0, Vector2(zs, zs))
+			_spaced(f, "ZOCARI", px, px * 0.16, c.x + px * 0.03, base + px * 0.05, Color(0, 0, 0, 0.85 * pw))
+			_spaced(f, "ZOCARI", px, px * 0.16, c.x, base, Color(Color("f3e8cf"), pw))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		var ly2 := base + px * 0.2
-		draw_line(Vector2(c.x - half, ly2), Vector2(c.x + half, ly2), Color(TK.GOLD, 0.8), maxf(1.0, 2.0 * k), true)
-		var d := 8.0 * k
-		for xx in [c.x - half, c.x + half]:
-			draw_colored_polygon(PackedVector2Array([Vector2(xx, ly2 - d), Vector2(xx + d, ly2), Vector2(xx, ly2 + d), Vector2(xx - d, ly2)]), TK.GOLD)
-		var tf := TK.font("poster", 600)
-		var sub_px := int(maxf(13.0, 27.0 * k))
-		_spaced(tf, "TAKE  IT  OR  LEAVE  IT", sub_px, sub_px * 0.2, c.x, ly2 + sub_px * 1.55, Color(TK.GOLD, 0.98))
+		if pr > 0.0:
+			var reach2 := half * pr
+			draw_line(Vector2(c.x - reach2, ly2), Vector2(c.x + reach2, ly2), Color(TK.GOLD, 0.8), maxf(1.0, 2.0 * k), true)
+			var d := 8.0 * k * pr
+			for xx in [c.x - reach2, c.x + reach2]:
+				draw_colored_polygon(PackedVector2Array([Vector2(xx, ly2 - d), Vector2(xx + d, ly2), Vector2(xx, ly2 + d), Vector2(xx - d, ly2)]), TK.GOLD)
+		if p_sub > 0.0:
+			var tf := TK.font("poster", 600)
+			var sub_px := int(maxf(13.0, 27.0 * k))
+			var track := sub_px * (0.2 + 0.25 * (1.0 - clampf(p_sub, 0.0, 1.0)))
+			_spaced(tf, "TAKE  IT  OR  LEAVE  IT", sub_px, track, c.x, ly2 + sub_px * 1.55, Color(TK.GOLD, 0.98 * clampf(p_sub, 0.0, 1.0)))
 
 
 var args := {}
