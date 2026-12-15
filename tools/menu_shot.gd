@@ -14,4 +14,9 @@ func _run():
 	root.add_child(main)
 	for i in 150: await process_frame
 	await RenderingServer.frame_post_draw
+	var dc := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+	var t0 := Time.get_ticks_usec()
+	for i in 60: await process_frame
+	var ms := float(Time.get_ticks_usec() - t0) / 60000.0
+	print("DRAWCALLS ", dc, "  FRAME_MS ", snappedf(ms, 0.01), " (software GL, xvfb)")
 	root.get_texture().get_image().save_png(out); print("SHOT ", out); quit()
