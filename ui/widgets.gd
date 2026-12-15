@@ -306,6 +306,7 @@ static func button(text: String, kind: String = "primary", size: int = 20, min_s
 	b.text = text
 	b.custom_minimum_size = min_size
 	b.focus_mode = Control.FOCUS_ALL
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND      # v36: the glove over anything pressable
 	b.add_theme_font_override("font", T.font("title", 800))
 	set_kind(b, kind, size)
 	b.pressed.connect(func(): Audio.play("click"))

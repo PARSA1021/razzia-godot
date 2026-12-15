@@ -86,6 +86,7 @@ DYNAMIC = {
     "res://assets/characters_full/%s.png": (AI_NAMES, False),
     "res://assets/audio/barks/%s_%s": ([], True),
     "res://themes/%s": ([], True),
+    "res://assets/ui/cursor/%s_%d.png": ([(n, px) for n in ("arrow", "pointer", "text", "busy") for px in (32, 48, 64)], False),
     "res://tools/screenshots/%s": ([], True),
     "res://tools/screenshots/%s.png": ([], True),
 }

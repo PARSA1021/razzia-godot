@@ -195,6 +195,7 @@ func _build_flow_tab(body: VBoxContainer, sc: float) -> void:
 		var pid := str(r["playerId"])
 		var col := PlayerColor.for_player(pid, players, human_id)
 		var lb := Button.new()
+		lb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND      # v36: the glove
 		lb.text = _nm(pid) + _me_tag(pid)
 		lb.add_theme_font_override("font", T.font("ui", 700))
 		lb.add_theme_font_size_override("font_size", int(round(maxf(12.0, 13.0 * sc))))
@@ -444,6 +445,7 @@ func _rebuild_players_table(sc: float) -> void:
 		var is_exp := (_expanded_pid == pid)
 
 		var row_btn := Button.new()
+		row_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND      # v36: the glove
 		row_btn.custom_minimum_size = Vector2(0, 48.0)
 		var bg := T.WALNUT_HI if is_me else (T.BG_PANEL if idx % 2 == 0 else T.BG_PANEL)
 		row_btn.add_theme_stylebox_override("normal", W.sb(bg, Color(T.GOLD, 0.5) if is_me else Color(0, 0, 0, 0), 1 if is_me else 0, 4, Vector4(8, 4, 8, 4)))

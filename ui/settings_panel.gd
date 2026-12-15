@@ -185,6 +185,10 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 			Settings.save_settings()
 			if tree != null:
 				tree.call_group("quality_listeners", "on_quality_changed", Settings.quality_effective), int(15 * u))))
+		d.add_child(_row(u, "마우스 커서", W.segmented(["게임 커서", "시스템 커서"], 0 if Settings.custom_cursor else 1, func(i):
+			Settings.custom_cursor = int(i) == 0
+			Settings.save_settings()
+			preload("res://ui/cursor.gd").apply(), int(15 * u))))
 		var dh := W.label(KoreanWrap.wrap_text(T.t("자동은 기기에 맞춰 골라요. 균형(60fps)·핸드헬드(40fps)·배터리(30fps+대기 시 절전)로 발열과 배터리를 조절해요. 수직 동기화를 끄면 화면 주사율에 맞춘 상한이 걸려요.")), maxi(12, int(13 * u)), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
 		dh.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		dh.size_flags_horizontal = Control.SIZE_EXPAND_FILL

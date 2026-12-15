@@ -17,6 +17,26 @@ const Rec = preload("res://ui/records.gd")
 const RelicManager = preload("res://engine/relic_manager.gd")
 const HelpScreen = preload("res://ui/help_screen.gd")
 const I18n = preload("res://ui/i18n.gd")
+const BackRoom = preload("res://ui/menu/back_room.gd")
+
+## v36: who answers when an item is pointed at (each in their own voice — docs/VOICE_GUIDE.md)
+const HOVER_LINES := {
+	"PlayButton": ["Vito", "앉으시오. 판은 이미 깔렸소."],
+	"ContinueButton": ["Lola", "어머, 다시 왔네? 하던 판 마저 할래?"],
+	"DailyChallengeButton": ["Dutch", "오늘의 시드일세. 모두가 같은 패로 시작하지."],
+	"TutorialButton": ["Mack", "처음이면 튜토리얼부터. 손해 볼 일 없어."],
+	"HowToPlayButton": ["Mack", "규칙은 간단해. 살아남는 게 어렵지."],
+	"RecordsButton": ["Dutch", "장부는 거짓말을 안 하네, 자네."],
+	"SettingsButton": ["Lola", "분위기 좀 바꿔 볼까?"],
+	"QuitButton": ["Vito", "벌써 가시오? 문은 늘 열려 있소."],
+}
+## and what the table says while nobody points at anything
+const IDLE_LINES := [
+	["Vito", "오늘 밤 판돈이 두둑하오."],
+	["Lola", "경찰 냄새 안 나? 기분 탓인가."],
+	["Mack", "숫자는 맞춰야지. 언제나."],
+	["Dutch", "자네 자리는 비워 뒀네."],
+]
 
 signal start_requested(config)        # config["slot"] = the save slot the new game lives in
 signal continue_requested(slot)
@@ -36,6 +56,9 @@ var _help: Control
 var _content: Control
 var _portrait := false
 var _built := false
+var _room: Control = null
+var _idle_i := 0
+var _quiet := 0.0            # seconds since the last hover / focus line
 
 
 func _ready() -> void:
@@ -72,11 +95,40 @@ func _on_resized() -> void:
 ## smoke, film grain and thin letterbox bars. Mood borrowed from 1970s crime cinema (black field, a single light, a
 ## serif title); every shape is drawn here, no film imagery is used.
 func _build_backdrop() -> void:
-	var bd := FamilyBackdrop.new()
-	bd.name = "FamilyBackdrop"
+	# v36: the back room (ui/menu/back_room.gd) replaces the empty black room
+	var bd := BackRoom.new()
+	bd.name = "BackRoom"
 	bd.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bd.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bd)
+	_room = bd
+
+
+## The rival who answers when an item is pointed at; after a quiet spell the table talks among itself.
+func _talk_on_hover(b: Button) -> void:
+	var line: Array = HOVER_LINES.get(str(b.name), [])
+	var say := func():
+		if _room == null or not is_instance_valid(_room):
+			return
+		_quiet = 0.0
+		if line.is_empty():
+			return
+		_room.say(str(line[0]), T.t(str(line[1])))
+		_room.seat(str(b.name) == "PlayButton")
+	b.mouse_entered.connect(say)
+	b.focus_entered.connect(say)
+
+
+func _process(delta: float) -> void:
+	if _room == null or not is_instance_valid(_room) or Settings.reduce_motion:
+		return
+	_quiet += delta
+	if _quiet > 9.0:
+		_quiet = 0.0
+		var l: Array = IDLE_LINES[_idle_i % IDLE_LINES.size()]
+		_idle_i += 1
+		_room.say(str(l[0]), T.t(str(l[1])))
+		_room.seat(false)
 
 
 ## ------------------------------------------------------------------ content
@@ -97,15 +149,34 @@ func _build_content() -> void:
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side in ["left", "right"]:
 		margin.add_theme_constant_override("margin_" + side, 28)
-	margin.add_theme_constant_override("margin_top", 52)          # clear of the letterbox bar and the language switch
+	margin.add_theme_constant_override("margin_top", 56)          # clear of the language switch
 	margin.add_theme_constant_override("margin_bottom", 40)
 	fit.add_child(margin)
-	var center := CenterContainer.new()
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_child(center)
+	if _room != null and is_instance_valid(_room):
+		_room.portrait = _portrait
+		_room.queue_redraw()
 	var left := _build_left()
-	left.custom_minimum_size = Vector2(minf(560.0, maxf(320.0, size.x - 56.0)), 0)
-	center.add_child(left)
+	if _portrait:
+		var center := CenterContainer.new()
+		center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		margin.add_child(center)
+		left.custom_minimum_size = Vector2(minf(560.0, maxf(320.0, size.x - 56.0)), 0)
+		center.add_child(left)
+	else:
+		# v36: the menu is a column on the left; the back room (the table, the rivals) fills the right
+		var row := HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		margin.add_child(row)
+		var col := CenterContainer.new()
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.custom_minimum_size = Vector2(clampf(size.x * 0.38, 420.0, 600.0), 0)
+		row.add_child(col)
+		left.custom_minimum_size = Vector2(clampf(size.x * 0.34, 380.0, 540.0), 0)
+		col.add_child(left)
+		var spacer := Control.new()
+		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(spacer)
 	_fade_in([left])
 	_build_lang_switch()
 	for modal_name in ["TableSetupModal", "SettingsModal", "SlotPanel", "OverwriteAsk", "TutorialAsk"]:
@@ -260,6 +331,14 @@ func _build_left() -> Control:
 	var credit := W.label("   ·   ".join(meta_parts), 12, T.GOLD_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
 	credit.name = "CreditLine"
 	v.add_child(credit)
+	# v36: progress to the next rank, a thin brass gauge under the credit line
+	var gauge := XpGauge.new()
+	gauge.name = "XpGauge"
+	gauge.pct = float(rk["pct"])
+	gauge.custom_minimum_size = Vector2(220, 10)
+	gauge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	gauge.tooltip_text = T.t("다음 등급까지 %d XP") % maxi(0, int(rk["next_xp"]) - int(rk["xp"]))
+	v.add_child(gauge)
 
 	play.set_meta("default_focus", true)
 	_default_btn = play
@@ -300,9 +379,12 @@ func _menu_item(text: String, hero := false, size_px := -1) -> Button:
 	on.content_margin_left = 18
 	on.content_margin_right = 18
 	var hero_sb := StyleBoxFlat.new()
-	hero_sb.bg_color = Color(0.85, 0.65, 0.3, 0.05)
-	hero_sb.border_color = Color(T.GOLD, 0.55)
-	hero_sb.set_border_width_all(1)
+	# v36: PLAY is a brass-framed plaque on walnut (stepped Art Deco corners drawn over it), not a flat gold slab
+	hero_sb.bg_color = Color(T.WALNUT_HI, 0.92)
+	hero_sb.border_color = Color(T.GOLD, 0.7)
+	hero_sb.set_border_width_all(2)
+	hero_sb.shadow_color = Color(0, 0, 0, 0.5)
+	hero_sb.shadow_size = 10
 	hero_sb.content_margin_left = 40
 	hero_sb.content_margin_right = 40
 	for st in ["normal", "disabled"]:
@@ -313,12 +395,30 @@ func _menu_item(text: String, hero := false, size_px := -1) -> Button:
 	if hero:
 		b.custom_minimum_size.x = 300
 	b.mouse_entered.connect(func(): Audio.play("hover"))
+	b.ready.connect(func(): _talk_on_hover(b))
+	# v36: pointed at / focused — two brass diamonds close in on the words (a marquee's pointer, not a box)
+	b.draw.connect(func():
+		var on_it := b.has_focus() or b.is_hovered()
+		if hero:
+			W.draw_deco_corners(b, b.size, Color(T.GOLD, 0.95 if on_it else 0.7), 14.0, 7.0, true, 1.6)
+		if not on_it or b.size.x < 40.0:
+			return
+		var f2: Font = b.get_theme_font("font")
+		var tw := f2.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
+		var cy := b.size.y * 0.5
+		var gap := 16.0
+		var dd := 5.5 if not hero else 7.0
+		for sx in [-1.0, 1.0]:
+			var x: float = b.size.x * 0.5 + float(sx) * (tw * 0.5 + gap)
+			b.draw_colored_polygon(PackedVector2Array([Vector2(x, cy - dd), Vector2(x + dd, cy), Vector2(x, cy + dd), Vector2(x - dd, cy)]), T.GOLD))
+	for sig in ["mouse_entered", "mouse_exited", "focus_entered", "focus_exited"]:
+		b.connect(sig, b.queue_redraw)     # named by the caller after creation: wire once it is in the tree
 	return b
 
 
 func _hero_on() -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.85, 0.65, 0.3, 0.13)
+	s.bg_color = Color(T.WALNUT_HI.lightened(0.08), 0.96)
 	s.border_color = T.GOLD
 	s.set_border_width_all(2)
 	s.content_margin_left = 40
@@ -502,6 +602,7 @@ func _setup_heading(num: String, text: String) -> Control:
 ## a big selectable tile: main text + one short line; the chosen one is gold-framed (and says so to screen readers)
 func _choice_button(main_txt: String, sub_txt: String, main_px: int) -> Button:
 	var b := Button.new()
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND      # v36: the glove
 	b.toggle_mode = true
 	b.focus_mode = Control.FOCUS_ALL
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1086,6 +1187,17 @@ func _toggle_help() -> void:
 
 
 ## thin brass rule with a diamond in the middle
+class XpGauge extends Control:
+	const T = preload("res://ui/tokens.gd")
+	var pct := 0.0
+
+	func _draw() -> void:
+		var r := Rect2(0, size.y * 0.5 - 2.5, size.x, 5)
+		draw_rect(r, Color(T.BRASS, 0.18))
+		draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(pct, 0.0, 1.0), r.size.y)), T.GOLD)
+		draw_rect(r, Color(T.BRASS, 0.5), false, 1.0)
+
+
 class Ornament extends Control:
 	const T = preload("res://ui/tokens.gd")
 

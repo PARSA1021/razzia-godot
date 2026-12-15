@@ -420,6 +420,7 @@ func _build_card_backs(r: Dictionary) -> void:
 		var open := Rec.back_unlocked(id, r)
 		var chosen := Settings.card_back == id
 		var btn := Button.new()
+		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND      # v36: the glove
 		btn.custom_minimum_size = Vector2(112, 196)
 		btn.focus_mode = Control.FOCUS_ALL
 		btn.disabled = not open

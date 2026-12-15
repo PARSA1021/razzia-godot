@@ -46,6 +46,7 @@ var _alarm_k := 0.0
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND     # v36: a venue can be opened / chosen
 	set_process(false)          # v34: only the police alarm animates (it turns processing on while it shows)
 
 

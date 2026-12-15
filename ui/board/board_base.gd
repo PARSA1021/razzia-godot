@@ -579,6 +579,7 @@ func _update_relic_tray() -> void:
 
 	var make_chip := func(sp: Dictionary) -> Button:
 		var b := Button.new()
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND      # v36: the glove
 		b.text = str(sp["text"])
 		b.icon = sp["icon"]
 		b.expand_icon = true
@@ -609,6 +610,7 @@ func _update_relic_tray() -> void:
 
 	if not hidden_specs.is_empty():
 		var more_btn := Button.new()
+		more_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND      # v36: the glove
 		more_btn.text = "+%d" % hidden_specs.size()
 		more_btn.tooltip_text = tr("숨겨진 상태 칩 %d개 모두 보기") % hidden_specs.size()
 		more_btn.add_theme_font_override("font", chip_f)

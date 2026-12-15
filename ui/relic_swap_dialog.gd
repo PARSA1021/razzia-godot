@@ -120,6 +120,7 @@ func _build() -> void:
 	col.add_child(_error)
 
 	var cancel := Button.new()
+	cancel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND      # v36: the glove
 	cancel.text = T.t("그대로 두기")
 	cancel.custom_minimum_size.y = 48
 	cancel.add_theme_font_size_override("font_size", 16)
@@ -132,6 +133,7 @@ func _row(opt: Dictionary) -> Button:
 	var rid := str(opt["id"])
 	var ok: bool = bool(opt["canSwap"])
 	var b := Button.new()
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND      # v36: the glove
 	b.disabled = not ok
 	b.add_theme_stylebox_override("normal", _box(ROW, ROW, 2, 12))
 	b.add_theme_stylebox_override("hover", _box(ROW.lightened(0.06), BRASS.darkened(0.3), 2, 12))

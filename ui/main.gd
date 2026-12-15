@@ -7,6 +7,7 @@ const Game = preload("res://ui/game_screen.gd")
 const SaveStore = preload("res://ui/save_store.gd")
 const Eng = preload("res://engine/engine.gd")
 const Demo = preload("res://ui/demo.gd")
+const Settings = preload("res://ui/settings.gd")
 
 var current: Control = null
 var _last_portrait := false
@@ -18,6 +19,8 @@ func _ready() -> void:
 	_update_scale()
 	_fit()
 	get_viewport().size_changed.connect(_fit)
+	Settings.load_settings()
+	preload("res://ui/cursor.gd").apply()        # v36: the game's own mouse cursors
 	show_menu()
 
 

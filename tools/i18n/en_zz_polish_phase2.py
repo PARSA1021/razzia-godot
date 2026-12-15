@@ -169,3 +169,24 @@ T.update({
     "경찰 출동 — 내 도박꾼이 있는 %s!": "Police inbound — %s, where my gambler sits!",
     "경찰 출동 — %d곳": "Police inbound — %d venue(s)",
 })
+
+# v36: the back room title screen
+T.update({
+    "앉으시오. 판은 이미 깔렸소.": "Sit down. The table is set.",
+    "어머, 다시 왔네? 하던 판 마저 할래?": "Well, look who's back. Finish what you started?",
+    "오늘의 시드일세. 모두가 같은 패로 시작하지.": "Today's seed, friend. Everyone starts with the same hand.",
+    "처음이면 튜토리얼부터. 손해 볼 일 없어.": "First time? Start with the tutorial. Costs you nothing.",
+    "규칙은 간단해. 살아남는 게 어렵지.": "The rules are simple. Surviving is the hard part.",
+    "장부는 거짓말을 안 하네, 자네.": "The ledger never lies, friend.",
+    "분위기 좀 바꿔 볼까?": "Fancy a change of mood?",
+    "벌써 가시오? 문은 늘 열려 있소.": "Leaving already? The door is always open.",
+    "오늘 밤 판돈이 두둑하오.": "The pot is fat tonight.",
+    "경찰 냄새 안 나? 기분 탓인가.": "Smell cops? Or is it just me?",
+    "숫자는 맞춰야지. 언제나.": "The numbers have to add up. Always.",
+    "자네 자리는 비워 뒀네.": "We kept your seat, friend.",
+    "당신의 자리": "Your seat",
+    "다음 등급까지 %d XP": "%d XP to the next rank",
+    "마우스 커서": "Mouse cursor",
+    "게임 커서": "Game cursor",
+    "시스템 커서": "System cursor",
+})

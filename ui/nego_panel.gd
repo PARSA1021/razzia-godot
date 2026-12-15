@@ -1760,6 +1760,7 @@ func ask_response(view: Dictionary) -> String:
 	_action_box.add_child(hb)
 	var mk := func(kind: String, title: String, big: String, line1: String, line2: String, better: bool, col: Color) -> Button:
 		var bt := Button.new()
+		bt.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND      # v36: the glove
 		bt.custom_minimum_size = Vector2(_fs(256), _fs(134))
 		bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bt.focus_mode = Control.FOCUS_ALL

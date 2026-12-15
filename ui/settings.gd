@@ -78,6 +78,7 @@ static var relic_all_rules := false          # v15: skip the Syndicate Run's ste
 static var last_game_mode := "CLASSIC"
 static var beginner_hints := false  # 초보자 힌트: 승률·기대값·추천 버튼 노출 여부 (기본값: false)
 static var screen_shake := true     # 화면 흔들림 효과 (false = 흔들림 0)
+static var custom_cursor := true    # v36: 게임 전용 마우스 커서 (false = 시스템 커서)
 static var ai_duel_mode := "COMPACT" # "COMPACT" (축약) | "FULL" (크게 보기)
 static var nonstop_tempo := false   # 라운드 정산 팝업을 생략하고 바로 다음 라운드/암시장으로 진행
 static var headline_auto_close := true # 이벤트 배너 3초 후 자동 닫기
@@ -136,6 +137,7 @@ static func load_settings() -> void:
 			last_game_mode = "CLASSIC"
 		beginner_hints = bool(cf.get_value("general", "beginner_hints", false))
 		screen_shake = bool(cf.get_value("display", "screen_shake", true))
+		custom_cursor = bool(cf.get_value("display", "custom_cursor", true))
 		ai_duel_mode = str(cf.get_value("anim", "ai_duel_mode", "COMPACT"))
 		if not ai_duel_mode in ["COMPACT", "FULL"]:
 			ai_duel_mode = "COMPACT"
@@ -179,6 +181,7 @@ static func save_settings() -> void:
 	cf.set_value("display", "quality", quality)
 	cf.set_value("display", "vsync", vsync)
 	cf.set_value("display", "screen_shake", screen_shake)
+	cf.set_value("display", "custom_cursor", custom_cursor)
 	cf.save(path)
 
 

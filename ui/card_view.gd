@@ -205,6 +205,7 @@ func is_razzia() -> bool:
 func _set_interactive(v: bool) -> void:
 	interactive = v
 	mouse_filter = Control.MOUSE_FILTER_PASS if v else Control.MOUSE_FILTER_IGNORE
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if v else Control.CURSOR_ARROW
 	if not v and hovering:
 		hovering = false
 		queue_redraw()
