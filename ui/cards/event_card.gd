@@ -140,4 +140,4 @@ class _RaidDieCorner extends Control:
 		var r := Rect2(Vector2.ZERO, size)
 		var k := size.x / 36.0
 		W2.sb(Color(0, 0, 0, 0.62), Color(0, 0, 0, 0), 0, int(round(6.0 * k)), Vector4.ZERO).draw(get_canvas_item(), Rect2(1.5 * k, 2.5 * k, size.x, size.y))
-		W2.draw_die_pips(self, r, die_value, Color("ffffff"), T2.RAID_RED, Color("140709"), k, 2.2)
+		W2.draw_die_pips(self, r, die_value, T2.TEXT, T2.RAID_RED, T2.INK, k, 2.2)

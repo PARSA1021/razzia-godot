@@ -192,7 +192,7 @@ const FELT_TINTS := {
 	"end": Color("7a5f1c"),
 	"final": Color("691c18"),
 	"blackout": Color("101b3d"),
-	"crackdown": Color("591722"),
+	"crackdown": T.BURGUNDY,
 	"gala": Color("6b4f18"),
 }
 
@@ -517,7 +517,7 @@ func _update_relic_tray() -> void:
 		specs.append({
 			"priority": 0, "group": "boss", "icon": T.system_icon("status_boss"),
 			"text": act_lbl, "tip": "%s: %s" % [t_title, t_desc],
-			"bg": Color("2a1114"), "border": T.RAID_RED if act_n >= 3 else Color("a84b42"), "fg": Color("ffd7d7"),
+			"bg": T.WALNUT, "border": T.RAID_RED if act_n >= 3 else Color("a84b42"), "fg": Color("ffd7d7"),
 			"on_click": func(): _toast("%s · %s — %s" % [b_name, t_title, t_desc], 3.2),
 		})
 	if has_hl:
@@ -526,7 +526,7 @@ func _update_relic_tray() -> void:
 		specs.append({
 			"priority": 1, "group": "event", "icon": T.system_icon("status_event"),
 			"text": hl_title, "tip": hl_desc,
-			"bg": Color("29200e"), "border": T.GOLD, "fg": Color("ffe7a3"),
+			"bg": T.WALNUT_HI, "border": T.GOLD, "fg": T.GOLD_LIGHT,
 			"on_click": func(): _toast("%s — %s" % [hl_title, hl_desc], 3.2),
 		})
 	if not relics.is_empty():
@@ -535,7 +535,7 @@ func _update_relic_tray() -> void:
 		specs.append({
 			"priority": -1, "group": "mine", "icon": r_ico,
 			"text": tr("내 유물 %d") % relics.size(), "tip": tr("내 유물 보기") + " (E / RB)",
-			"bg": Color("2a2110"), "border": T.GOLD, "fg": Color("ffe7a3"),
+			"bg": T.WALNUT_HI, "border": T.GOLD, "fg": T.GOLD_LIGHT,
 			"on_click": func(): _open_my_relics(),
 		})
 	for r in relics:
@@ -554,7 +554,7 @@ func _update_relic_tray() -> void:
 		specs.append({
 			"priority": 2 if triggered_now else 3, "group": "relic", "icon": T.relic_icon(rid),
 			"text": r_name + stat_suffix, "tip": r_desc,
-			"bg": Color("1f1c12") if triggered_now else Color("161513"),
+			"bg": T.BG_PANEL_2 if triggered_now else T.BG_PANEL,
 			"border": T.GOLD if triggered_now else T.FRAME_MUTED,
 			"fg": T.GOLD if triggered_now else T.TEXT,
 			"on_click": func():
@@ -614,8 +614,8 @@ func _update_relic_tray() -> void:
 		more_btn.add_theme_font_override("font", chip_f)
 		more_btn.add_theme_font_size_override("font_size", chip_px)
 		more_btn.add_theme_color_override("font_color", T.GOLD)
-		more_btn.add_theme_stylebox_override("normal", W.sb(Color("1c1914"), T.GOLD, 1, 5, Vector4(10, 3, 10, 3)))
-		more_btn.add_theme_stylebox_override("hover", W.sb(Color("2b2518"), T.GOLD, 2, 5, Vector4(10, 3, 10, 3)))
+		more_btn.add_theme_stylebox_override("normal", W.sb(T.BG_PANEL_2, T.GOLD, 1, 5, Vector4(10, 3, 10, 3)))
+		more_btn.add_theme_stylebox_override("hover", W.sb(T.WALNUT_HI, T.GOLD, 2, 5, Vector4(10, 3, 10, 3)))
 		more_btn.custom_minimum_size = Vector2(44.0, maxf(26.0, 28.0 * u))
 		more_btn.pressed.connect(func():
 			if _relic_popup != null and is_instance_valid(_relic_popup):
@@ -623,7 +623,7 @@ func _update_relic_tray() -> void:
 				return
 			var pop := PanelContainer.new()
 			pop.z_index = 58
-			pop.add_theme_stylebox_override("panel", W.sb(Color("12100ef5"), T.GOLD, 1, 6, Vector4(12, 10, 12, 10)))
+			pop.add_theme_stylebox_override("panel", W.sb(Color(T.INK, 0.96), T.GOLD, 1, 6, Vector4(12, 10, 12, 10)))
 			var flow := HFlowContainer.new()
 			flow.add_theme_constant_override("h_separation", 6)
 			flow.add_theme_constant_override("v_separation", 6)

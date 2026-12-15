@@ -18,12 +18,12 @@ const RelicManager = preload("res://engine/relic_manager.gd")
 const Settings = preload("res://ui/settings.gd")
 const T = preload("res://ui/tokens.gd")
 
-const INK := Color("17120e")
-const ROW := Color("261d16")
-const BRASS := Color("c9a25a")
-const PAPER := Color("eee2cb")
-const MUTED := Color("ab9c84")
-const GAIN := Color("8fc48a")
+const INK := T.BG_PANEL
+const ROW := T.BG_PANEL_2
+const BRASS := T.BRASS
+const PAPER := T.IVORY
+const MUTED := T.WARM_GRAY
+const GAIN := T.OK
 const COST := Color("e39a78")
 
 var _state: Dictionary

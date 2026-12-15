@@ -199,8 +199,8 @@ func _build_flow_tab(body: VBoxContainer, sc: float) -> void:
 		lb.add_theme_font_override("font", T.font("ui", 700))
 		lb.add_theme_font_size_override("font_size", int(round(maxf(12.0, 13.0 * sc))))
 		lb.add_theme_color_override("font_color", col)
-		lb.add_theme_stylebox_override("normal", W.sb(Color("171513"), Color(col, 0.55), 1, 4, Vector4(8, 3, 8, 3)))
-		lb.add_theme_stylebox_override("hover", W.sb(Color("221e18"), col, 2, 4, Vector4(8, 3, 8, 3)))
+		lb.add_theme_stylebox_override("normal", W.sb(T.BG_PANEL, Color(col, 0.55), 1, 4, Vector4(8, 3, 8, 3)))
+		lb.add_theme_stylebox_override("hover", W.sb(T.CHARCOAL, col, 2, 4, Vector4(8, 3, 8, 3)))
 		lb.add_theme_stylebox_override("focus", W.focus_ring(4, 3.0))
 		lb.custom_minimum_size = Vector2(0, 30.0)
 		lb.mouse_entered.connect(func(): _chart.set_highlight(pid))
@@ -211,7 +211,7 @@ func _build_flow_tab(body: VBoxContainer, sc: float) -> void:
 
 	# Event marker legend pill explaining the red dots above the chart
 	var ev_pill := PanelContainer.new()
-	ev_pill.add_theme_stylebox_override("panel", W.sb(Color("1a1212"), Color(T.RAID_RED, 0.55), 1, 4, Vector4(8, 4, 8, 4)))
+	ev_pill.add_theme_stylebox_override("panel", W.sb(T.WALNUT, Color(T.RAID_RED, 0.55), 1, 4, Vector4(8, 4, 8, 4)))
 	var ev_hb := HBoxContainer.new()
 	ev_hb.add_theme_constant_override("separation", 6)
 	var dot := ColorRect.new()
@@ -239,7 +239,7 @@ func _build_flow_tab(body: VBoxContainer, sc: float) -> void:
 			var icon_k := str(a.get("icon", "award_duel_king"))
 			var card := PanelContainer.new()
 			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			card.add_theme_stylebox_override("panel", W.sb(Color("211b10") if is_mine else Color("161412"), T.GOLD if is_mine else T.FRAME_MUTED, 2 if is_mine else 1, 6, Vector4(12, 8, 12, 8)))
+			card.add_theme_stylebox_override("panel", W.sb(T.BG_PANEL_2 if is_mine else T.BG_PANEL, T.GOLD if is_mine else T.FRAME_MUTED, 2 if is_mine else 1, 6, Vector4(12, 8, 12, 8)))
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 10)
 			card.add_child(row)
@@ -324,7 +324,7 @@ func _build_highlights_tab(body: VBoxContainer, sc: float) -> void:
 		var dw := int(me.get("duel_wins", 0))
 		var dl := int(me.get("duels", 0)) - dw
 		var duel_box := PanelContainer.new()
-		duel_box.add_theme_stylebox_override("panel", W.sb(Color("161412"), T.FRAME_MUTED, 1, 6, Vector4(14, 10, 14, 10)))
+		duel_box.add_theme_stylebox_override("panel", W.sb(T.BG_PANEL, T.FRAME_MUTED, 1, 6, Vector4(14, 10, 14, 10)))
 		var dv := VBoxContainer.new()
 		dv.add_theme_constant_override("separation", 3)
 		duel_box.add_child(dv)
@@ -445,7 +445,7 @@ func _rebuild_players_table(sc: float) -> void:
 
 		var row_btn := Button.new()
 		row_btn.custom_minimum_size = Vector2(0, 48.0)
-		var bg := Color("241e12") if is_me else (Color("181614") if idx % 2 == 0 else Color("131210"))
+		var bg := T.WALNUT_HI if is_me else (T.BG_PANEL if idx % 2 == 0 else T.BG_PANEL)
 		row_btn.add_theme_stylebox_override("normal", W.sb(bg, Color(T.GOLD, 0.5) if is_me else Color(0, 0, 0, 0), 1 if is_me else 0, 4, Vector4(8, 4, 8, 4)))
 		row_btn.add_theme_stylebox_override("hover", W.sb(bg.lightened(0.08), T.FRAME_MUTED, 1, 4, Vector4(8, 4, 8, 4)))
 		row_btn.add_theme_stylebox_override("focus", W.focus_ring(4, 3.0))
@@ -502,7 +502,7 @@ func _rebuild_players_table(sc: float) -> void:
 
 		if is_exp:
 			var drawer := PanelContainer.new()
-			drawer.add_theme_stylebox_override("panel", W.sb(Color("11100e"), T.FRAME_MUTED, 1, 4, Vector4(12, 8, 12, 8)))
+			drawer.add_theme_stylebox_override("panel", W.sb(T.INK, T.FRAME_MUTED, 1, 4, Vector4(12, 8, 12, 8)))
 			var flow := HFlowContainer.new()
 			flow.add_theme_constant_override("h_separation", 10)
 			flow.add_theme_constant_override("v_separation", 4)

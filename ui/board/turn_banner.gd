@@ -26,7 +26,7 @@ func _draw() -> void:
 	var pulse := 0.5 + 0.5 * sin(_t * 3.2)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.07, 0.05, 0.03, 0.94)
-	sb.border_color = T.GOLD.lerp(Color("fff1b8"), pulse * 0.6)
+	sb.border_color = T.GOLD.lerp(T.GOLD_LIGHT, pulse * 0.6)
 	sb.set_border_width_all(int(maxf(2.0, 3.0 * u)))
 	sb.set_corner_radius_all(int(10.0 * u))
 	sb.shadow_color = Color(T.GOLD, 0.18 + 0.22 * pulse)
@@ -38,7 +38,7 @@ func _draw() -> void:
 	var ch := h * 0.78
 	var cr := Rect2(h * 0.18, (h - ch) * 0.5, cw, ch)
 	var csb := StyleBoxFlat.new()
-	csb.bg_color = Color("2b2412")
+	csb.bg_color = T.WALNUT_HI
 	csb.border_color = T.GOLD
 	csb.set_border_width_all(2)
 	csb.set_corner_radius_all(int(6.0 * u))
@@ -56,9 +56,9 @@ func _draw() -> void:
 	var tfs := int(h * 0.30)
 	while tfs > 10 and tf.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, tfs).x > tw:
 		tfs -= 1
-	draw_string(tf, Vector2(x, h * 0.44), title, HORIZONTAL_ALIGNMENT_LEFT, tw, tfs, Color("ffe7a3"))
+	draw_string(tf, Vector2(x, h * 0.44), title, HORIZONTAL_ALIGNMENT_LEFT, tw, tfs, T.GOLD_LIGHT)
 	var lf := T.font("ui", 700)
 	var lfs := int(h * 0.19)
 	while lfs > 9 and lf.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, lfs).x > tw:
 		lfs -= 1
-	draw_string(lf, Vector2(x, h * 0.76), line, HORIZONTAL_ALIGNMENT_LEFT, tw, lfs, Color("efe4cc"))
+	draw_string(lf, Vector2(x, h * 0.76), line, HORIZONTAL_ALIGNMENT_LEFT, tw, lfs, T.IVORY)

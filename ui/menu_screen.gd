@@ -190,7 +190,7 @@ func _build_left() -> Control:
 	play.name = "PlayButton"
 	play.pressed.connect(_show_table_setup)
 	v.add_child(play)
-	var play_sub := W.label(_last_table_line(), 13, Color("b49a6a"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
+	var play_sub := W.label(_last_table_line(), 13, T.GOLD_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
 	play_sub.name = "LastTableLine"
 	v.add_child(play_sub)
 
@@ -257,7 +257,7 @@ func _build_left() -> Control:
 	var d_map: Dictionary = rec_meta.get("daily_best", {}) if (rec_meta.get("daily_best", null) is Dictionary) else {}
 	if d_map.has(Rec.today_key()) and d_map[Rec.today_key()] is Dictionary:
 		meta_parts.append(T.t("오늘 최고 %s") % T.money(int(d_map[Rec.today_key()].get("money", 0))))
-	var credit := W.label("   ·   ".join(meta_parts), 12, Color("8f7a56"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
+	var credit := W.label("   ·   ".join(meta_parts), 12, T.GOLD_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
 	credit.name = "CreditLine"
 	v.add_child(credit)
 
@@ -286,11 +286,11 @@ func _menu_item(text: String, hero := false, size_px := -1) -> Button:
 	var b := W.button(text, "ghost", fs, Vector2(0, 62 if hero else 46))
 	b.add_theme_font_override("font", _serif_for(text, 800 if hero else 600))
 	b.add_theme_font_size_override("font_size", fs)
-	var ivory := Color("efe4cc")
+	var ivory := T.IVORY
 	b.add_theme_color_override("font_color", T.GOLD if hero else Color(ivory, 0.86))
-	b.add_theme_color_override("font_hover_color", Color("ffd98a"))
-	b.add_theme_color_override("font_focus_color", Color("ffd98a"))
-	b.add_theme_color_override("font_pressed_color", Color("ffe9b8"))
+	b.add_theme_color_override("font_hover_color", T.GOLD_LIGHT)
+	b.add_theme_color_override("font_focus_color", T.GOLD_LIGHT)
+	b.add_theme_color_override("font_pressed_color", T.GOLD_LIGHT)
 	var none := StyleBoxEmpty.new()
 	var on := StyleBoxFlat.new()
 	on.bg_color = Color(0.85, 0.65, 0.3, 0.07)
@@ -427,7 +427,7 @@ func _show_table_setup() -> void:
 	body.add_child(_name_row())
 
 	# footer: what will start, and the one button that starts it
-	_setup_summary = W.label("", 15, Color("f0d89e"), "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
+	_setup_summary = W.label("", 15, T.GOLD_LIGHT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
 	_setup_summary.name = "SetupSummary"
 	_setup_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_setup_summary.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -449,7 +449,7 @@ func _show_table_setup() -> void:
 func _name_row() -> Control:
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 12)
-	var l := W.label(T.t("내 이름"), 15, Color("c9b68f"), "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
+	var l := W.label(T.t("내 이름"), 15, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hb.add_child(l)
 	var name_edit := LineEdit.new()
@@ -463,8 +463,8 @@ func _name_row() -> Control:
 	name_edit.add_theme_font_size_override("font_size", 17)
 	name_edit.add_theme_color_override("font_color", T.TEXT)
 	name_edit.add_theme_color_override("font_placeholder_color", Color(T.TEXT_DIM, 0.7))
-	name_edit.add_theme_stylebox_override("normal", W.sb(Color("1d1710"), Color(T.BRASS, 0.6), 1, 8, Vector4(12, 6, 12, 6)))
-	name_edit.add_theme_stylebox_override("focus", W.sb(Color("241c11"), T.GOLD, 2, 8, Vector4(12, 6, 12, 6)))
+	name_edit.add_theme_stylebox_override("normal", W.sb(T.BG_PANEL_2, Color(T.BRASS, 0.6), 1, 8, Vector4(12, 6, 12, 6)))
+	name_edit.add_theme_stylebox_override("focus", W.sb(T.WALNUT_HI, T.GOLD, 2, 8, Vector4(12, 6, 12, 6)))
 	name_edit.select_all_on_focus = true
 	var commit := func(_t = null) -> void:
 		var clean := Settings.clean_name(name_edit.text)
@@ -488,12 +488,12 @@ func _name_row() -> Control:
 func _setup_heading(num: String, text: String) -> Control:
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 10)
-	var n := W.label(num, 16, Color("1a120a"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	var n := W.label(num, 16, T.WALNUT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
 	var np := PanelContainer.new()
 	np.add_theme_stylebox_override("panel", W.sb(T.GOLD, T.GOLD, 0, 12, Vector4(8, 1, 8, 1)))
 	np.add_child(n)
 	hb.add_child(np)
-	var l := W.label(text, 19, Color("efe4cc"), "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
+	var l := W.label(text, 19, T.IVORY, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
 	l.add_theme_font_override("font", _serif_for(text, 700))
 	hb.add_child(l)
 	return hb
@@ -513,11 +513,11 @@ func _choice_button(main_txt: String, sub_txt: String, main_px: int) -> Button:
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_theme_constant_override("separation", 2)
-	var m := W.label(main_txt, main_px, Color("efe4cc"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
+	var m := W.label(main_txt, main_px, T.IVORY, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
 	m.add_theme_font_override("font", _serif_for(main_txt, 700))
 	m.name = "Main"
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var s := W.label(sub_txt, 12, Color("a8957a"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
+	var s := W.label(sub_txt, 12, T.WARM_GRAY, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
 	s.name = "Sub"
 	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -529,11 +529,11 @@ func _choice_button(main_txt: String, sub_txt: String, main_px: int) -> Button:
 
 
 func _style_choice(b: Button, on: bool) -> void:
-	var sb := W.sb(Color("2a1f10") if on else Color("15110c"), T.GOLD if on else Color(T.BRASS, 0.35), 2 if on else 1, 8, Vector4(10, 8, 10, 8))
+	var sb := W.sb(T.WALNUT_HI if on else T.BG_PANEL, T.GOLD if on else Color(T.BRASS, 0.35), 2 if on else 1, 8, Vector4(10, 8, 10, 8))
 	if on:
 		sb.shadow_color = Color(T.GOLD, 0.18)
 		sb.shadow_size = 10
-	var hv := W.sb(Color("221a0f"), Color(T.GOLD, 0.8), 2, 8, Vector4(10, 8, 10, 8))
+	var hv := W.sb(T.BG_PANEL_2, Color(T.GOLD, 0.8), 2, 8, Vector4(10, 8, 10, 8))
 	for st in ["normal", "pressed", "disabled"]:
 		b.add_theme_stylebox_override(st, sb)
 	for st in ["hover", "focus", "hover_pressed"]:
@@ -541,7 +541,7 @@ func _style_choice(b: Button, on: bool) -> void:
 	b.set_pressed_no_signal(on)
 	var m := b.find_child("Main", true, false) as Label
 	if m != null:
-		m.add_theme_color_override("font_color", T.GOLD if on else Color("efe4cc"))
+		m.add_theme_color_override("font_color", T.GOLD if on else T.IVORY)
 
 
 func _sync_setup() -> void:
@@ -827,7 +827,7 @@ func _refresh_slot_hint() -> void:
 	var info := SaveStore.slot_info(save_slot)
 	if info["exists"]:
 		_slot_hint.text = slot_line(info) + "\n" + T.t("새 게임을 시작하면 이 슬롯의 게임을 덮어써요 (시작 전에 한 번 더 물어봐요).")
-		_slot_hint.add_theme_color_override("font_color", Color("e0b56a"))
+		_slot_hint.add_theme_color_override("font_color", T.GOLD)
 	else:
 		_slot_hint.text = T.t("빈 슬롯에 저장해요. 다른 슬롯의 게임은 그대로 남아요.")
 		_slot_hint.add_theme_color_override("font_color", T.TEXT_DIM)
@@ -856,7 +856,7 @@ func _show_slots() -> void:
 		card.name = "Slot%d" % n
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var filled: bool = info["exists"] and info["ok"]
-		card.add_theme_stylebox_override("panel", W.sb(Color("1d1710") if filled else Color("120e0a"), Color(T.GOLD, 0.8) if filled else Color(T.BRASS, 0.3), 2 if filled else 1, 10, Vector4(14, 12, 14, 12)))
+		card.add_theme_stylebox_override("panel", W.sb(T.BG_PANEL_2 if filled else T.INK, Color(T.GOLD, 0.8) if filled else Color(T.BRASS, 0.3), 2 if filled else 1, 10, Vector4(14, 12, 14, 12)))
 		var cv := VBoxContainer.new()
 		cv.add_theme_constant_override("separation", 6)
 		card.add_child(cv)
@@ -1019,7 +1019,7 @@ func _ask_tutorial() -> void:
 	hb.add_child(col)
 	var who := W.label(T.t("정보원 Sal"), 14, T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
 	col.add_child(who)
-	var line := W.label(KoreanWrap.wrap_text(T.t("처음이군. 여긴 운만으로는 못 버텨. 세 판만 옆에서 보여 줄게. 직접 해 보는 게 제일 빨라.")), 18, Color("f3ead6"), "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
+	var line := W.label(KoreanWrap.wrap_text(T.t("처음이군. 여긴 운만으로는 못 버텨. 세 판만 옆에서 보여 줄게. 직접 해 보는 게 제일 빨라.")), 18, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
 	line.add_theme_font_override("font", _serif_for(line.text, 800))
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(line)
@@ -1029,8 +1029,8 @@ func _ask_tutorial() -> void:
 	for k in range(3):
 		var txt: String = [T.t("혼자 먹기"), T.t("협상과 결투"), T.t("경찰 단속")][k]
 		var tp := PanelContainer.new()
-		tp.add_theme_stylebox_override("panel", W.sb(Color("1d160c"), Color(T.GOLD, 0.6), 1, 6, Vector4(10, 5, 10, 5)))
-		tp.add_child(W.label("%d  %s" % [k + 1, txt], 14, Color("e8d6ae"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
+		tp.add_theme_stylebox_override("panel", W.sb(T.BG_PANEL_2, Color(T.GOLD, 0.6), 1, 6, Vector4(10, 5, 10, 5)))
+		tp.add_child(W.label("%d  %s" % [k + 1, txt], 14, T.IVORY, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
 		lessons.add_child(tp)
 	col.add_child(lessons)
 	col.add_child(W.label(T.t("약 5분 · 언제든 건너뛸 수 있어요 · 다 마치면 업적과 XP"), 13, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600))
@@ -1121,9 +1121,9 @@ class SeatDots extends Control:
 				var mfs := 14
 				while mfs > 9 and f.get_string_size(me, HORIZONTAL_ALIGNMENT_LEFT, -1, mfs).x > r * 2.0 - 3.0:
 					mfs -= 1
-				draw_string(f, c + Vector2(-r, 5), me, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, mfs, Color("1a120e"))
+				draw_string(f, c + Vector2(-r, 5), me, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, mfs, T.WALNUT)
 			elif i < count:
-				draw_circle(c, r, Color("3a2d18"))
+				draw_circle(c, r, T.WALNUT_HI)
 				draw_arc(c, r, 0, TAU, 28, T.BRASS, 2.0, true)
 			else:
 				draw_arc(c, r - 2.0, 0, TAU, 28, Color(T.BRASS, 0.28), 1.5, true)
@@ -1210,7 +1210,7 @@ class FamilyBackdrop extends Control:
 		var h := size.y
 		if w < 40.0 or h < 40.0:
 			return
-		draw_rect(Rect2(0, 0, w, h), Color("080605"))
+		draw_rect(Rect2(0, 0, w, h), T.BG_DEEP)
 		# the lamp: a cone from the top centre down to a pool on the table
 		var on := ease(_intro, 0.4) * (0.85 + 0.15 * absf(sin(_intro * 21.0)) if _intro < 0.5 else 1.0)    # a brief flicker as it warms up
 		var breathe := (1.0 + 0.04 * sin(_t * 0.6)) * (0.6 + 0.4 * on)
@@ -1301,7 +1301,7 @@ class TitleMark extends Control:
 		draw_set_transform(c, deg_to_rad(rot), Vector2.ONE)
 		var r := Rect2(-cw * 0.5, -cw * 0.7, cw, cw * 1.4)
 		draw_rect(Rect2(r.position + Vector2(2, 3), r.size), Color(0, 0, 0, 0.6))
-		draw_rect(r, Color("120d08"))
+		draw_rect(r, T.INK)
 		if tex != null:
 			T.draw_cover(self, tex, r.grow(-1.5), 0.35, Color(0.85, 0.78, 0.66))
 		draw_rect(r, edge, false, 1.5)
@@ -1322,7 +1322,7 @@ class TitleMark extends Control:
 		var px := int(clampf(w * 0.16, 56.0, 92.0))
 		var ty := ly + 10.0 + float(px) * 0.84
 		_draw_spaced(f, "ZOCARI", px, float(px) * 0.16, ty + 4.0, Color(0, 0, 0, 0.8))
-		_draw_spaced(f, "ZOCARI", px, float(px) * 0.16, ty, Color("efe4cc"))
+		_draw_spaced(f, "ZOCARI", px, float(px) * 0.16, ty, T.IVORY)
 		var ly2 := ty + 16.0
 		draw_line(Vector2(cx - half, ly2), Vector2(cx + half, ly2), Color(T.GOLD, 0.7), 1.0, true)
 		var d := 4.5
@@ -1332,4 +1332,4 @@ class TitleMark extends Control:
 		_draw_spaced(tf, "TAKE  IT  OR  LEAVE  IT", 15, 3.0, ly2 + 28.0, Color(T.GOLD, 0.95))
 		var copy := T.t("시카고, 1927 — 받을 것인가, 버릴 것인가")
 		var sf := T.font("serif", 400) if copy.unicode_at(0) >= 0xAC00 else T.font("poster", 400)
-		draw_string(sf, Vector2(0, ly2 + 58.0), copy, HORIZONTAL_ALIGNMENT_CENTER, w, 16, Color("b8a585"))
+		draw_string(sf, Vector2(0, ly2 + 58.0), copy, HORIZONTAL_ALIGNMENT_CENTER, w, 16, T.TEXT_DIM)

@@ -24,7 +24,7 @@ func open(relic_id: String, price: int, money_now: int) -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", W.sb(Color("17120e"), T.GOLD, 2, 10, Vector4(22, 18, 22, 18)))
+	_panel.add_theme_stylebox_override("panel", W.sb(T.BG_PANEL, T.GOLD, 2, 10, Vector4(22, 18, 22, 18)))
 	add_child(_panel)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 12)
@@ -38,10 +38,10 @@ func open(relic_id: String, price: int, money_now: int) -> void:
 	var ico: Texture2D = T.relic_icon(relic_id)
 	if ico != null:
 		head.add_child(W.icon_rect(ico, Vector2(34, 34), T.GOLD))
-	head.add_child(W.label(RelicManager.display_name(relic_id), 20, Color("fff2d6"), "ui", HORIZONTAL_ALIGNMENT_LEFT, 800))
+	head.add_child(W.label(RelicManager.display_name(relic_id), 20, T.IVORY, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800))
 	col.add_child(head)
 	var def: Dictionary = RelicManager.get_definition(relic_id)
-	var desc := W.label(KoreanWrap.wrap_text(T.t(str(def.get("desc_en" if Settings.language == "en" else "desc", "")))), 15, Color("d8ccb4"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 500)
+	var desc := W.label(KoreanWrap.wrap_text(T.t(str(def.get("desc_en" if Settings.language == "en" else "desc", "")))), 15, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 500)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.custom_minimum_size.x = 360
 	col.add_child(desc)
@@ -50,7 +50,7 @@ func open(relic_id: String, price: int, money_now: int) -> void:
 	money_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	money_row.add_theme_constant_override("separation", 18)
 	money_row.add_child(_fact(T.t("가격"), T.money(price), Color("e39a78")))
-	money_row.add_child(_fact(T.t("지금"), T.money(money_now), Color("eee2cb")))
+	money_row.add_child(_fact(T.t("지금"), T.money(money_now), T.IVORY))
 	money_row.add_child(_fact(T.t("구매 후"), T.money(money_now - price), T.GOLD))
 	col.add_child(money_row)
 
@@ -73,7 +73,7 @@ func open(relic_id: String, price: int, money_now: int) -> void:
 func _fact(label: String, value: String, col: Color) -> Control:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
-	v.add_child(W.label(label, 12, Color("ab9c84"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 600))
+	v.add_child(W.label(label, 12, T.WARM_GRAY, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600))
 	v.add_child(W.label(value, 20, col, "money", HORIZONTAL_ALIGNMENT_CENTER, 800))
 	return v
 

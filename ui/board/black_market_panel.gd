@@ -106,8 +106,8 @@ func _build_ui() -> void:
 	if _first_visit == 1:
 		var tip := PanelContainer.new()
 		tip.name = "FirstVisitTip"
-		tip.add_theme_stylebox_override("panel", W.sb(Color("2a1f0e"), T.GOLD, 1, 8, Vector4(12, 6, 12, 6)))
-		var tl := W.label(tr("처음 오셨군요: 유물은 사두면 알아서 발동하는 규칙 비틀기예요. 최대 %d칸, 팔면 값의 절반을 돌려받고, 다시 뽑기로 진열을 바꿀 수 있어요.") % RelicManager.max_slots(state), int(round(maxf(13.0, 14.0 * u))), Color("f7e3b0"), "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
+		tip.add_theme_stylebox_override("panel", W.sb(T.WALNUT_HI, T.GOLD, 1, 8, Vector4(12, 6, 12, 6)))
+		var tl := W.label(tr("처음 오셨군요: 유물은 사두면 알아서 발동하는 규칙 비틀기예요. 최대 %d칸, 팔면 값의 절반을 돌려받고, 다시 뽑기로 진열을 바꿀 수 있어요.") % RelicManager.max_slots(state), int(round(maxf(13.0, 14.0 * u))), T.GOLD_LIGHT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
 		tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tip.add_child(tl)
 		body_box.add_child(tip)
@@ -230,7 +230,7 @@ func _rebuild_set_strip() -> void:
 	for c in _set_strip.get_children():
 		c.queue_free()
 	# v14: set resonance and the underdog deal are retired; the strip names the one rule that still spans relics
-	var cap := UIBadge.make_status(tr("유물 결투 보너스 합계 최대 +3"), "cat_duel", Color("141210"), T.FRAME_MUTED, T.TEXT_DIM, u * 0.92)
+	var cap := UIBadge.make_status(tr("유물 결투 보너스 합계 최대 +3"), "cat_duel", T.BG_PANEL, T.FRAME_MUTED, T.TEXT_DIM, u * 0.92)
 	_set_strip.add_child(cap)
 
 
@@ -264,8 +264,8 @@ func _build_relic_card(item: Dictionary) -> Control:
 
 	# v5 rarity treatment: each grade has its own lacquer, a thick top band in its colour and (RARE) a warm glow,
 	# so value reads before any word does. Cards you cannot buy right now sink back (never colour alone: the button says why).
-	var rar_col: Color = {"COMMON": Color("a68a5b"), "UNCOMMON": Color("7fc8c0"), "RARE": T.GOLD, "LEGENDARY": Color("f28b50")}.get(rarity, Color("a68a5b"))
-	var rar_bg: Color = {"COMMON": Color("17130f"), "UNCOMMON": Color("111819"), "RARE": Color("1f170a"), "LEGENDARY": Color("22100f")}.get(rarity, Color("17130f"))
+	var rar_col: Color = {"COMMON": T.GOLD_DIM, "UNCOMMON": Color("7fc8c0"), "RARE": T.GOLD, "LEGENDARY": Color("f28b50")}.get(rarity, T.GOLD_DIM)
+	var rar_bg: Color = {"COMMON": T.BG_PANEL, "UNCOMMON": T.BG_PANEL, "RARE": T.BG_PANEL_2, "LEGENDARY": T.WALNUT}.get(rarity, T.BG_PANEL)
 	var highlight := rarity == "RARE" or rarity == "LEGENDARY" or is_syn or disc_reason == "UNDERDOG"
 	var border_col: Color = T.GOLD if (highlight and can_afford) else Color(rar_col, 0.55)
 	var csb := W.sb(rar_bg, border_col, 2 if highlight else 1, 8, Vector4(12, 10, 12, 10))
@@ -295,9 +295,9 @@ func _build_relic_card(item: Dictionary) -> Control:
 	if not is_owned and disc_pct > 0:
 		# the badge names the reason (who gets it and why), not just the percent
 		var dtxt := (tr("추격자 특가 -%d%%") % disc_pct) if disc_reason == "UNDERDOG" else ((tr("경제 2세트 할인 -%d%%") % disc_pct) if disc_reason == "SET_ECONOMY" else (tr("할인 -%d%%") % disc_pct))
-		badge_row.add_child(UIBadge.make_status(dtxt, "", Color("2b1510"), Color("ff9e66"), Color("ffd4a8"), u * 0.86))
+		badge_row.add_child(UIBadge.make_status(dtxt, "", T.WALNUT_HI, Color("ff9e66"), Color("ffd4a8"), u * 0.86))
 	elif completes_set:
-		badge_row.add_child(UIBadge.make_status(tr("2세트 완성!"), "cat_synergy", Color("261d0e"), T.GOLD, T.GOLD, u * 0.86))
+		badge_row.add_child(UIBadge.make_status(tr("2세트 완성!"), "cat_synergy", T.WALNUT_HI, T.GOLD, T.GOLD, u * 0.86))
 	elif is_syn:
 		badge_row.add_child(UIBadge.make_status(tr("시너지 추천"), "cat_synergy", Color("1e1428"), Color("b88cff"), Color("e6d4ff"), u * 0.86))
 	cv.add_child(badge_row)
@@ -404,7 +404,7 @@ func _rebuild_contraband() -> void:
 		# Uniform neutral border (no arbitrary meaningless color differences)
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.add_theme_stylebox_override("panel", W.sb(Color("151311"), T.FRAME_MUTED, 1, 6, Vector4(10, 8, 10, 8)))
+		card.add_theme_stylebox_override("panel", W.sb(T.BG_PANEL, T.FRAME_MUTED, 1, 6, Vector4(10, 8, 10, 8)))
 
 		var vb := VBoxContainer.new()
 		vb.add_theme_constant_override("separation", 5)
@@ -486,7 +486,7 @@ func _rebuild_owned_strip() -> void:
 
 		var item_box := PanelContainer.new()
 		item_box.set_meta("relic_id", rid)
-		item_box.add_theme_stylebox_override("panel", W.sb(Color("1a1212") if is_confirm else Color("161412"), T.RAID_RED if is_confirm else T.FRAME_MUTED, 1, 5, Vector4(8, 5, 8, 5)))
+		item_box.add_theme_stylebox_override("panel", W.sb(T.WALNUT if is_confirm else T.BG_PANEL, T.RAID_RED if is_confirm else T.FRAME_MUTED, 1, 5, Vector4(8, 5, 8, 5)))
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
 		row.add_child(W.icon_rect(T.relic_icon(rid), Vector2(18.0 * u, 18.0 * u), T.GOLD))
@@ -686,7 +686,7 @@ func _celebrate_owned(relic_id: String) -> void:
 		for c in _owned_flow.get_children():
 			if c is Control and not c.is_queued_for_deletion() and str(c.get_meta("relic_id", "")) == relic_id:
 				var box: Control = c
-				box.add_theme_stylebox_override("panel", W.sb(Color("2b2009"), T.GOLD, 2, 5, Vector4(8, 5, 8, 5)))
+				box.add_theme_stylebox_override("panel", W.sb(T.WALNUT_HI, T.GOLD, 2, 5, Vector4(8, 5, 8, 5)))
 				if Settings.reduce_motion:
 					return
 				box.pivot_offset = box.size * 0.5

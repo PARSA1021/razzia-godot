@@ -134,9 +134,9 @@ func _fit(f: Font, s: String, want: int, min_px: int, width: float) -> int:
 
 func _draw() -> void:
 	var gold: Color = T.GOLD
-	var cream := Color("f3e8cf")
-	var dim := Color("b9ad96")
-	draw_rect(Rect2(0, 0, W, H), Color("0b0907"))
+	var cream := T.IVORY
+	var dim := T.TEXT_DIM
+	draw_rect(Rect2(0, 0, W, H), T.BG_DEEP)
 	# the venue that paid the most, on the left half, fading into the dark
 	var bt: Texture2D = _tex.get("bar")
 	if bt != null:
@@ -187,7 +187,7 @@ func _draw() -> void:
 	for r in rows:
 		var me := bool(r.get("me", false))
 		var rr := Rect2(rx, y, rw, row_h - 8)
-		draw_rect(rr, Color("2a2214") if me else Color(0.09, 0.08, 0.065, 0.9))
+		draw_rect(rr, T.WALNUT_HI if me else Color(0.09, 0.08, 0.065, 0.9))
 		if me:
 			draw_rect(rr, Color(gold, 0.8), false, 2.0)
 		var cy := rr.position.y + rr.size.y * 0.5
@@ -199,7 +199,7 @@ func _draw() -> void:
 		if ft != null:
 			draw_texture_rect(ft, Rect2(cc - Vector2(rad, rad), Vector2(rad, rad) * 2.0), false)
 		else:
-			draw_circle(cc, rad, Color("3a2e1c"))
+			draw_circle(cc, rad, T.WALNUT_HI)
 			var ini := str(r["name"]).substr(0, 1)
 			var ipx := int(rad * 1.05)
 			var isz := ui.get_string_size(ini, HORIZONTAL_ALIGNMENT_LEFT, -1, ipx)

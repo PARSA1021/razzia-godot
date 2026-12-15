@@ -103,7 +103,7 @@ func _draw() -> void:
 		ymax += step
 
 	# Subtle chart container background
-	W.sb(Color("0e0d0c"), T.GOLD if has_focus() else T.FRAME_MUTED, 2 if has_focus() else 1, 6, Vector4.ZERO).draw(get_canvas_item(), Rect2(Vector2.ZERO, size))
+	W.sb(T.WALNUT_DEEP, T.GOLD if has_focus() else T.FRAME_MUTED, 2 if has_focus() else 1, 6, Vector4.ZERO).draw(get_canvas_item(), Rect2(Vector2.ZERO, size))
 
 	# Y-axis horizontal grid + compact uppercase MoneyLabel formatting ("$0", "$100K", ...)
 	var yv := 0
@@ -203,6 +203,6 @@ func _draw() -> void:
 			var tw := minf(max_tw, font.get_string_size(shown_tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 18.0)
 			var tx := clampf(pr.position.x + pr.size.x * float(selected_round_idx) / float(maxi(1, n_pts - 1)) - tw * 0.5, pr.position.x, pr.end.x - tw)
 			var tr_r := Rect2(tx, 3.0, tw, 20.0)
-			W.sb(Color("151311f4"), T.GOLD, 1, 4, Vector4.ZERO).draw(get_canvas_item(), tr_r)
+			W.sb(Color(T.BG_PANEL, 0.96), T.GOLD, 1, 4, Vector4.ZERO).draw(get_canvas_item(), tr_r)
 			draw_string(font, Vector2(tr_r.position.x + 8.0, tr_r.position.y + 14.5), shown_tip, HORIZONTAL_ALIGNMENT_LEFT, tw - 14.0, 12, T.TEXT)
 

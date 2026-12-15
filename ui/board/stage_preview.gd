@@ -53,7 +53,7 @@ func _draw() -> void:
 	var raid := kind == "RAZZIA"
 	var col: Color = (T.RAID_RED if raid else T.bar_color(bar_id)) if bar_id != "" else T.FRAME_MUTED
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("0d0b09e8")
+	sb.bg_color = Color(T.WALNUT_DEEP, 0.91)
 	sb.border_color = Color(col, 0.9 if bar_id != "" else 0.5)
 	sb.set_border_width_all(maxi(1, int(1.5 * u)))
 	sb.border_width_left = maxi(3, int(6.0 * u))              # the venue's colour as a spine, like the poster headers
@@ -96,7 +96,7 @@ func _draw() -> void:
 	var after := x0 + mf.get_string_size(mtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, mp).x + 8.0 * u
 	var tag := (T.t("★ 최고 판돈") if top else T.t("현재 판돈"))
 	if after + 40.0 * u < x0 + w:
-		_line(ui, Vector2(after, y3 - 3.0 * u), tag, small, x0 + w - after, Color("ffd27a") if top else T.TEXT_DIM)
+		_line(ui, Vector2(after, y3 - 3.0 * u), tag, small, x0 + w - after, T.GOLD if top else T.TEXT_DIM)
 	# 4) the rule, one line
 	var rule := T.t("도박꾼을 쫓아내고 판돈 차지 · 없으면 그대로") if raid else T.t("혼자면 전부 · 여럿이면 협상")
 	var y4 := minf(r.end.y - pad * 0.7, y3 + small + 10.0 * u)

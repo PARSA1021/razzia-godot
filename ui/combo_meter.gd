@@ -18,7 +18,7 @@ const Settings = preload("res://ui/settings.gd")
 const Audio = preload("res://ui/audio.gd")
 
 const TIERS := [
-	{"at": 1, "ko": "", "col": Color("e8c262")},
+	{"at": 1, "ko": "", "col": T.GOLD},
 	{"at": 2, "ko": "좋아!", "col": Color("f2c94c")},
 	{"at": 3, "ko": "뜨겁다!", "col": Color("ff9a3c")},
 	{"at": 4, "ko": "불붙었다!", "col": Color("ff5a3c")},
@@ -275,7 +275,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2(w * 0.5, h * 0.5), deg_to_rad(-2.0 * (k - 1.0) * 10.0), Vector2(k, k))
 	var r := Rect2(-w * 0.5, -h * 0.5, w, h)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("120c07f2")
+	sb.bg_color = Color(T.INK, 0.95)
 	sb.border_color = col
 	sb.set_border_width_all(maxi(2, int(2.5 * u)))
 	sb.set_corner_radius_all(int(10.0 * u))
@@ -293,13 +293,13 @@ func _draw() -> void:
 	var wf := T.font("ui", 800)
 	var wp := int(round(13.0 * u))
 	if word != "" and combo >= 2:
-		draw_string(wf, Vector2(tx, r.position.y + 10.0 * u + tp * 0.78), word, HORIZONTAL_ALIGNMENT_LEFT, r.end.x - tx - 8.0 * u, wp, Color("fff1d6"))
+		draw_string(wf, Vector2(tx, r.position.y + 10.0 * u + tp * 0.78), word, HORIZONTAL_ALIGNMENT_LEFT, r.end.x - tx - 8.0 * u, wp, T.IVORY)
 	# running total for the round
 	var mf := T.font("money", 800)
 	var mp := int(round(24.0 * u))
 	var money_txt := "+" + T.money(int(round(shown_total / 1000.0)) * 1000)
 	var my := r.position.y + 10.0 * u + tp + 6.0 * u + mp * 0.85
-	draw_string(mf, Vector2(x0, my), money_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, mp, Color("fff4d4"))
+	draw_string(mf, Vector2(x0, my), money_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, mp, T.IVORY)
 	# the money row is THIS round's take (the same figure the round result board shows)
 	var cap := T.t("이번 라운드")
 	var cp2 := int(round(11.0 * u))
@@ -311,7 +311,7 @@ func _draw() -> void:
 	var line := milestone if milestone != "" else last_label
 	if line != "":
 		var lp := int(round(13.0 * u))
-		draw_string(wf, Vector2(x0, r.end.y - 22.0 * u), line, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0 * u, lp, col.lightened(0.3) if milestone != "" else Color("d8c8a8"))
+		draw_string(wf, Vector2(x0, r.end.y - 22.0 * u), line, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0 * u, lp, col.lightened(0.3) if milestone != "" else T.TEXT_DIM)
 	# heat pips
 	var pips := 5
 	var pw := (w - 24.0 * u - 4.0 * u * float(pips - 1)) / float(pips)
@@ -326,7 +326,7 @@ func _draw() -> void:
 		var sw := wf.get_string_size(stxt, HORIZONTAL_ALIGNMENT_LEFT, -1, sp).x + 14.0 * u
 		var srect := Rect2(r.end.x - sw - 8.0 * u, r.position.y - 11.0 * u, sw, sp + 8.0 * u)
 		draw_rect(srect, Color("a3361b"))
-		draw_rect(srect, Color("ffd27a"), false, 1.0)
+		draw_rect(srect, T.GOLD, false, 1.0)
 		draw_string(wf, Vector2(srect.position.x, srect.position.y + sp + 1.0 * u), stxt, HORIZONTAL_ALIGNMENT_CENTER, srect.size.x, sp, Color.WHITE)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# tier-up shockwave
@@ -343,7 +343,7 @@ func _draw_slim(quiet: bool) -> void:
 	var r := Rect2(0, size.y - hs, w, hs)
 	var col := tier_color()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("120c07e6")
+	sb.bg_color = Color(T.INK, 0.90)
 	sb.border_color = Color(col, 0.75 if quiet else 1.0)
 	sb.set_border_width_all(maxi(1, int(2.0 * u)))
 	sb.set_corner_radius_all(int(9.0 * u))
@@ -362,14 +362,14 @@ func _draw_slim(quiet: bool) -> void:
 		var mf := T.font("money", 800)
 		var mp := int(round(17.0 * u))
 		var money_txt := "+" + T.money(int(round(shown_total / 1000.0)) * 1000)
-		draw_string(mf, Vector2(tx, ty), money_txt, HORIZONTAL_ALIGNMENT_LEFT, r.end.x - tx - 8.0 * u, mp, Color("fff4d4"))
+		draw_string(mf, Vector2(tx, ty), money_txt, HORIZONTAL_ALIGNMENT_LEFT, r.end.x - tx - 8.0 * u, mp, T.IVORY)
 	elif right_txt != "":
 		var rw := wf.get_string_size(right_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, wp).x
 		while wp > int(T.MIN_SCREEN_PX) and tx + rw > r.end.x - 8.0 * u:
 			wp -= 1
 			rw = wf.get_string_size(right_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, wp).x
 		if tx + rw <= r.end.x - 8.0 * u:
-			draw_string(wf, Vector2(r.end.x - 8.0 * u - rw, ty - 1.0 * u), right_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, wp, Color("ffd27a") if streak >= 2 else Color("fff1d6"))
+			draw_string(wf, Vector2(r.end.x - 8.0 * u - rw, ty - 1.0 * u), right_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, wp, T.GOLD if streak >= 2 else T.IVORY)
 	var pips := 5
 	var pw := (w - 24.0 * u - 4.0 * u * float(pips - 1)) / float(pips)
 	for i in range(pips):
@@ -386,8 +386,8 @@ func _draw_broken() -> void:
 	draw_set_transform(Vector2(w * 0.5, h * 0.5) + jitter, deg_to_rad(3.0), Vector2(k, k))
 	var r := Rect2(-w * 0.5, -h * 0.5, w, h)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("141212f2")
-	sb.border_color = Color("6d6a66")
+	sb.bg_color = Color(T.INK, 0.95)
+	sb.border_color = T.WARM_GRAY
 	sb.set_border_width_all(maxi(2, int(2.0 * u)))
 	sb.set_corner_radius_all(int(10.0 * u))
 	sb.draw(get_canvas_item(), r)
@@ -396,9 +396,9 @@ func _draw_broken() -> void:
 	var title := "COMBO ×%d" % _broken_from
 	var x0 := r.position.x + 12.0 * u
 	var y0 := r.position.y + 10.0 * u + tp * 0.82
-	draw_string(tf, Vector2(x0, y0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, tp, Color("8d8780"))
+	draw_string(tf, Vector2(x0, y0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, tp, T.WARM_GRAY)
 	var tw := tf.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, tp).x
-	draw_line(Vector2(x0 - 2.0 * u, y0 - tp * 0.3), Vector2(x0 + tw + 2.0 * u, y0 - tp * 0.3), Color("e0524a"), maxf(2.0, 3.0 * u))
+	draw_line(Vector2(x0 - 2.0 * u, y0 - tp * 0.3), Vector2(x0 + tw + 2.0 * u, y0 - tp * 0.3), T.DANGER, maxf(2.0, 3.0 * u))
 	var bf := T.font("ui", 800)
 	var bp := int(round(20.0 * u))
 	draw_string(bf, Vector2(x0, y0 + bp + 8.0 * u), T.t("콤보 끊김"), HORIZONTAL_ALIGNMENT_LEFT, -1, bp, Color("ff7a70"))

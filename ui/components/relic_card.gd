@@ -21,7 +21,7 @@ static func make_summary_card(rdef: Dictionary, triggers: int, earned: int, u: f
 func setup_summary(rdef: Dictionary, triggers: int, earned: int, u: float) -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var rarity := str(rdef.get("rarity", "COMMON"))
-	add_theme_stylebox_override("panel", W.sb(Color("161412"), T.FRAME_MUTED, 1, 6, Vector4(12, 10, 12, 10)))
+	add_theme_stylebox_override("panel", W.sb(T.BG_PANEL, T.FRAME_MUTED, 1, 6, Vector4(12, 10, 12, 10)))
 
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", int(round(6.0 * u)))

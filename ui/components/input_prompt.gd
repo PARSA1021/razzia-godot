@@ -65,7 +65,7 @@ static func bind_button(btn: Button, base_text: String, p_action: String) -> voi
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_theme_stylebox_override("panel", W.sb(Color("191714e6"), T.FRAME_MUTED, 1, 4, Vector4(6, 2, 7, 2)))
+	add_theme_stylebox_override("panel", W.sb(Color(T.BG_PANEL, 0.90), T.FRAME_MUTED, 1, 4, Vector4(6, 2, 7, 2)))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 5)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -104,9 +104,9 @@ func plain_text() -> String:
 ## ------------------------------------------------------------------------------------------------ the drawn button
 
 class ButtonGlyph extends Control:
-	const GOLD := Color("d9b25a")
-	const INK := Color("17130e")
-	const CREAM := Color("efe3c4")
+	const GOLD := T.GOLD
+	const INK := T.BG_PANEL
+	const CREAM := T.IVORY
 	var parts: Array = []
 	var px := 12
 

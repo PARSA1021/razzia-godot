@@ -59,7 +59,7 @@ class _CounterRotatedDieCorner extends Control:
 		if is_raid:
 			W2.draw_die_pips(self, r, die_val, Color("ffffff"), T2.RAID_RED, Color("140709"), k, 2.3)
 		else:
-			W2.draw_die_pips(self, r, die_val, Color("ffffff"), Color("181512"), Color("0e0c0a"), k, 2.0)
+			W2.draw_die_pips(self, r, die_val, T2.IVORY, Color("181512"), Color("0e0c0a"), k, 2.0)
 
 
 func _init() -> void:

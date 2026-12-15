@@ -33,7 +33,7 @@ func _draw() -> void:
 		g.draw(get_canvas_item(), Rect2(0, 0, w, h))
 	var sb := StyleBoxFlat.new()
 	sb.anti_aliasing = true
-	sb.bg_color = Color("1c2a1d")
+	sb.bg_color = T.EMERALD_DEEP
 	sb.border_color = T.GOLD
 	sb.set_border_width_all(maxi(2, int(3.0 * k)))
 	sb.set_corner_radius_all(int(9.0 * k))
@@ -49,7 +49,7 @@ func _draw() -> void:
 	var s2 := int(round(maxf(10.0, 11.0 * k)))
 	var cap := T.t(caption)
 	T.note_text(self, s2, cap)
-	draw_string(f2, Vector2(0, h * 0.20 + s2 * 0.4), cap, HORIZONTAL_ALIGNMENT_CENTER, w, s2, Color("d9caa6"))
+	draw_string(f2, Vector2(0, h * 0.20 + s2 * 0.4), cap, HORIZONTAL_ALIGNMENT_CENTER, w, s2, T.TEXT_DIM)
 	var txt := T.money(amount)
 	var f1 := T.font("money", 800)
 	var s1 := int(round(30.0 * k))

@@ -35,8 +35,8 @@ func _draw() -> void:
 	if w < 30.0 or h < 30.0:
 		return
 	# Luxury casino-felt gradient backdrop inside the mini duel table
-	var top := Color("123222")
-	var bot := Color("07150e")
+	var top := T.EMERALD_DEEP
+	var bot := T.BG_PANEL
 	draw_polygon(
 		PackedVector2Array([Vector2(3, 3), Vector2(w - 3, 3), Vector2(w - 3, h - 3), Vector2(3, h - 3)]),
 		PackedColorArray([top, top, bot, bot])
@@ -56,7 +56,7 @@ func setup(duel_ev: Dictionary, names: Dictionary, u: float) -> void:
 	_bar_col = T.bar_color(bar_id)
 
 	custom_minimum_size = Vector2(280.0 * u, 124.0 * u)
-	var sb := W.sb(Color("0a1e15f5"), T.GOLD, 2, 12, Vector4(12, 10, 12, 10))
+	var sb := W.sb(Color(T.EMERALD_DEEP, 0.96), T.GOLD, 2, 12, Vector4(12, 10, 12, 10))
 	sb.shadow_color = Color(0, 0, 0, 0.72)
 	sb.shadow_size = 14
 	add_theme_stylebox_override("panel", sb)
@@ -81,7 +81,7 @@ func setup(duel_ev: Dictionary, names: Dictionary, u: float) -> void:
 		hb_top.add_child(ic)
 
 	var bar_name: String = T.bar_name(bar_id)
-	_head_lbl = W.label("%s · %s" % [bar_name, tr("결투")], int(round(13.0 * u)), Color("fff5dc"), "title", HORIZONTAL_ALIGNMENT_LEFT, 800)
+	_head_lbl = W.label("%s · %s" % [bar_name, tr("결투")], int(round(13.0 * u)), T.TEXT, "title", HORIZONTAL_ALIGNMENT_LEFT, 800)
 	_head_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_head_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hb_top.add_child(_head_lbl)
@@ -89,7 +89,7 @@ func setup(duel_ev: Dictionary, names: Dictionary, u: float) -> void:
 	var prize: int = int(duel_ev.get("prize", 0))
 	var prize_pill := PanelContainer.new()
 	prize_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	prize_pill.add_theme_stylebox_override("panel", W.sb(Color("161007e6"), Color(T.GOLD, 0.7), 1, 8, Vector4(8, 1, 8, 1)))
+	prize_pill.add_theme_stylebox_override("panel", W.sb(Color(T.BG_PANEL, 0.90), Color(T.GOLD, 0.7), 1, 8, Vector4(8, 1, 8, 1)))
 	_prize_lbl = W.label(T.money(prize), int(round(13.0 * u)), T.GOLD, "money", HORIZONTAL_ALIGNMENT_RIGHT, 800)
 	_prize_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prize_pill.add_child(_prize_lbl)
@@ -113,15 +113,15 @@ func setup(duel_ev: Dictionary, names: Dictionary, u: float) -> void:
 		var card := PanelContainer.new()
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var csb := W.sb(Color("1a0e10c8") if is_ch else Color("0c1620c8"), Color(accent, 0.52), 1, 8, Vector4(6, 4, 6, 4))
+		var csb := W.sb(Color(T.INK, 0.78) if is_ch else Color(T.BG_DEEP, 0.78), Color(accent, 0.52), 1, 8, Vector4(6, 4, 6, 4))
 		csb.border_width_top = 2
 		card.add_theme_stylebox_override("panel", csb)
 		var fv := VBoxContainer.new()
 		fv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		fv.add_theme_constant_override("separation", int(1 * u))
-		var nm_l := W.label(str(_names.get(pid, pid)), int(round(12.5 * u)), Color("fff5dc"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+		var nm_l := W.label(str(_names.get(pid, pid)), int(round(12.5 * u)), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
 		nm_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var calc_l := W.label("%d + ?" % sym, int(round(12.5 * u)), Color("d4c7ae"), "money", HORIZONTAL_ALIGNMENT_CENTER, 700)
+		var calc_l := W.label("%d + ?" % sym, int(round(12.5 * u)), T.TEXT_DIM, "money", HORIZONTAL_ALIGNMENT_CENTER, 700)
 		calc_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		fv.add_child(nm_l)
 		fv.add_child(calc_l)
@@ -138,8 +138,8 @@ func setup(duel_ev: Dictionary, names: Dictionary, u: float) -> void:
 	var vs_pill := PanelContainer.new()
 	vs_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vs_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	vs_pill.add_theme_stylebox_override("panel", W.sb(Color("180c0cf0"), Color(T.GOLD, 0.72), 1, 10, Vector4(5, 2, 5, 2)))
-	var vs_lbl := W.label("VS", int(round(11.0 * u)), Color("ff6252"), "stamp", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	vs_pill.add_theme_stylebox_override("panel", W.sb(Color(T.INK, 0.94), Color(T.GOLD, 0.72), 1, 10, Vector4(5, 2, 5, 2)))
+	var vs_lbl := W.label("VS", int(round(11.0 * u)), T.DANGER, "stamp", HORIZONTAL_ALIGNMENT_CENTER, 800)
 	vs_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vs_pill.add_child(vs_lbl)
 	hb_vs.add_child(vs_pill)
@@ -153,8 +153,8 @@ func setup(duel_ev: Dictionary, names: Dictionary, u: float) -> void:
 	# 3. Recessed Status Strip
 	_status_pill = PanelContainer.new()
 	_status_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_status_pill.add_theme_stylebox_override("panel", W.sb(Color("08120dd8"), Color(T.BRASS, 0.35), 1, 8, Vector4(8, 2, 8, 2)))
-	_status_lbl = W.label(tr("주사위 굴리는 중…"), int(round(11.5 * u)), Color("d8ccb4"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	_status_pill.add_theme_stylebox_override("panel", W.sb(Color(T.BG_DEEP, 0.85), Color(T.BRASS, 0.35), 1, 8, Vector4(8, 2, 8, 2)))
+	_status_lbl = W.label(tr("주사위 굴리는 중…"), int(round(11.5 * u)), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
 	_status_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_status_lbl.pivot_offset = Vector2(110.0 * u, 8.0 * u)
 	_status_pill.add_child(_status_lbl)
@@ -196,8 +196,8 @@ func set_rolls(roll_ev: Dictionary) -> void:
 
 	_a_calc_lbl.text = "%d + %d = %d" % [sym_a, roll_a, tot_a]
 	_b_calc_lbl.text = "%d + %d = %d" % [sym_b, roll_b, tot_b]
-	_a_calc_lbl.add_theme_color_override("font_color", Color("fff6e2"))
-	_b_calc_lbl.add_theme_color_override("font_color", Color("fff6e2"))
+	_a_calc_lbl.add_theme_color_override("font_color", T.TEXT)
+	_b_calc_lbl.add_theme_color_override("font_color", T.TEXT)
 	_status_lbl.text = tr("점수 계산 중…")
 
 
@@ -219,8 +219,8 @@ func resolve(finish_ev: Dictionary) -> void:
 	var tie := bool(finish_ev.get("tie", false))
 	var win_name: String = str(_names.get(winner_id, winner_id))
 
-	var win_sb := W.sb(Color("2b2009ee"), T.GOLD, 2, 8, Vector4(6, 4, 6, 4))
-	var lose_sb := W.sb(Color("0a0d0cc8"), Color(T.BRASS, 0.22), 1, 8, Vector4(6, 4, 6, 4))
+	var win_sb := W.sb(Color(T.WALNUT_HI, 0.93), T.GOLD, 2, 8, Vector4(6, 4, 6, 4))
+	var lose_sb := W.sb(Color(T.BG_DEEP, 0.78), Color(T.BRASS, 0.22), 1, 8, Vector4(6, 4, 6, 4))
 	if is_a_win:
 		_a_card.add_theme_stylebox_override("panel", win_sb)
 		_b_card.add_theme_stylebox_override("panel", lose_sb)

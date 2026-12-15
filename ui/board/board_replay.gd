@@ -345,7 +345,7 @@ func _play_event(ev: Dictionary) -> void:
 			if _is_me(r_pid) and r_amt >= 1000 and not paired and chips.has(r_pid) and is_instance_valid(chips[r_pid]):
 				var mc: Control = chips[r_pid]
 				var moff := Vector2(mc.size.x + 56.0 * u, mc.size.y * 0.25) if landscape else Vector2(mc.size.x * 0.5, -14.0 * u)
-				_float_text("+" + T.money(r_amt), mc.get_global_transform_with_canvas() * moff, Color("ffe28a"), 0.96)
+				_float_text("+" + T.money(r_amt), mc.get_global_transform_with_canvas() * moff, T.GOLD, 0.96)
 				_pop(mc)
 			# Note: ASSET_LIQUIDATION already emits MONEY_AWARDED — do NOT double-add to disp["money"]!
 			if r_det == "ASSET_LIQUIDATION" and _is_me(r_pid) and r_amt > 0:
@@ -626,7 +626,7 @@ func _bark(pid: String, situation: String, seed_n: int, bar_id: String = "") -> 
 	var b := BarkBubble.new()
 	b.speaker = _nm(pid)
 	b.text = line
-	b.accent = Color("c0392b") if situation.begins_with("lose") else T.GOLD
+	b.accent = T.RAID_RED if situation.begins_with("lose") else T.GOLD
 	b.life = maxf(1.4, Settings.dur(2.6))
 	b.tail = "left" if on_rail else ("up" if bv != null else "none")
 	b.z_index = 60
@@ -714,13 +714,13 @@ func _stamp_bar(ev: Dictionary) -> void:
 		"RAZZIA_SOLE_CLAIMANT":
 			bv.stamp(tr("단속 성공"), "%s · %s" % [_nm(str(ev["winnerId"])), money], Color("6fa8ff"), d)
 		"RAZZIA_NO_ZOCKER":
-			bv.stamp(tr("단속 허탕"), tr("판돈 %s 유지") % money, Color("9a948a"), d)
+			bv.stamp(tr("단속 허탕"), tr("판돈 %s 유지") % money, T.WARM_GRAY, d)
 		"ZOCKER", "RAZZIA":
 			if str(ev.get("outcome", "")) == "DEAL":
 				bv.stamp(tr("합의"), money, T.OK, d)
 			else:
 				var w: String = str(_duel_winner.get(id, ""))
-				bv.stamp(tr("결투 승리"), (_nm(w) if w != "" else money), Color("e0524a"), d)
+				bv.stamp(tr("결투 승리"), (_nm(w) if w != "" else money), T.DANGER, d)
 
 
 func _ev_bar_resolved(ev: Dictionary) -> void:
@@ -944,7 +944,7 @@ func _spawn_chip_cascade(from_global: Vector2, to_global: Vector2, count: int) -
 		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var d := 14.0 * u
 		chip.size = Vector2(d, d)
-		chip.add_theme_stylebox_override("panel", W.sb(T.GOLD if i % 2 == 0 else Color("ffe6a0"), Color("5a3b08"), 2, int(d * 0.5), Vector4.ZERO))
+		chip.add_theme_stylebox_override("panel", W.sb(T.GOLD if i % 2 == 0 else T.GOLD_LIGHT, Color("5a3b08"), 2, int(d * 0.5), Vector4.ZERO))
 		var jitter := Vector2(randf_range(-24.0, 24.0) * u, randf_range(-16.0, 16.0) * u)
 		var start := p0 + jitter - chip.size * 0.5
 		var end := p2 - chip.size * 0.5

@@ -193,7 +193,7 @@ func configure(title_txt: String, subtitle_txt: String = "", u: float = 1.0) -> 
 	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_label.add_theme_font_override("font", T.font("display", 800))
 	title_label.add_theme_font_size_override("font_size", title_px)
-	title_label.add_theme_color_override("font_color", Color("1a120a") if cream_newspaper_style else T.GOLD)
+	title_label.add_theme_color_override("font_color", T.WALNUT if cream_newspaper_style else T.GOLD)
 	subtitle_label.visible = subtitle_txt != ""
 	subtitle_label.text = KoreanWrap.wrap_text(subtitle_txt)
 	subtitle_label.add_theme_font_override("font", T.font("ui", 600))
@@ -227,7 +227,7 @@ func refresh_layout() -> void:
 func _apply_panel_style() -> void:
 	if not is_node_ready():
 		return
-	var sep_col := Color("1f170e") if cream_newspaper_style else T.FRAME_MUTED
+	var sep_col := T.BG_PANEL_2 if cream_newspaper_style else T.FRAME_MUTED
 	var sep_sb := StyleBoxLine.new()
 	sep_sb.color = Color(sep_col, 0.55)
 	sep_sb.thickness = 1
@@ -236,8 +236,8 @@ func _apply_panel_style() -> void:
 
 	if cream_newspaper_style:
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("efe6ccfa")
-		sb.border_color = Color("1f170e")
+		sb.bg_color = Color(T.IVORY, 0.98)
+		sb.border_color = T.BG_PANEL_2
 		sb.set_border_width_all(3)
 		sb.set_corner_radius_all(6)
 		sb.content_margin_left = 24
@@ -248,18 +248,39 @@ func _apply_panel_style() -> void:
 		sb.shadow_size = 18
 		panel.add_theme_stylebox_override("panel", sb)
 	else:
+		# v33: the room's material — walnut with a brass rim and a fine inner rule, Art Deco corners (drawn below)
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("12100ef8")
-		sb.border_color = T.FRAME_MUTED
+		sb.bg_color = Color(T.WALNUT, 0.98)
+		sb.border_color = Color(T.BRASS, 0.85)
 		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(8)
-		sb.content_margin_left = 22
-		sb.content_margin_right = 22
-		sb.content_margin_top = 16
+		sb.set_corner_radius_all(10)
+		sb.content_margin_left = 24
+		sb.content_margin_right = 24
+		sb.content_margin_top = 18
 		sb.content_margin_bottom = 16
-		sb.shadow_color = Color(0, 0, 0, 0.72)
-		sb.shadow_size = 18
+		sb.shadow_color = Color(0, 0, 0, 0.75)
+		sb.shadow_size = 22
+		sb.anti_aliasing = true
 		panel.add_theme_stylebox_override("panel", sb)
+		sep_sb.color = Color(T.BRASS, 0.35)
+		if not panel.draw.is_connected(_draw_frame):
+			panel.draw.connect(_draw_frame)
+		panel.queue_redraw()
+
+
+## v33: a fine inner rule and stepped Art Deco corners on the walnut frame (the same corners as the duel stage).
+func _draw_frame() -> void:
+	if cream_newspaper_style or panel == null:
+		return
+	var sz := panel.size
+	if sz.x < 80.0 or sz.y < 60.0:
+		return
+	# a soft lamp-light from the top: the frame is a lit object in a dark room
+	var top := Color(T.GOLD, 0.05)
+	panel.draw_polygon(PackedVector2Array([Vector2(2, 2), Vector2(sz.x - 2, 2), Vector2(sz.x - 2, minf(140.0, sz.y * 0.35)), Vector2(2, minf(140.0, sz.y * 0.35))]),
+		PackedColorArray([top, top, Color(T.GOLD, 0.0), Color(T.GOLD, 0.0)]))
+	panel.draw_rect(Rect2(7, 7, sz.x - 14, sz.y - 14), Color(T.GOLD, 0.16), false, 1.0)
+	W.draw_deco_corners(panel, sz, Color(T.BRASS, 0.8), 18.0, 9.0, true, 1.6)
 
 
 func _safe_insets() -> Vector4:

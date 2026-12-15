@@ -193,13 +193,13 @@ class ExtraTag extends Control:
 			sb.set_border_width_all(2)
 		else:
 			sb.bg_color = T2.GOLD
-			sb.border_color = Color("fff4d8")
+			sb.border_color = T.IVORY
 			sb.set_border_width_all(1)
 			sb.shadow_color = Color(0, 0, 0, 0.55)
 			sb.shadow_size = int(5.0 * k)
 		sb.draw(get_canvas_item(), plate)
-		var c1: Color = T2.GOLD if (preview or intel) else Color("1a120e")
-		var c2: Color = Color("e9dcc0") if (preview or intel) else Color("3a2a14")
+		var c1: Color = T2.GOLD if (preview or intel) else T.WALNUT
+		var c2: Color = T.IVORY if (preview or intel) else T.WALNUT_HI
 		T2.note_text(self, s1, line1)
 		T2.note_text(self, s2, line2)
 		draw_string(f1, Vector2(plate.position.x, plate.position.y + 4.0 + s1 * 0.95), line1, HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, s1, c1)
@@ -386,7 +386,7 @@ func _draw() -> void:
 		_draw_row_mode()
 	if focused:
 		var fh := venue_h if mode == "card" else size.y
-		_sb(Color(0, 0, 0, 0), Color("fff4d6"), 3.0, 12.0).draw(get_canvas_item(), Rect2(-7, -7, size.x + 14, fh + 14))
+		_sb(Color(0, 0, 0, 0), T.IVORY, 3.0, 12.0).draw(get_canvas_item(), Rect2(-7, -7, size.x + 14, fh + 14))
 
 
 func _frame_color() -> Color:
@@ -419,7 +419,7 @@ func _active_status_items() -> Array:
 		items.append({
 			"priority": -1,
 			"text": "+%s → %s" % [T.money(preview_extra), T.money(money + preview_extra)],
-			"bg": Color("211b0d"),
+			"bg": T.BG_PANEL_2,
 			"fg": T.GOLD,
 			"border": T.GOLD,
 		})
@@ -429,15 +429,15 @@ func _active_status_items() -> Array:
 			"priority": 0,
 			"text": b_lbl,
 			"icon": T.system_icon("status_boss"),
-			"bg": Color("4a1014"),
-			"fg": Color("ffe6b8"),
+			"bg": T.BURGUNDY,
+			"fg": T.GOLD_LIGHT,
 			"border": T.RAID_RED.lightened(0.22),
 		})
 	if intel_target != "":
 		items.append({
 			"priority": 1,
 			"text": T.t("정보: %s") % intel_target,
-			"bg": Color("181a1f"),
+			"bg": T.FRAME_DARK,
 			"fg": T.TEXT,
 			"border": T.FRAME_MUTED,
 		})
@@ -446,7 +446,7 @@ func _active_status_items() -> Array:
 		items.append({
 			"priority": 2,
 			"text": "+%s%s" % [T.money(extra_amount), who],
-			"bg": Color("2a210f"),
+			"bg": T.WALNUT_HI,
 			"fg": T.GOLD,
 			"border": Color(T.GOLD, 0.85),
 		})
@@ -454,7 +454,7 @@ func _active_status_items() -> Array:
 		items.append({
 			"priority": 3,
 			"text": tr("★ 최고 판돈"),
-			"bg": Color("1f190d"),
+			"bg": T.BG_PANEL_2,
 			"fg": T.GOLD,
 			"border": Color(T.GOLD, 0.72),
 		})
@@ -480,11 +480,11 @@ func _draw_card_mode() -> void:
 
 	# 3. Card base: Muted dark neutral frame by default; gold strictly when highlighted/interactive-active
 	var frame_col: Color = T.GOLD.lerp(Color.WHITE, flash * 0.4) if active_emph else T.FRAME_MUTED
-	_sb(Color("121110"), frame_col, maxf(1.8, 2.2 * k), 7.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, vh))
+	_sb(T.INK, frame_col, maxf(1.8, 2.2 * k), 7.0 * k).draw(get_canvas_item(), Rect2(0, 0, w, vh))
 
 	# 4. Fixed Slot 1 — Header (Venue 24px monochrome icon + Venue Name + CVD-safe accent rail)
 	var header_rect := Rect2(4.0 * k, 4.0 * k, w - 8.0 * k, 27.0 * k)
-	draw_rect(header_rect, Color("161412"))
+	draw_rect(header_rect, T.BG_PANEL)
 	draw_rect(Rect2(header_rect.position.x, header_rect.position.y, header_rect.size.x, 3.5 * k), col)
 	draw_line(Vector2(header_rect.position.x, header_rect.end.y), Vector2(header_rect.end.x, header_rect.end.y), T.FRAME_MUTED, maxf(1.0, k))
 
@@ -503,7 +503,7 @@ func _draw_card_mode() -> void:
 		draw_texture_rect(v_icon, Rect2(gx, hy - ico_sz * 0.5, ico_sz, ico_sz), false, col.lightened(0.22))
 		gx += ico_sz + 6.0 * k
 	T.note_text(self, hs, title)
-	draw_string(tf, Vector2(gx, hy + hs * 0.36), title, HORIZONTAL_ALIGNMENT_LEFT, -1, hs, Color("fff7e6"))
+	draw_string(tf, Vector2(gx, hy + hs * 0.36), title, HORIZONTAL_ALIGNMENT_LEFT, -1, hs, T.TEXT)
 
 	# 5. Fixed Slot 2 — Unified Status Ribbon right beneath header (priority-sorted, max 2 badges; never floating on art!)
 	var cur_y := header_rect.end.y + 2.0 * k
@@ -542,7 +542,7 @@ func _draw_card_mode() -> void:
 		T.draw_cover(self, poster, art, 0.36)
 	else:
 		var top_c := Color(col, 0.55).darkened(0.45)
-		var bot_c := Color("0a0705")
+		var bot_c := T.BG_DEEP
 		draw_polygon(PackedVector2Array([art.position, Vector2(art.end.x, art.position.y), art.end, Vector2(art.position.x, art.end.y)]),
 			PackedColorArray([top_c, top_c, bot_c, bot_c]))
 		_draw_icon(art.get_center(), minf(art.size.x, art.size.y) * 0.30, col)
@@ -555,7 +555,7 @@ func _draw_card_mode() -> void:
 		var max_icons := mini(minis.size(), 6)
 		var strip_w := float(max_icons - 1) * step + chip_sz + 8.0 * k
 		var strip_r := Rect2(art.position.x + 4.0 * k, art.position.y + 4.0 * k, strip_w, chip_sz + 6.0 * k)
-		_sb(Color("0e0d0ce6"), T.FRAME_MUTED, 1.0, 3.0 * k).draw(get_canvas_item(), strip_r)
+		_sb(Color(T.WALNUT_DEEP, 0.90), T.FRAME_MUTED, 1.0, 3.0 * k).draw(get_canvas_item(), strip_r)
 		for i in range(max_icons):
 			var mv = minis[i]
 			var is_rz: bool = mv != null and is_instance_valid(mv) and mv.has_method("is_razzia") and mv.is_razzia()
@@ -565,7 +565,7 @@ func _draw_card_mode() -> void:
 				draw_texture_rect(ic, Rect2(strip_r.position.x + 4.0 * k + float(i) * step, strip_r.position.y + 3.0 * k, chip_sz, chip_sz), false, ic_col)
 
 	# 7. Fixed Slot 4 — Bottom Info Bar: Large Serif Lining-Figure Amount + Meaningful Players-Bet Icon & Count (NO decorative coins!)
-	_sb(Color("0e0d0c"), T.GOLD if active_emph else T.FRAME_MUTED, maxf(1.0, 1.2 * k), 4.0 * k).draw(get_canvas_item(), bot_rect)
+	_sb(T.WALNUT_DEEP, T.GOLD if active_emph else T.FRAME_MUTED, maxf(1.0, 1.2 * k), 4.0 * k).draw(get_canvas_item(), bot_rect)
 	draw_line(Vector2(bot_rect.position.x + 2.0 * k, bot_rect.position.y + 1.0), Vector2(bot_rect.end.x - 2.0 * k, bot_rect.position.y + 1.0), Color(col, 0.72), maxf(1.2, 1.8 * k))
 
 	# Players committed badge on the right (person silhouette + tabular count >= 12px)
@@ -579,7 +579,7 @@ func _draw_card_mode() -> void:
 	var p_bw := p_ico_sz + 4.0 * k + p_tw + 10.0 * k
 	var p_bh := 24.0 * k
 	var p_rect := Rect2(bot_rect.end.x - p_bw - 5.0 * k, bot_rect.position.y + (bot_rect.size.y - p_bh) * 0.5, p_bw, p_bh)
-	var p_bg := Color("241e12") if committed_cnt > 0 else Color("171615")
+	var p_bg := T.WALNUT_HI if committed_cnt > 0 else T.BG_PANEL
 	var p_bd := Color(T.GOLD, 0.7) if committed_cnt > 0 else T.FRAME_MUTED
 	_sb(p_bg, p_bd, 1.0, 4.0 * k).draw(get_canvas_item(), p_rect)
 	if p_ico != null:
@@ -595,7 +595,7 @@ func _draw_card_mode() -> void:
 	var ms := int(round(maxf(18.0, 24.0 * k)))
 	while ms > int(T.MIN_SCREEN_PX) and mf.get_string_size(money_str, HORIZONTAL_ALIGNMENT_LEFT, -1, ms).x > amt_avail:
 		ms -= 1
-	var amt_col := (T.GOLD if (active_emph or is_hot) else Color("f7f1e1")).lerp(Color.WHITE, flash * 0.6)
+	var amt_col := (T.GOLD if (active_emph or is_hot) else T.TEXT).lerp(Color.WHITE, flash * 0.6)
 	T.note_text(self, ms, money_str)
 	draw_string(mf, Vector2(bot_rect.position.x + 7.0 * k, bot_rect.position.y + bot_rect.size.y * 0.5 + ms * 0.35), money_str, HORIZONTAL_ALIGNMENT_LEFT, amt_avail, ms, amt_col)
 
@@ -623,13 +623,13 @@ func _draw_money_badge(center: Vector2, k: float, centered: bool) -> void:
 	var icon_tex: Texture2D = T.money_clip_icon()
 	var icon_rect := Rect2(bx + pad_x, center.y - icon_h * 0.5, icon_w, icon_h)
 	if icon_tex != null:
-		draw_texture_rect(icon_tex, icon_rect, false, Color("58d68d"))
+		draw_texture_rect(icon_tex, icon_rect, false, T.OK)
 	else:
-		draw_rect(icon_rect, Color("58d68d"), false, 1.0)
+		draw_rect(icon_rect, T.OK, false, 1.0)
 
 	# Count text
 	var text_pos := Vector2(bx + pad_x + icon_w + gap, center.y + us * 0.38)
-	draw_string(uf, text_pos, count_str, HORIZONTAL_ALIGNMENT_LEFT, -1, int(us), Color("e8f8f5"))
+	draw_string(uf, text_pos, count_str, HORIZONTAL_ALIGNMENT_LEFT, -1, int(us), T.TEXT)
 
 
 func _draw_row_mode() -> void:
@@ -640,7 +640,7 @@ func _draw_row_mode() -> void:
 	if highlight or flash > 0.0 or (clickable and hovering):
 		_sb(Color(0, 0, 0, 0), Color(col, 0.40 + 0.35 * flash), 5.0, 13.0).draw(get_canvas_item(), Rect2(-4, -4, w + 8, h + 8))
 		_sb(Color(0, 0, 0, 0), Color(T.GOLD, 0.85), 2.0, 10.0).draw(get_canvas_item(), Rect2(-2, -2, w + 4, h + 4))
-	_sb(Color("14100b"), _frame_color(), 2.0, 9.0).draw(get_canvas_item(), Rect2(0, 0, w, h))
+	_sb(T.BG_PANEL, _frame_color(), 2.0, 9.0).draw(get_canvas_item(), Rect2(0, 0, w, h))
 	_sb(col, Color(col.lightened(0.3), 0.7), 1.0, 7.0).draw(get_canvas_item(), Rect2(4, 4, 9, h - 8))
 	# icon plate
 	var plate := Rect2(20, 8, h - 16, h - 16)
@@ -649,7 +649,7 @@ func _draw_row_mode() -> void:
 		T.draw_cover(self, poster_r, plate, 0.4)
 	else:
 		draw_polygon(PackedVector2Array([plate.position, Vector2(plate.end.x, plate.position.y), plate.end, Vector2(plate.position.x, plate.end.y)]),
-			PackedColorArray([Color(col, 0.55).darkened(0.4), Color(col, 0.55).darkened(0.4), Color("0a0705"), Color("0a0705")]))
+			PackedColorArray([Color(col, 0.55).darkened(0.4), Color(col, 0.55).darkened(0.4), T.BG_DEEP, T.BG_DEEP]))
 		_draw_icon(plate.get_center(), plate.size.x * 0.32, col)
 	draw_rect(plate, Color(T.BRASS, 0.9), false, 1.4)
 	var x0 := plate.end.x + 14.0
@@ -679,7 +679,7 @@ func _draw_icon(c: Vector2, u: float, col: Color) -> void:
 			draw_colored_polygon(PackedVector2Array([c + Vector2(-u * 0.12, -u), c + Vector2(u * 0.12, -u), c + Vector2(u * 0.95, u * 0.85), c + Vector2(-u * 0.95, u * 0.85)]), Color(1, 0.93, 0.7, 0.22))
 			draw_circle(c + Vector2(0, -u), u * 0.2, lt)
 			draw_line(c + Vector2(-u, u * 0.9), c + Vector2(u, u * 0.9), lt, line * 1.3)
-			draw_circle(c + Vector2(0, u * 0.35), u * 0.17, Color("0a0705"))
+			draw_circle(c + Vector2(0, u * 0.35), u * 0.17, T.BG_DEEP)
 		"HAVANA_BAR":    # palm tree
 			draw_line(c + Vector2(-u * 0.1, u), c + Vector2(u * 0.1, -u * 0.3), lt, line * 1.4)
 			for a in [-2.6, -2.0, -1.2, -0.5, 0.2]:
@@ -793,5 +793,5 @@ class OutcomeStamp extends Control:
 			var ssz := int(h * 0.22)
 			while ssz > 8 and sf.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, ssz).x > inset.size.x - 6.0:
 				ssz -= 1
-			draw_string(sf, Vector2(r.position.x, h * 0.30), sub, HORIZONTAL_ALIGNMENT_CENTER, w, ssz, Color("efe4cc"))
+			draw_string(sf, Vector2(r.position.x, h * 0.30), sub, HORIZONTAL_ALIGNMENT_CENTER, w, ssz, T.IVORY)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

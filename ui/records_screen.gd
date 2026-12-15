@@ -165,7 +165,7 @@ func _stat_card(label: String, value: String, lead: bool = false, icon_name: Str
 	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.add_theme_stylebox_override("panel", W.sb(
-		Color("1f1911") if lead else Color("161310"),
+		T.BG_PANEL_2 if lead else T.BG_PANEL,
 		Color(T.GOLD, 0.72) if lead else T.FRAME_MUTED,
 		1, 8, Vector4(14, 10, 14, 10)))
 	var vb := VBoxContainer.new()
@@ -210,7 +210,7 @@ func _progress_bar(pct: float, fill_col: Color) -> ProgressBar:
 	pb.show_percentage = false
 	pb.custom_minimum_size = Vector2(0, 10)
 	pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pb.add_theme_stylebox_override("background", W.sb(Color("0e0c0a"), Color(T.FRAME_MUTED, 0.6), 1, 5, Vector4.ZERO))
+	pb.add_theme_stylebox_override("background", W.sb(T.WALNUT_DEEP, Color(T.FRAME_MUTED, 0.6), 1, 5, Vector4.ZERO))
 	pb.add_theme_stylebox_override("fill", W.sb(fill_col, Color(0, 0, 0, 0), 0, 5, Vector4.ZERO))
 	return pb
 
@@ -218,7 +218,7 @@ func _progress_bar(pct: float, fill_col: Color) -> ProgressBar:
 func _empty_state(msg: String) -> Control:
 	var pc := PanelContainer.new()
 	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pc.add_theme_stylebox_override("panel", W.sb(Color("161310"), T.FRAME_MUTED, 1, 8, Vector4(20, 22, 20, 22)))
+	pc.add_theme_stylebox_override("panel", W.sb(T.BG_PANEL, T.FRAME_MUTED, 1, 8, Vector4(20, 22, 20, 22)))
 	var l := W.label(KoreanWrap.wrap_text(msg), 15, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pc.add_child(l)
@@ -273,7 +273,7 @@ func _build_stats_tab(r: Dictionary) -> void:
 		flow.add_theme_constant_override("v_separation", 8)
 		for k in keys:
 			var pill := PanelContainer.new()
-			pill.add_theme_stylebox_override("panel", W.sb(Color("161310"), T.FRAME_MUTED, 1, 8, Vector4(12, 6, 12, 6)))
+			pill.add_theme_stylebox_override("panel", W.sb(T.BG_PANEL, T.FRAME_MUTED, 1, 8, Vector4(12, 6, 12, 6)))
 			pill.add_child(W.label(T.t("%s인 %d승/%d판") % [k, int(r["by_count"][k]["wins"]), int(r["by_count"][k]["games"])], 13, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
 			flow.add_child(pill)
 		root.add_child(flow)
@@ -299,8 +299,8 @@ func _build_rivals(r: Dictionary) -> void:
 		var lost := int(e.get("lost", 0))
 		var pc := PanelContainer.new()
 		pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var edge := T.OK if beat > lost else (Color("ff7866") if lost > beat else Color(T.FRAME_MUTED, 0.6))
-		pc.add_theme_stylebox_override("panel", W.sb(Color("16120e"), Color(edge, 0.8 if games > 0 else 0.4), 1, 8, Vector4(10, 8, 10, 8)))
+		var edge := T.OK if beat > lost else (T.DANGER if lost > beat else Color(T.FRAME_MUTED, 0.6))
+		pc.add_theme_stylebox_override("panel", W.sb(T.BG_PANEL, Color(edge, 0.8 if games > 0 else 0.4), 1, 8, Vector4(10, 8, 10, 8)))
 		var hb := HBoxContainer.new()
 		hb.add_theme_constant_override("separation", 10)
 		pc.add_child(hb)
@@ -356,12 +356,12 @@ func _build_achievements_tab(r: Dictionary) -> void:
 		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if unlocked:
 			pc.add_theme_stylebox_override("panel", W.sb(
-				Color("201a11"),
+				T.BG_PANEL_2,
 				T.GOLD if is_new else Color(T.BRASS, 0.78),
 				2 if is_new else 1, 8, Vector4(14, 10, 14, 10)))
 		else:
 			pc.add_theme_stylebox_override("panel", W.sb(
-				Color("15120f"), Color(T.FRAME_MUTED, 0.55), 1, 8, Vector4(14, 10, 14, 10)))
+				T.BG_PANEL, Color(T.FRAME_MUTED, 0.55), 1, 8, Vector4(14, 10, 14, 10)))
 
 		var vb := VBoxContainer.new()
 		vb.add_theme_constant_override("separation", 5)
@@ -386,9 +386,9 @@ func _build_achievements_tab(r: Dictionary) -> void:
 		head.add_child(nm)
 
 		if is_new:
-			head.add_child(UIBadge.make_status("NEW", "", Color("33240d"), T.GOLD, T.GOLD, 0.85))
+			head.add_child(UIBadge.make_status("NEW", "", T.WALNUT_HI, T.GOLD, T.GOLD, 0.85))
 		elif unlocked:
-			head.add_child(UIBadge.make_status(T.t("달성"), "", Color("182618"), T.OK, T.OK, 0.85))
+			head.add_child(UIBadge.make_status(T.t("달성"), "", T.EMERALD_DEEP, T.OK, T.OK, 0.85))
 
 		var desc := W.label(KoreanWrap.wrap_text(T.t(str(info[1]))), 13, T.TEXT if unlocked else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -423,10 +423,10 @@ func _build_card_backs(r: Dictionary) -> void:
 		btn.custom_minimum_size = Vector2(112, 196)
 		btn.focus_mode = Control.FOCUS_ALL
 		btn.disabled = not open
-		btn.add_theme_stylebox_override("normal", W.sb(Color("15120f"), T.GOLD if chosen else Color(T.FRAME_MUTED, 0.5), 2 if chosen else 1, 8, Vector4(6, 6, 6, 6)))
-		btn.add_theme_stylebox_override("hover", W.sb(Color("1d1813"), T.GOLD, 2, 8, Vector4(6, 6, 6, 6)))
-		btn.add_theme_stylebox_override("focus", W.sb(Color(0, 0, 0, 0), Color("ffe28a"), 2, 8, Vector4(6, 6, 6, 6)))
-		btn.add_theme_stylebox_override("disabled", W.sb(Color("100d0b"), Color(T.FRAME_MUTED, 0.35), 1, 8, Vector4(6, 6, 6, 6)))
+		btn.add_theme_stylebox_override("normal", W.sb(T.BG_PANEL, T.GOLD if chosen else Color(T.FRAME_MUTED, 0.5), 2 if chosen else 1, 8, Vector4(6, 6, 6, 6)))
+		btn.add_theme_stylebox_override("hover", W.sb(T.BG_PANEL_2, T.GOLD, 2, 8, Vector4(6, 6, 6, 6)))
+		btn.add_theme_stylebox_override("focus", W.sb(Color(0, 0, 0, 0), T.GOLD, 2, 8, Vector4(6, 6, 6, 6)))
+		btn.add_theme_stylebox_override("disabled", W.sb(T.WALNUT_DEEP, Color(T.FRAME_MUTED, 0.35), 1, 8, Vector4(6, 6, 6, 6)))
 		var vb := VBoxContainer.new()
 		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
@@ -485,7 +485,7 @@ func _build_codex_tab(r: Dictionary) -> void:
 	# Card 1: Notoriety Rank + XP Bar
 	var rank_card := PanelContainer.new()
 	rank_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rank_card.add_theme_stylebox_override("panel", W.sb(Color("1e1810"), Color(T.GOLD, 0.72), 1, 8, Vector4(14, 12, 14, 12)))
+	rank_card.add_theme_stylebox_override("panel", W.sb(T.BG_PANEL_2, Color(T.GOLD, 0.72), 1, 8, Vector4(14, 12, 14, 12)))
 	var rv := VBoxContainer.new()
 	rv.add_theme_constant_override("separation", 6)
 	rank_card.add_child(rv)
@@ -506,13 +506,13 @@ func _build_codex_tab(r: Dictionary) -> void:
 	# Card 2: Ascension Heat + Daily Seed
 	var asc_card := PanelContainer.new()
 	asc_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	asc_card.add_theme_stylebox_override("panel", W.sb(Color("181312"), Color("b85a4e"), 1, 8, Vector4(14, 12, 14, 12)))
+	asc_card.add_theme_stylebox_override("panel", W.sb(T.BG_PANEL, Color("b85a4e"), 1, 8, Vector4(14, 12, 14, 12)))
 	var av := VBoxContainer.new()
 	av.add_theme_constant_override("separation", 6)
 	asc_card.add_child(av)
 	var ah := HBoxContainer.new()
 	ah.add_theme_constant_override("separation", 8)
-	ah.add_child(W.icon_rect(T.system_icon("status_boss"), Vector2(22, 22), Color("ff7866")))
+	ah.add_child(W.icon_rect(T.system_icon("status_boss"), Vector2(22, 22), T.DANGER))
 	var al := W.label(T.t("열기 승천  Lv.%d / 10") % max_asc, 16, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
 	al.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ah.add_child(al)
@@ -521,7 +521,7 @@ func _build_codex_tab(r: Dictionary) -> void:
 		12, T.GOLD if daily_money >= 0 else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_RIGHT, 700)
 	ah.add_child(daily_lbl)
 	av.add_child(ah)
-	av.add_child(_progress_bar(float(max_asc) / 10.0, Color("ff7866")))
+	av.add_child(_progress_bar(float(max_asc) / 10.0, T.DANGER))
 	prog_grid.add_child(asc_card)
 	root.add_child(prog_grid)
 
@@ -551,7 +551,7 @@ func _build_codex_tab(r: Dictionary) -> void:
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_theme_stylebox_override("panel", W.sb(
-			Color("1c1711") if seen > 0 else Color("14110e"),
+			T.BG_PANEL_2 if seen > 0 else T.BG_PANEL,
 			Color(T.GOLD, 0.55) if seen > 0 else Color(T.FRAME_MUTED, 0.5),
 			1, 8, Vector4(12, 10, 12, 10)))
 
@@ -614,8 +614,8 @@ func _build_codex_tab(r: Dictionary) -> void:
 		bp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bp.add_theme_stylebox_override("panel", W.sb(
-			Color("221413") if bc > 0 else Color("15120f"),
-			Color("ff7866") if bc > 0 else Color(T.FRAME_MUTED, 0.5),
+			T.WALNUT if bc > 0 else T.BG_PANEL,
+			T.DANGER if bc > 0 else Color(T.FRAME_MUTED, 0.5),
 			1, 8, Vector4(12, 10, 12, 10)))
 
 		var hb := HBoxContainer.new()
@@ -637,14 +637,14 @@ func _build_codex_tab(r: Dictionary) -> void:
 		var top_r := HBoxContainer.new()
 		top_r.add_theme_constant_override("separation", 6)
 		iv.add_child(top_r)
-		top_r.add_child(W.icon_rect(T.system_icon("status_boss"), Vector2(16, 16), Color("ff7866") if bc > 0 else T.TEXT_DIM))
+		top_r.add_child(W.icon_rect(T.system_icon("status_boss"), Vector2(16, 16), T.DANGER if bc > 0 else T.TEXT_DIM))
 		var bl := W.label(bn, 15, T.GOLD if bc > 0 else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
 		bl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top_r.add_child(bl)
 		if bc > 0:
-			top_r.add_child(UIBadge.make_status(T.t("제압 ×%d") % bc, "", Color("331616"), Color("ff7866"), Color("ffe28a"), 0.82))
+			top_r.add_child(UIBadge.make_status(T.t("제압 ×%d") % bc, "", T.WALNUT_HI, T.DANGER, T.GOLD, 0.82))
 		else:
-			top_r.add_child(UIBadge.make_status(T.t("미격파"), "", Color("181512"), T.FRAME_MUTED, T.TEXT_DIM, 0.82))
+			top_r.add_child(UIBadge.make_status(T.t("미격파"), "", T.BG_PANEL, T.FRAME_MUTED, T.TEXT_DIM, 0.82))
 
 		var tell := W.label(KoreanWrap.wrap_text(Characters.tell_for(bn, "")), 12, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
 		tell.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -670,7 +670,7 @@ func _build_history_tab(r: Dictionary) -> void:
 		var row_pc := PanelContainer.new()
 		row_pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row_pc.add_theme_stylebox_override("panel", W.sb(
-			Color("201a11") if won else Color("161310"),
+			T.BG_PANEL_2 if won else T.BG_PANEL,
 			Color(T.GOLD, 0.55) if won else Color(T.FRAME_MUTED, 0.5),
 			1, 8, Vector4(14, 9, 14, 9)))
 		var hb := HBoxContainer.new()
@@ -680,7 +680,7 @@ func _build_history_tab(r: Dictionary) -> void:
 		var badge_txt := T.t("우승") if won else (T.t("%d위") % int(h.get("rank", 0)))
 		hb.add_child(UIBadge.make_status(
 			badge_txt, "",
-			Color("33240d") if won else Color("1c1916"),
+			T.WALNUT_HI if won else T.WALNUT,
 			T.GOLD if won else T.FRAME_MUTED,
 			T.GOLD if won else T.TEXT_DIM, 0.9))
 

@@ -146,7 +146,7 @@ func _build_starter_card(item: Dictionary) -> Control:
 	var ex_txt := tr(str(STARTER_EXAMPLES.get(rid, "")))
 	if ex_txt != "":
 		var ex_box := PanelContainer.new()
-		ex_box.add_theme_stylebox_override("panel", W.sb(Color("191714"), T.FRAME_DARK, 1, 4, Vector4(8, 5, 8, 5)))
+		ex_box.add_theme_stylebox_override("panel", W.sb(T.BG_PANEL, T.FRAME_DARK, 1, 4, Vector4(8, 5, 8, 5)))
 		var ex_lbl := W.label(KoreanWrap.wrap_text(ex_txt), int(round(maxf(12.0, 12.0 * u))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
 		ex_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		ex_box.add_child(ex_lbl)
@@ -173,7 +173,7 @@ func _refresh_selection() -> void:
 	for rid in _card_panels:
 		var p: PanelContainer = _card_panels[rid]
 		var is_sel: bool = (rid == _selected_id)
-		var sb := W.sb(Color("1a1610") if is_sel else Color("141311"), T.GOLD if is_sel else T.FRAME_MUTED, 2 if is_sel else 1, 6, Vector4(14, 12, 14, 12))
+		var sb := W.sb(T.WALNUT if is_sel else T.BG_PANEL, T.GOLD if is_sel else T.FRAME_MUTED, 2 if is_sel else 1, 6, Vector4(14, 12, 14, 12))
 		p.add_theme_stylebox_override("panel", sb)
 	if _confirm_lbl != null and _selected_id != "":
 		var nm := RelicManager.display_name(_selected_id)

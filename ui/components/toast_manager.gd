@@ -104,7 +104,7 @@ func _rebuild() -> void:
 		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		var is_inc := bool(e.get("is_income", false))
-		pill.add_theme_stylebox_override("panel", W.sb(Color("141210eb"), T.OK if is_inc else T.FRAME_MUTED, 1, 6, Vector4(14, 5, 14, 5)))
+		pill.add_theme_stylebox_override("panel", W.sb(Color(T.BG_PANEL, 0.92), T.OK if is_inc else T.FRAME_MUTED, 1, 6, Vector4(14, 5, 14, 5)))
 		var lbl := W.label(str(e["text"]), int(T.MIN_SCREEN_PX + 1), T.OK if is_inc else T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pill.add_child(lbl)

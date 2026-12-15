@@ -21,7 +21,7 @@ var _frame: ModalFrame = null
 func _make_ink_sep() -> HSeparator:
 	var sep := HSeparator.new()
 	var sb := StyleBoxLine.new()
-	sb.color = Color("1f170e")
+	sb.color = T.BG_PANEL_2
 	sb.thickness = 2
 	sep.add_theme_stylebox_override("separator", sb)
 	sep.custom_minimum_size = Vector2(0, 6)
@@ -60,7 +60,7 @@ func play_headline(round_num: int, title_text: String, desc_text: String, u: flo
 	var hl := W.label(
 		KoreanWrap.wrap_text(title_text),
 		int(round(maxf(22.0, 28.0 * sc))),
-		Color("160e08"), "display", HORIZONTAL_ALIGNMENT_CENTER, 800
+		T.BG_PANEL, "display", HORIZONTAL_ALIGNMENT_CENTER, 800
 	)
 	hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(hl)
@@ -71,7 +71,7 @@ func play_headline(round_num: int, title_text: String, desc_text: String, u: flo
 	# 5. Visual rule callout for dice inversion (BLACKOUT_REVERSE) using crisp die SVGs (ZERO Unicode □!)
 	if headline_id == "BLACKOUT_REVERSE" or "1↔6" in desc_text:
 		var rule_box := PanelContainer.new()
-		rule_box.add_theme_stylebox_override("panel", W.sb(Color("1f170e"), Color("7a1c14"), 2, 6, Vector4(16, 10, 16, 10)))
+		rule_box.add_theme_stylebox_override("panel", W.sb(T.BG_PANEL_2, Color("7a1c14"), 2, 6, Vector4(16, 10, 16, 10)))
 		var rtl := RichTextLabel.new()
 		rtl.bbcode_enabled = true
 		rtl.fit_content = true
@@ -93,7 +93,7 @@ func play_headline(round_num: int, title_text: String, desc_text: String, u: flo
 	var sub := W.label(
 		KoreanWrap.wrap_text(desc_text),
 		int(round(maxf(15.0, 16.0 * sc))),
-		Color("3a2414"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 700
+		T.WALNUT_HI, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700
 	)
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(sub)

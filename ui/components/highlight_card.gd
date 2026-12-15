@@ -18,7 +18,7 @@ func setup(icon_key: String, title_txt: String, big_val: String, detail_txt: Str
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var is_neutral := accent.is_equal_approx(T.FRAME_MUTED)
 	var val_col := T.TEXT if is_neutral else accent
-	var sb := W.sb(Color("171513"), accent, 1, 6, Vector4(14, 10, 14, 10))
+	var sb := W.sb(T.BG_PANEL, accent, 1, 6, Vector4(14, 10, 14, 10))
 	sb.border_width_left = 3
 	add_theme_stylebox_override("panel", sb)
 

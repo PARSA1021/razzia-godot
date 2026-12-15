@@ -68,7 +68,7 @@ func _init(p_game: Control) -> void:
 func _ready() -> void:
 	guide = PanelContainer.new()
 	guide.mouse_filter = Control.MOUSE_FILTER_PASS        # a tap on the box itself also means "next"
-	guide.add_theme_stylebox_override("panel", W.deco(Color("140f0af6"), T.GOLD, Vector4(20, 14, 22, 14), _u()))
+	guide.add_theme_stylebox_override("panel", W.deco(Color(T.BG_PANEL, 0.96), T.GOLD, Vector4(20, 14, 22, 14), _u()))
 	add_child(guide)
 	var hb := HBoxContainer.new()
 	hb.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -95,7 +95,7 @@ func _ready() -> void:
 	_step = W.label("", int(13 * _u()), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_RIGHT, 700)
 	top.add_child(_step)
 	vb.add_child(top)
-	_text = W.label("", int(20 * _u()), Color("f3ead6"), "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
+	_text = W.label("", int(20 * _u()), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.custom_minimum_size = Vector2(440, 0) * _u()
 	vb.add_child(_text)
@@ -892,11 +892,11 @@ class LessonTrack extends Control:
 		for i in range(3):
 			var r := Rect2(float(i) * (bw + gap), 0, bw, size.y)
 			var on: bool = done[i]
-			draw_rect(r, Color("1a130b") if not on else Color("2a1f0e"))
+			draw_rect(r, T.WALNUT if not on else T.WALNUT_HI)
 			draw_rect(r, T.GOLD if on else Color(T.BRASS, 0.5), false, 2.0 if on else 1.0)
 			var txt := "%d  %s" % [i + 1, T.t(LESSONS[i])]
 			var px := int(round(12.0 * u))
-			draw_string(f, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + px * 0.36), txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, px, Color("f3ead6") if on else Color("a8957a"))
+			draw_string(f, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + px * 0.36), txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, px, T.TEXT if on else T.WARM_GRAY)
 			if on:
 				var k: float = 1.0 + 0.8 * float(pop[i])
 				draw_set_transform(r.end - Vector2(14, 6) * u, deg_to_rad(-12.0), Vector2(k, k))

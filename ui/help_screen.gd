@@ -267,16 +267,16 @@ func _key_line(text: String) -> void:
 		return
 	var p := PanelContainer.new()
 	p.name = "KeyLine"
-	p.add_theme_stylebox_override("panel", W.sb(Color("2a1f0e"), T.GOLD, 2, 8, Vector4(16, 8, 16, 8)))
+	p.add_theme_stylebox_override("panel", W.sb(T.WALNUT_HI, T.GOLD, 2, 8, Vector4(16, 8, 16, 8)))
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 10)
-	var tag := W.label(T.t("핵심"), 13, Color("1a120a"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	var tag := W.label(T.t("핵심"), 13, T.WALNUT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
 	var tp := PanelContainer.new()
 	tp.add_theme_stylebox_override("panel", W.sb(T.GOLD, T.GOLD, 0, 10, Vector4(8, 1, 8, 1)))
 	tp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tp.add_child(tag)
 	hb.add_child(tp)
-	var l := W.label(text, 19, Color("f7e3b0"), "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
+	var l := W.label(text, 19, T.GOLD_LIGHT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(l)
@@ -313,7 +313,7 @@ func _bullets(items: Array) -> void:
 
 func _illus(children: Array, sep: int = 14) -> void:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", W.sb(Color("0d1a12"), Color(T.BRASS, 0.5), 1, 12, Vector4(14, 14, 14, 14)))
+	p.add_theme_stylebox_override("panel", W.sb(T.EMERALD_DEEP, Color(T.BRASS, 0.5), 1, 12, Vector4(14, 14, 14, 14)))
 	var hb := HFlowContainer.new()
 	hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_theme_constant_override("h_separation", sep)
@@ -337,7 +337,7 @@ func _card(type: String, bar: String, sym: int, w: float = 96.0) -> CardView:
 func _tile(title: String, body: String, accent: Color = T.GOLD, w: float = 220.0) -> Control:
 	var p := PanelContainer.new()
 	p.custom_minimum_size = Vector2(w, 0)
-	p.add_theme_stylebox_override("panel", W.sb(Color("1a140c"), accent, 2, 10, Vector4(14, 12, 14, 14)))
+	p.add_theme_stylebox_override("panel", W.sb(T.WALNUT, accent, 2, 10, Vector4(14, 12, 14, 14)))
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	p.add_child(v)

@@ -32,6 +32,11 @@ static func draw_text(ci: CanvasItem, s: String, pos: Vector2, font: Font, fsize
 
 ## Unified 1..6 die face drawing helper (shared by Gambler & Police cards).
 static func draw_die_pips(ci: CanvasItem, r: Rect2, n: int, bg: Color, border: Color, pip_col: Color, k: float, bw: float = 1.6) -> void:
+	var ivory := bg.get_luminance() > 0.7
+	if ivory:
+		# v33: the same casino die as the duel (ui/dice/casino_die.gd), flat: ivory face over a darker lower edge
+		sb(Color("b39b70"), Color(0, 0, 0, 0), 0, maxi(1, int(round(5.0 * k))), Vector4.ZERO).draw(ci.get_canvas_item(), Rect2(r.position + Vector2(0, r.size.y * 0.08), r.size))
+		bg = T.IVORY
 	sb(bg, border, maxi(1, int(round(maxf(1.2, bw * k)))), maxi(1, int(round(5.0 * k))), Vector4.ZERO).draw(ci.get_canvas_item(), r)
 	var pr := maxf(1.4, r.size.x * 0.095)
 	var m := r.size.x * 0.27
@@ -50,7 +55,11 @@ static func draw_die_pips(ci: CanvasItem, r: Rect2, n: int, bg: Color, border: C
 		5: pts = [Vector2(l, t), Vector2(rr, t), Vector2(cxm, cym), Vector2(l, b), Vector2(rr, b)]
 		_: pts = [Vector2(l, t), Vector2(rr, t), Vector2(l, cym), Vector2(rr, cym), Vector2(l, b), Vector2(rr, b)]
 	for p in pts:
-		ci.draw_circle(p, pr, pip_col)
+		if ivory and n == 1:
+			ci.draw_circle(p, pr * 1.75, T.BRASS)
+			ci.draw_circle(p, pr * 1.4, T.WINE)
+		else:
+			ci.draw_circle(p, pr, pip_col)
 
 
 ## Shared Art Deco corner brackets (optional inner stepped bracket & diamond stud).
@@ -75,7 +84,7 @@ static func draw_deco_corners(ci: CanvasItem, sz: Vector2, col: Color, length: f
 static func monogram_badge(player_name: String, px: int) -> PanelContainer:
 	var me := PanelContainer.new()
 	me.custom_minimum_size = Vector2(px, px)
-	me.add_theme_stylebox_override("panel", sb(Color("2b2011"), T.GOLD, 3, px / 2, Vector4.ZERO))
+	me.add_theme_stylebox_override("panel", sb(T.WALNUT_HI, T.GOLD, 3, px / 2, Vector4.ZERO))
 	var ml := label(player_name.substr(0, 1), int(px * 0.48), T.GOLD, "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
 	ml.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	ml.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -98,7 +107,7 @@ static func fit_panel_to_viewport(panel: Control, host: Control, u: float) -> vo
 ## reserved for panels that matter (a result, a decision, the pause) — ordinary boxes keep `sb()` so the frame stays special.
 class DecoBox extends StyleBox:
 	const T = preload("res://ui/tokens.gd")
-	var bg := Color("120e09")
+	var bg := T.INK
 	var line := T.GOLD            # the brackets and the diamonds
 	var rule := T.BRASS           # the hairline that runs around the content
 	var radius := 10
@@ -179,7 +188,7 @@ static func rule(u: float = 1.0, weight: int = 1, color: Color = T.BRASS) -> Con
 static func focus_ring(radius: int = 7, inset: float = 4.0, on_gold := false) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.draw_center = false
-	s.border_color = Color("17130e") if on_gold else T.FOCUS
+	s.border_color = T.BG_PANEL if on_gold else T.FOCUS
 	s.set_border_width_all(2)
 	s.set_corner_radius_all(maxi(2, radius - int(inset)))
 	s.expand_margin_left = -inset
@@ -216,31 +225,47 @@ static func icon_rect(tex: Texture2D, min_size: Vector2 = Vector2.ZERO, modulate
 static func set_kind(b: Button, kind: String, size: int = -1) -> void:
 	if size > 0:
 		b.add_theme_font_size_override("font_size", int(T.fs(size, 1.35)))     # never unreadable on a small screen (T.fs)
-	var bg := Color("1f1d1a")
-	var border := T.FRAME_MUTED
-	var fg := T.TEXT
+	# v33 (docs/IN_GAME_VISUAL_V32.md §7): buttons are objects on the table — a lit face and a darker lower edge
+	# (raised), pressed = the edge folds away and the face drops. Brass = the thing to press, walnut = the other
+	# choices, wine = risk. One shape for every screen.
+	var bg := T.WALNUT_HI
+	var rim := Color(T.BRASS, 0.55)
+	var edge := T.WALNUT_DEEP
+	var fg := T.IVORY
 	if kind == "primary":
-		bg = Color("e0b34e")
-		border = Color("f7df9f")
-		fg = Color("140f0a")
+		bg = Color("deb052")
+		rim = T.GOLD_LIGHT
+		edge = Color("7e5f24")
+		fg = T.INK
 	elif kind == "danger":
-		bg = T.RAID_RED
-		border = Color("ff8c94")
-		fg = Color("fff5f5")
+		bg = T.WINE
+		rim = T.WINE_LIGHT
+		edge = T.BURGUNDY.darkened(0.3)
+		fg = T.TEXT
 	elif kind == "active":
-		bg = Color("3d3018")
-		border = T.GOLD
-		fg = Color("fff0c8")
+		bg = T.WALNUT_HI.lightened(0.06)
+		rim = T.GOLD
+		edge = T.WALNUT_DEEP
+		fg = T.GOLD_LIGHT
 	elif kind == "ghost":
 		# a quiet text row that opens something; it must not compete with the real choices around it
 		bg = Color(0, 0, 0, 0)
-		border = Color(0, 0, 0, 0)
+		rim = Color(0, 0, 0, 0)
+		edge = Color(0, 0, 0, 0)
 		fg = T.TEXT_DIM
-	b.add_theme_stylebox_override("normal", sb(bg, border, 2, 6, Vector4(18, 8, 18, 8)))
-	b.add_theme_stylebox_override("hover", sb(bg.lightened(0.14), border.lightened(0.2), 2, 6, Vector4(18, 8, 18, 8)))
-	b.add_theme_stylebox_override("pressed", sb(bg.darkened(0.2), border, 2, 6, Vector4(18, 9, 18, 7)))
+	var raised := func(face: Color, r: Color, down: bool) -> StyleBoxFlat:
+		var st := sb(face, r, 0 if kind == "ghost" else 1, 6, Vector4(18, 10 if down else 8, 18, 6 if down else 8))
+		if kind != "ghost":
+			# the button's thickness: a hard lip under the face in the edge colour; pressed = the lip folds away
+			st.shadow_color = edge
+			st.shadow_size = 1
+			st.shadow_offset = Vector2(0, 1 if down else 3)
+		return st
+	b.add_theme_stylebox_override("normal", raised.call(bg, rim, false))
+	b.add_theme_stylebox_override("hover", raised.call(bg.lightened(0.1), rim.lightened(0.15), false))
+	b.add_theme_stylebox_override("pressed", raised.call(bg.darkened(0.12), rim, true))
 	b.add_theme_stylebox_override("focus", focus_ring(7, 4.0, kind == "primary"))
-	b.add_theme_stylebox_override("disabled", sb(T.DISABLED_BG, T.DISABLED_BORDER, 2, 6, Vector4(18, 8, 18, 8)))
+	b.add_theme_stylebox_override("disabled", sb(T.DISABLED_BG, T.DISABLED_BORDER, 1, 6, Vector4(18, 8, 18, 8)))
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(c, fg)
 	b.add_theme_color_override("font_disabled_color", T.DISABLED_TEXT)
@@ -343,7 +368,7 @@ class StatView extends Control:
 	func _draw() -> void:
 		var h := size.y
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("100f0ed4")
+		sb.bg_color = Color(T.WALNUT_DEEP, 0.83)
 		sb.border_color = T.GOLD if accent else T.FRAME_MUTED
 		sb.set_border_width_all(2 if accent else 1)
 		sb.set_corner_radius_all(int(h * 0.20))
@@ -373,7 +398,7 @@ class StatView extends Control:
 		T.note_text(self, vs, value)
 		draw_string(tf, Vector2(x, h * 0.63), ttl, HORIZONTAL_ALIGNMENT_LEFT, -1, ts, T.TEXT_DIM)
 		var vcol: Color = T.GOLD if accent else T.TEXT
-		draw_string(vf, Vector2(x + tw + gap, h * 0.68), value, HORIZONTAL_ALIGNMENT_LEFT, -1, vs, vcol.lerp(Color("fff1b8"), _flash))
+		draw_string(vf, Vector2(x + tw + gap, h * 0.68), value, HORIZONTAL_ALIGNMENT_LEFT, -1, vs, vcol.lerp(T.GOLD_LIGHT, _flash))
 		if progress >= 0.0:
 			var bx := h * 0.30
 			var bw := size.x - 2.0 * bx
@@ -471,8 +496,8 @@ class PlayerChip extends Control:
 		var pw := tw + fs * 0.9
 		var pop := 0.85 + 0.15 * minf(1.0, shift_a)
 		var r := Rect2(size.x - pw * pop - 2.0, -ph * 0.45, pw * pop, ph * pop)
-		var bg := Color("1f6b3a") if up else Color("7d1e1a")
-		var bd := Color("7fe0a0") if up else Color("ff8a7a")
+		var bg := T.EMERALD if up else T.WINE
+		var bd := T.OK if up else Color("ff8a7a")
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(bg, 0.96 * shift_a)
 		sb.border_color = Color(bd, shift_a)
@@ -496,7 +521,7 @@ class PlayerChip extends Control:
 	func _draw() -> void:
 		var h := size.y
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("141210e2") if is_me else (Color("1c0d0ed8") if is_boss else Color("100f0ec4"))
+		sb.bg_color = Color(T.BG_PANEL, 0.89) if is_me else (Color(T.WALNUT, 0.85) if is_boss else Color(T.WALNUT_DEEP, 0.77))
 		sb.border_color = T.GOLD if is_me else (T.RAID_RED if is_boss else T.FRAME_MUTED)
 		sb.set_border_width_all(2 if (is_me or is_boss) else 1)
 		sb.set_corner_radius_all(int(h * 0.20))
@@ -505,7 +530,7 @@ class PlayerChip extends Control:
 		var art := personality != ""
 		var c := Vector2(h * (0.6 if art else 0.55), h * 0.5)
 		if not art:
-			draw_circle(c, h * 0.34, Color("2a2014"))
+			draw_circle(c, h * 0.34, T.WALNUT_HI)
 			draw_arc(c, h * 0.34, 0, TAU, 28, T.GOLD if is_me else T.GOLD_DIM, 2.0, true)
 		if personality != "":
 			Portrait.paint(self, c, h * 0.56, personality, player_name)    # the portrait pops out of the chip a little
@@ -525,13 +550,13 @@ class PlayerChip extends Control:
 		var badges: Array = []
 		var badge_fs := maxi(9, int(T.fs(h * 0.18, 1.45)))
 		if is_me and rank > 0:
-			badges.append({"text": T.t("%d위") % rank, "bg": Color("2a2114"), "bd": T.GOLD, "fg": Color("ffe7a6"), "font": T.font("ui", 800), "kind": "rank"})
+			badges.append({"text": T.t("%d위") % rank, "bg": T.WALNUT_HI, "bd": T.GOLD, "fg": T.GOLD_LIGHT, "font": T.font("ui", 800), "kind": "rank"})
 		if dealer:
-			badges.append({"text": "DEALER", "bg": T.GOLD, "bd": T.GOLD, "fg": Color("1a120e"), "font": T.font("title", 800), "kind": "dealer"})
+			badges.append({"text": "DEALER", "bg": T.GOLD, "bd": T.GOLD, "fg": T.WALNUT, "font": T.font("title", 800), "kind": "dealer"})
 		if is_boss:
-			badges.append({"text": "BOSS", "bg": Color("7d1618ee"), "bd": T.GOLD, "fg": Color("ffe28a"), "font": T.font("title", 800), "kind": "boss"})
+			badges.append({"text": "BOSS", "bg": Color(T.WINE, 0.93), "bd": T.GOLD, "fg": T.GOLD, "font": T.font("title", 800), "kind": "boss"})
 		if vendetta:
-			badges.append({"text": T.t("원한"), "bg": Color("7a1c14ee"), "bd": Color("ff7866"), "fg": Color("fff0e0"), "font": T.font("ui", 800), "kind": "vendetta"})
+			badges.append({"text": T.t("원한"), "bg": Color("7a1c14ee"), "bd": T.DANGER, "fg": T.TEXT, "font": T.font("ui", 800), "kind": "vendetta"})
 
 		var npx := int(T.fs(h * 0.27, 1.45))
 		var name_font := T.font("ui", 700)
@@ -602,16 +627,16 @@ class PlayerChip extends Control:
 				rx += ico_sz + 3.0
 			if extra_n > 0:
 				var ef := T.font("ui", 800)
-				draw_string(ef, Vector2(rx, h * 0.83), "+%d" % extra_n, HORIZONTAL_ALIGNMENT_LEFT, 16.0, maxi(9, int(ico_sz * 0.78)), Color("ffe28a"))
+				draw_string(ef, Vector2(rx, h * 0.83), "+%d" % extra_n, HORIZONTAL_ALIGNMENT_LEFT, 16.0, maxi(9, int(ico_sz * 0.78)), T.GOLD)
 
 		if dealer_on_avatar:
 			var bc := Vector2(h * 0.24, h * 0.24)
 			var br_d := h * 0.2
 			draw_circle(bc, br_d, T.GOLD)
-			draw_arc(bc, br_d, 0, TAU, 20, Color("1a120e"), 1.5, true)
+			draw_arc(bc, br_d, 0, TAU, 20, T.WALNUT, 1.5, true)
 			var bfs := int(br_d * 1.3)
 			T.note_text(self, bfs, "D")
-			draw_string(T.font("title", 800), Vector2(bc.x - br_d, bc.y + bfs * 0.36), "D", HORIZONTAL_ALIGNMENT_CENTER, br_d * 2.0, bfs, Color("1a120e"))
+			draw_string(T.font("title", 800), Vector2(bc.x - br_d, bc.y + bfs * 0.36), "D", HORIZONTAL_ALIGNMENT_CENTER, br_d * 2.0, bfs, T.WALNUT)
 
 		# Dedicated fixed-width Status Column on the far right (completely clear of name, badges, and money)
 		if is_ready:
@@ -679,7 +704,7 @@ class PileView extends Control:
 			return
 		for i in range(n, 0, -1):
 			var sb2 := StyleBoxFlat.new()
-			sb2.bg_color = Color("12100e")
+			sb2.bg_color = T.INK
 			sb2.border_color = T.FRAME_MUTED
 			sb2.set_border_width_all(2)
 			sb2.set_corner_radius_all(int(cw * 0.06))

@@ -20,7 +20,7 @@ func _ev_money_placed(ev: Dictionary) -> void:
 		bar_views[id].pulse(Settings.dur(0.55))
 		_fly_money_card(id)
 		if not skip:
-			_float_text("+" + T.money(amount), bar_views[id].global_center() - Vector2(0, 20.0 * u), Color("e9dcc0"), 0.72)
+			_float_text("+" + T.money(amount), bar_views[id].global_center() - Vector2(0, 20.0 * u), T.IVORY, 0.72)
 		await _wait(0.10)          # stagger between money cards
 		return
 	# The dealer's extra card: who holds it, how much it is, and which venue it goes to — shown as a real card that
@@ -406,7 +406,7 @@ func _fx_relic_combo_badge(combo: int) -> void:
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pill.z_index = 26
 	var hot: Color = Color("ff8c42") if combo >= 4 else T.GOLD
-	pill.add_theme_stylebox_override("panel", W.sb(Color("1c1208f2"), hot, 2, 10, Vector4(12, 4, 12, 4)))
+	pill.add_theme_stylebox_override("panel", W.sb(Color(T.WALNUT, 0.95), hot, 2, 10, Vector4(12, 4, 12, 4)))
 	var lbl := W.label("COMBO ×%d" % combo, int(round(maxf(13.0, 15.0 * u))), hot, "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
 	pill.add_child(lbl)
 	fx_layer.add_child(pill)
@@ -458,7 +458,7 @@ class BossCounterStamp extends Control:
 		var c := Vector2(w * 0.5, h * 0.44)
 		var p := clampf(progress, 0.0, 1.0)
 		var al := minf(1.0, p * 2.2)
-		var accent: Color = T.GOLD if player_won else Color("ff7866")
+		var accent: Color = T.GOLD if player_won else T.DANGER
 
 		# Expanding golden shockwave ring & 14 Art Deco starburst rays
 		var ring_r := lerpf(40.0 * u, 210.0 * u, p)

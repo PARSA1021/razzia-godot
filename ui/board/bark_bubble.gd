@@ -7,7 +7,7 @@ const T = preload("res://ui/tokens.gd")
 
 var speaker := ""
 var text := ""
-var accent := Color("d8b35a")
+var accent := T.GOLD
 var life := 2.4
 var tail := "left"             # where the speaker is: "left" (a rail chip) or "up" (the venue's stamp above)
 var _t := 0.0
@@ -31,7 +31,7 @@ func setup(u: float, max_w: float, min_px: int = 13) -> void:
 	_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl.add_theme_font_override("font", T.font("ui", 600))
 	_lbl.add_theme_font_size_override("font_size", maxi(min_px, int(15.0 * u)))
-	_lbl.add_theme_color_override("font_color", Color("1d1712"))
+	_lbl.add_theme_color_override("font_color", T.WALNUT)
 	_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_lbl)
 	var pad := 10.0 * u
@@ -64,7 +64,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("f3ead6")
+	sb.bg_color = T.TEXT
 	sb.border_color = accent
 	sb.set_border_width_all(2)
 	sb.set_corner_radius_all(int(10.0 * _u))
@@ -82,5 +82,5 @@ func _draw() -> void:
 	else:
 		var cy := size.y * 0.5
 		pts = PackedVector2Array([Vector2(1.0, cy - t), Vector2(1.0, cy + t), Vector2(-t, cy)])
-	draw_colored_polygon(pts, Color("f3ead6"))
+	draw_colored_polygon(pts, T.TEXT)
 	draw_polyline(PackedVector2Array([pts[0], pts[2], pts[1]]), accent, 2.0, true)

@@ -39,9 +39,9 @@ static func make_status(label_text: String, icon_key: String, bg: Color, border:
 func setup_rarity(rarity: String, u: float = 1.0) -> void:
 	badge_kind = Kind.RARITY
 	var txt := T.t("일반")
-	var bg := Color("1c1a18")
-	var bd := Color("8d8373")
-	var fg := Color("d6cbb8")
+	var bg := T.FRAME_DARK
+	var bd := T.WARM_GRAY
+	var fg := T.TEXT_DIM
 	tier_level = 0
 	match rarity.to_upper():
 		"UNCOMMON":
@@ -52,7 +52,7 @@ func setup_rarity(rarity: String, u: float = 1.0) -> void:
 			tier_level = 1
 		"RARE":
 			txt = T.t("희귀")
-			bg = Color("261d0e")
+			bg = T.WALNUT_HI
 			bd = T.GOLD
 			fg = T.GOLD
 			tier_level = 2
@@ -60,7 +60,7 @@ func setup_rarity(rarity: String, u: float = 1.0) -> void:
 			txt = T.t("전설")
 			bg = Color("2b1218")
 			bd = Color("f28b50")
-			fg = Color("ffd599")
+			fg = T.GOLD_LIGHT
 			tier_level = 3
 	accent_color = bd
 	_apply(txt, null, bg, bd, fg, u)
@@ -71,20 +71,20 @@ func setup_category(cat: String, u: float = 1.0) -> void:
 	tier_level = 0
 	var txt := T.t("경제")
 	var icon_key := "cat_economy"
-	var bg := Color("141b16")
+	var bg := T.BG_PANEL
 	var bd := Color("4f9468")
 	var fg := Color("c6ebd3")
 	match cat.to_upper():
 		"DUEL":
 			txt = T.t("결투")
 			icon_key = "cat_duel"
-			bg = Color("241315")
+			bg = T.WALNUT
 			bd = Color("cc5c5c")
 			fg = Color("ffc8c8")
 		"INFO":
 			txt = T.t("정보")
 			icon_key = "cat_info"
-			bg = Color("121a24")
+			bg = T.BG_DEEP
 			bd = Color("5596d6")
 			fg = Color("c5e2ff")
 		"SYNERGY":

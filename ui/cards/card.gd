@@ -131,7 +131,7 @@ func set_venue_identity(bar_id: String, prefix: String = "") -> void:
 	venue_name_label.add_theme_font_override("font", T.font("title", 700))
 	venue_name_label.add_theme_font_size_override("font_size", int(round(maxf(T.MIN_SCREEN_PX, size.x * 0.095))))
 	var band_sb := StyleBoxFlat.new()
-	band_sb.bg_color = Color("11100ef2")
+	band_sb.bg_color = Color(T.INK, 0.95)
 	band_sb.border_width_top = 3
 	band_sb.border_color = col
 	band_sb.content_margin_left = 6
@@ -165,7 +165,7 @@ func _refresh_visual_state() -> void:
 			glow_col = Color(0, 0, 0, 0.30)
 			glow_sz = 3
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("121110")
+	sb.bg_color = T.INK
 	sb.border_color = border_col
 	sb.set_border_width_all(border_w)
 	sb.set_corner_radius_all(6)

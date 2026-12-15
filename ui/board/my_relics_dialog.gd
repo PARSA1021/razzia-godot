@@ -23,7 +23,7 @@ func open(state: Dictionary, pid: String) -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", W.sb(Color("17120e"), T.GOLD, 2, 10, Vector4(20, 16, 20, 16)))
+	_panel.add_theme_stylebox_override("panel", W.sb(T.BG_PANEL, T.GOLD, 2, 10, Vector4(20, 16, 20, 16)))
 	add_child(_panel)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
@@ -33,7 +33,7 @@ func open(state: Dictionary, pid: String) -> void:
 	var slots := RelicManager.max_slots(state)
 	col.add_child(W.label(T.t("내 유물  %d / %d") % [relics.size(), slots], 22, T.GOLD, "title", HORIZONTAL_ALIGNMENT_CENTER, 800))
 	if relics.is_empty():
-		var e := W.label(KoreanWrap.wrap_text(T.t("아직 유물이 없어요. 라운드가 끝나면 열리는 암시장에서 살 수 있어요.")), 15, Color("d8ccb4"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 500)
+		var e := W.label(KoreanWrap.wrap_text(T.t("아직 유물이 없어요. 라운드가 끝나면 열리는 암시장에서 살 수 있어요.")), 15, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 500)
 		e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		col.add_child(e)
 	var total := 0
@@ -54,7 +54,7 @@ func open(state: Dictionary, pid: String) -> void:
 
 func _row(r: Dictionary, rid: String, st: Dictionary) -> Control:
 	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", W.sb(Color("221b14"), Color(T.BRASS, 0.55), 1, 8, Vector4(12, 8, 12, 8)))
+	pc.add_theme_stylebox_override("panel", W.sb(T.BG_PANEL_2, Color(T.BRASS, 0.55), 1, 8, Vector4(12, 8, 12, 8)))
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 12)
 	pc.add_child(hb)
@@ -69,7 +69,7 @@ func _row(r: Dictionary, rid: String, st: Dictionary) -> Control:
 	hb.add_child(vb)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 8)
-	var nm := W.label(RelicManager.display_name(rid), 17, Color("fff2d6"), "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
+	var nm := W.label(RelicManager.display_name(rid), 17, T.IVORY, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(nm)
 	var amt := int(st.get("amount", 0))
@@ -82,7 +82,7 @@ func _row(r: Dictionary, rid: String, st: Dictionary) -> Control:
 	if stat != "":
 		top.add_child(W.label(stat, 14, T.OK, "money" if amt >= 1000 else "ui", HORIZONTAL_ALIGNMENT_RIGHT, 800))
 	vb.add_child(top)
-	var d := W.label(KoreanWrap.wrap_text(T.t(str(r.get("desc_en" if Settings.language == "en" else "desc", "")))), 13, Color("c9bda6"), "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+	var d := W.label(KoreanWrap.wrap_text(T.t(str(r.get("desc_en" if Settings.language == "en" else "desc", "")))), 13, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(d)
 	return pc
