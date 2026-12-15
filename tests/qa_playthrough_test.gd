@@ -391,6 +391,15 @@ func _run() -> void:
 		await _click(_center(to_menu))
 		await _frames(60)
 		_ok("back to the menu after a finished game", _btn(main.current, "NEW GAME") != null)
+		if preload("res://ui/demo.gd").on():
+			# v29: a finished demo game ends on the "demo ends here" card; its first button plays the demo again
+			var card: Node = main.current.get_node_or_null("DemoEnd")
+			_ok("demo: the end card follows a finished game", card != null)
+			var again: Button = main.current.find_child("DemoAgain", true, false) as Button
+			if again != null:
+				again.pressed.emit()
+			await _frames(20)
+			_ok("demo: the end card closes", main.current.get_node_or_null("DemoEnd") == null)
 		await _snap("10_menu_again")
 		var s2 := _btn(main.current, "NEW GAME")
 		if s2 != null:

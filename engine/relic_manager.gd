@@ -639,6 +639,20 @@ static func all_relic_ids() -> Array:
 	return RELICS.keys()
 
 
+## The relics this game can see: all of them, or the demo's set (config "relicPool", ui/demo.gd). The shop, the AI
+## buyers and buy_relic all read it, so a relic outside the pool never appears in that game.
+static func relic_pool(s: Dictionary) -> Array:
+	var cfg_pool = s.get("config", {}).get("relicPool", null)
+	if cfg_pool is Array and not (cfg_pool as Array).is_empty():
+		var out: Array = []
+		for id in cfg_pool:
+			if RELICS.has(str(id)):
+				out.append(str(id))
+		if not out.is_empty():
+			return out
+	return all_relic_ids()
+
+
 const BAR_DISPLAY_NAMES := {
 	"COLIBRI": "THE RAINCHECK",
 	"COTTON_CLUB": "SCARLET ALIBI",
@@ -786,7 +800,7 @@ static func _shop_offer(s: Dictionary, pid: String) -> Dictionary:
 	# Private RNG stream: never touches s["rngState"], so card and dice results stay reproducible.
 	var roll := {"rngState": (int(s.get("config", {}).get("seed", 0)) * 31 + rnd * 7919 + int(s.get("shopRerolls", 0)) * 104729 + 17) & 0xFFFFFFFF}
 	var unowned: Array = []
-	for id in all_relic_ids():
+	for id in relic_pool(s):
 		if not has_relic(s, pid, id) and (rnd >= LEGENDARY_FROM_ROUND or str(RELICS[id]["rarity"]) != "LEGENDARY"):
 			unowned.append(id)
 	unowned = _weighted_order(roll, unowned)
@@ -801,7 +815,7 @@ static func _shop_offer(s: Dictionary, pid: String) -> Dictionary:
 		if not ids.has(id):
 			ids.append(id)
 	if ids.is_empty():
-		ids = all_relic_ids().slice(0, int(ascension_params(int(s.get("ascension", 0)))["shelf"]))
+		ids = relic_pool(s).slice(0, int(ascension_params(int(s.get("ascension", 0)))["shelf"]))
 
 	var deal_id := ""
 	var offer := {"key": key, "round": rnd, "pid": pid, "ids": ids, "dealId": deal_id, "dealUsed": deal_used}
@@ -903,7 +917,7 @@ static func _vault_refund(s: Dictionary, p: Dictionary, pid: String, amount: int
 
 
 static func buy_relic(s: Dictionary, pid: String, relic_id: String) -> Dictionary:
-	if not RELICS.has(relic_id):
+	if not RELICS.has(relic_id) or not (relic_id in relic_pool(s)):
 		return {"ok": false, "reason": "INVALID_RELIC"}
 	if has_relic(s, pid, relic_id):
 		return {"ok": false, "reason": "ALREADY_OWNED"}
@@ -1313,7 +1327,7 @@ static func _ai_buy_relics(s: Dictionary) -> void:
 		var best_score := -1.0
 		for i in range(prefs.size()):
 			var rid: String = str(prefs[i])
-			if rid == "informant" or has_relic(s, pid, rid):
+			if rid == "informant" or has_relic(s, pid, rid) or not (rid in relic_pool(s)):
 				continue
 			if not allow_finishers and rid in ["double_down", "golden_scale"]:
 				continue

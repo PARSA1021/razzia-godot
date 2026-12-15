@@ -11,6 +11,7 @@ const Audio = preload("res://ui/audio.gd")
 const Portrait = preload("res://ui/portrait.gd")
 const Characters = preload("res://ui/characters.gd")
 const CardView = preload("res://ui/card_view.gd")
+const Demo = preload("res://ui/demo.gd")
 
 signal closed
 
@@ -315,7 +316,9 @@ func _build_rivals(r: Dictionary) -> void:
 		hb.add_child(vb)
 		vb.add_child(W.label(nm, 15, T.GOLD if games > 0 else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800))
 		var line := T.t("아직 만나지 않았어요")
-		if games > 0:
+		if Demo.is_locked_rival(nm):
+			line = T.t("정식 버전에서 만나요")
+		elif games > 0:
 			line = T.t("%d판 · 앞섬 %d · 뒤짐 %d") % [games, beat, lost]
 			var dw := int(e.get("duel_w", 0))
 			var dl := int(e.get("duel_l", 0))

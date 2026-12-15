@@ -6,6 +6,7 @@ const Menu = preload("res://ui/menu_screen.gd")
 const Game = preload("res://ui/game_screen.gd")
 const SaveStore = preload("res://ui/save_store.gd")
 const Eng = preload("res://engine/engine.gd")
+const Demo = preload("res://ui/demo.gd")
 
 var current: Control = null
 var _last_portrait := false
@@ -67,7 +68,7 @@ func _start_tutorial(config: Dictionary) -> void:
 
 
 func _start_new(config: Dictionary) -> void:
-	var cfg := config.duplicate()
+	var cfg := Demo.apply(config.duplicate())      # the demo's table limits (ui/demo.gd); unchanged in the full game
 	var slot := int(cfg.get("slot", SaveStore.slot))
 	cfg.erase("slot")                  # the engine only gets the rules config
 	var s := Eng.create_game(cfg)
@@ -98,7 +99,12 @@ func _continue(slot: int = 1) -> void:
 
 func _new_game() -> Control:
 	var g := Game.new()
-	g.exit_requested.connect(show_menu)
+	g.exit_requested.connect(func():
+		# v29: a finished demo game ends on the full-version card (once per finished game)
+		var finished: bool = Demo.on() and g.state is Dictionary and str(g.state.get("phase", "")) == "GAME_OVER" and g.tutorial == null
+		show_menu()
+		if finished and current != null and current.has_method("show_demo_end"):
+			current.show_demo_end.call_deferred(g.state))
 	g.new_game_requested.connect(func():
 		var cfg: Dictionary = g.state["config"].duplicate()
 		var names: Array = []

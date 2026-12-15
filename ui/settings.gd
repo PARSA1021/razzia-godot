@@ -24,6 +24,8 @@ static func is_test_run() -> bool:
 
 ## "user://<name>" for the game; "user://test_<pid>_<name>" for a test / tool process
 static func test_file(name: String) -> String:
+	if preload("res://ui/demo.gd").on():
+		name = "demo_" + name          # the demo keeps its own records, saves and settings (ui/demo.gd)
 	return ("user://test_%s_%s" % [_test_tag(), name]) if is_test_run() else "user://" + name
 
 

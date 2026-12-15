@@ -135,3 +135,22 @@ T.update({
     "이번이 마지막 라운드": "this is the last round",
     "이번 라운드 뒤 %d라운드": "%d more rounds after this one",
 })
+T.update({
+    "무료 데모 · 정식 버전은 스팀에서": "Free demo · full game on Steam",
+    "정식 버전": "Full game",
+    "데모: 1막 + 보스의 밤 (5라운드) · 유물 8종": "Demo: Act I + Boss Night (5 rounds) · 8 relics",
+    "데모는 여기까지예요": "That's the end of the demo",
+    "끝까지 해 주셔서 고마워요": "Thanks for playing it through",
+    "%s · %d위로 마쳤어요": "%s · you finished #%d",
+    "신디케이트 런 1막": "Syndicate Run, Act I",
+    "정식 버전에는": "The full game has",
+    "3~8명 테이블, 단골 7명 모두 (Rosie · Sal · Nico 합류)": "Tables of 3–8 and all 7 regulars (Rosie, Sal and Nico join)",
+    "신디케이트 런 3막 전체 · 유물 18종 · 열기 승천 10단계": "The whole 3-act Syndicate Run · 18 relics · 10 heat levels",
+    "오늘의 시드: 매일 모두가 같은 판에 도전": "Daily seed: everyone plays the same table each day",
+    "업적 20개와 카드 뒷면 6종, 라이벌 전적": "20 achievements, 6 card backs and rival records",
+    "데모 기록은 이 데모 안에만 남아요.": "Demo records stay in the demo.",
+    "데모 한 판 더": "Play the demo again",
+    "스팀 위시리스트에 추가": "Add to Steam wishlist",
+    "곧 스팀 상점에서 만나요": "Coming soon to the Steam store",
+    "정식 버전에서 만나요": "Meet them in the full game",
+})

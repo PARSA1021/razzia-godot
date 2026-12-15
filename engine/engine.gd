@@ -314,6 +314,10 @@ static func create_game(config: Dictionary = {}) -> Dictionary:
 		ids.append(c["id"])
 	s["drawPile"] = Rng.shuffle(s, ids)
 	s["moneyDeck"] = Rng.shuffle(s, setup["moneyDeck"])
+	# demo (ui/demo.gd): a shorter night - only the first N money cards of the shuffled deck are in play
+	var deck_limit := int(config.get("moneyDeckLimit", 0))
+	if deck_limit > 0 and deck_limit < (s["moneyDeck"] as Array).size():
+		s["moneyDeck"] = (s["moneyDeck"] as Array).slice(0, deck_limit)
 	var total := 0
 	for m in s["moneyDeck"]:
 		total += int(m["value"])
@@ -336,6 +340,13 @@ static func create_game(config: Dictionary = {}) -> Dictionary:
 	for intro_flag in ["noHeadlines", "noBoss"]:          # v15: kept in the state so saves and "play again" remember them
 		if bool(config.get(intro_flag, false)):
 			s["config"][intro_flag] = true
+	# demo (ui/demo.gd): kept in the state like the flags above, so a resumed demo game keeps its limits
+	if bool(config.get("demo", false)):
+		s["config"]["demo"] = true
+	if config.get("relicPool", null) is Array:
+		s["config"]["relicPool"] = (config["relicPool"] as Array).duplicate()
+	if int(config.get("moneyDeckLimit", 0)) > 0:
+		s["config"]["moneyDeckLimit"] = int(config["moneyDeckLimit"])
 	if config.has("relics"):
 		RelicManager.init_game_relics(s, config["relics"], str(human_id) if human_id != null else "P1")
 		if not bool(config.get("noBoss", false)):          # v15: a first Syndicate Run meets the boss later (ui/records.gd)

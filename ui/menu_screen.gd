@@ -3,6 +3,7 @@ extends Control
 ## Landscape: title + main buttons on the left, the game-setup card on the right. Portrait: one scrolling column.
 ## The backdrop is the six venue posters, darkened; nothing here flashes (the only motion is a short fade-in, none with reduced motion).
 
+const Demo = preload("res://ui/demo.gd")
 const T = preload("res://ui/tokens.gd")
 const W = preload("res://ui/widgets.gd")
 const Settings = preload("res://ui/settings.gd")
@@ -42,6 +43,8 @@ func _ready() -> void:
 	Audio.start_music()
 	Settings.load_settings()
 	player_count = Settings.last_player_count
+	if Demo.on():
+		player_count = mini(player_count, Demo.MAX_PLAYERS)
 	difficulty = Settings.last_difficulty
 	game_mode = Settings.last_game_mode
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -172,6 +175,11 @@ func _build_left() -> Control:
 	title.name = "TitleMark"
 	title.custom_minimum_size = Vector2(0, 236 if not _portrait else 220)
 	v.add_child(title)
+	if Demo.on():
+		# v29: the demo says so, under the title
+		var badge := W.label(T.t("무료 데모 · 정식 버전은 스팀에서"), 15, T.GOLD, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+		badge.name = "DemoBadge"
+		v.add_child(badge)
 
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 14)
@@ -196,10 +204,11 @@ func _build_left() -> Control:
 		c.pressed.connect(_show_slots)
 		v.add_child(c)
 
-	var daily := _menu_item(T.t("오늘의 시드"))
-	daily.name = "DailyChallengeButton"
-	daily.pressed.connect(_on_daily_start)
-	v.add_child(daily)
+	if not Demo.on():            # the daily seed is a six-seat Syndicate Run: full version only
+		var daily := _menu_item(T.t("오늘의 시드"))
+		daily.name = "DailyChallengeButton"
+		daily.pressed.connect(_on_daily_start)
+		v.add_child(daily)
 
 	var tut := _menu_item(T.t("튜토리얼") + ("  ·  " + T.t("처음이라면 여기부터") if first_time else ""))
 	tut.name = "TutorialButton"
@@ -363,8 +372,12 @@ func _show_table_setup() -> void:
 	_seat_btns = []
 	var seat_note := {3: T.t("권장"), 4: T.t("권장"), 5: T.t("권장"), 6: T.t("파티"), 7: T.t("파티"), 8: T.t("파티")}
 	for n in range(3, 9):
-		var sb := _choice_button("%d" % n, str(seat_note[n]), 30)
+		var locked := Demo.on() and n > Demo.MAX_PLAYERS
+		var sb := _choice_button("%d" % n, T.t("정식 버전") if locked else str(seat_note[n]), 30)
 		sb.name = "Seats%d" % n
+		sb.disabled = locked
+		if locked:
+			sb.modulate = Color(1, 1, 1, 0.45)
 		var cnt: int = n
 		sb.pressed.connect(func():
 			_set_count(cnt)
@@ -384,7 +397,8 @@ func _show_table_setup() -> void:
 	var styles := HBoxContainer.new()
 	styles.add_theme_constant_override("separation", 10)
 	_style_cards = {}
-	for st in [["CLASSIC", T.t("클래식"), T.t("정통 1920s 시카고 룰 · 카드와 눈치만으로 승부")], ["RELIC", T.t("신디케이트 런"), T.t("암시장 유물 18종 · 3막 보스전 · 열기 승천")]]:
+	var relic_sub := T.t("데모: 1막 + 보스의 밤 (5라운드) · 유물 8종") if Demo.on() else T.t("암시장 유물 18종 · 3막 보스전 · 열기 승천")
+	for st in [["CLASSIC", T.t("클래식"), T.t("정통 1920s 시카고 룰 · 카드와 눈치만으로 승부")], ["RELIC", T.t("신디케이트 런"), relic_sub]]:
 		var card := _choice_button(str(st[1]), str(st[2]), 22)
 		card.name = "Style" + str(st[0])
 		card.custom_minimum_size = Vector2(0, 68)
@@ -538,7 +552,7 @@ func _sync_setup() -> void:
 		if is_instance_valid(_style_cards[k]):
 			_style_choice(_style_cards[k], k == game_mode)
 	if _asc_box != null and is_instance_valid(_asc_box):
-		_asc_box.visible = game_mode == "RELIC"
+		_asc_box.visible = game_mode == "RELIC" and not Demo.on()      # heat levels: full version
 	if _diff_hint_lbl != null and is_instance_valid(_diff_hint_lbl):
 		_diff_hint_lbl.text = _diff_hint(difficulty)
 	_refresh()
@@ -687,7 +701,7 @@ func _show_settings() -> void:
 
 
 func _set_count(n: int) -> void:
-	player_count = clampi(n, 3, 8)
+	player_count = clampi(n, 3, Demo.MAX_PLAYERS if Demo.on() else 8)
 	_refresh()
 
 
@@ -921,6 +935,65 @@ func _confirm_overwrite(info: Dictionary) -> void:
 		_go_start())
 	mf.refresh_layout()
 	cancel.grab_focus.call_deferred()          # the safe answer is the default
+
+
+## v29 (demo): a finished demo game ends here - how it went, what the full version adds, and the store.
+func show_demo_end(state: Dictionary = {}) -> void:
+	if has_node("DemoEnd"):
+		return
+	var mf := _open_modal_frame("DemoEnd", T.t("데모는 여기까지예요"), T.t("끝까지 해 주셔서 고마워요"), ModalFrame.SizePreset.MEDIUM)
+	var me := str(state.get("config", {}).get("humanPlayerId", "P1"))
+	var place := 0
+	var my_money := -1
+	for p in state.get("players", []):
+		if str(p["id"]) == me:
+			my_money = int(p["money"])
+	if my_money >= 0:
+		place = 1
+		for p in state.get("players", []):
+			if int(p["money"]) > my_money:
+				place += 1
+	var relic := RelicManager.is_relic_mode(state)
+	if place > 0:
+		var head := T.t("%s · %d위로 마쳤어요") % [T.t("신디케이트 런 1막") if relic else T.t("클래식"), place]
+		mf.body_box.add_child(W.label(head, 18, T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800))
+	mf.body_box.add_child(W.label(T.t("정식 버전에는"), 16, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800))
+	for line in [
+		T.t("3~8명 테이블, 단골 7명 모두 (Rosie · Sal · Nico 합류)"),
+		T.t("신디케이트 런 3막 전체 · 유물 18종 · 열기 승천 10단계"),
+		T.t("오늘의 시드: 매일 모두가 같은 판에 도전"),
+		T.t("업적 20개와 카드 뒷면 6종, 라이벌 전적"),
+	]:
+		var l := W.label("·  " + line, 15, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		mf.body_box.add_child(l)
+	var note := W.label(KoreanWrap.wrap_text(T.t("데모 기록은 이 데모 안에만 남아요.")), 13, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mf.body_box.add_child(note)
+	var close_it := func() -> void:
+		var shade := get_node_or_null("DemoEnd")
+		if shade != null:
+			shade.queue_free()
+		var pb := find_child("PlayButton", true, false) as Button
+		if pb != null:
+			pb.grab_focus.call_deferred()
+	mf.close_requested.connect(close_it)
+	var again := W.button(T.t("데모 한 판 더"), "secondary", 16, Vector2(170, 48))
+	again.name = "DemoAgain"
+	again.pressed.connect(close_it)
+	mf.footer_right.add_child(again)
+	var first: Button = again
+	if Demo.STORE_URL != "":
+		var wish := W.button(T.t("스팀 위시리스트에 추가"), "primary", 17, Vector2(240, 48))
+		wish.name = "DemoWishlist"
+		wish.pressed.connect(func(): OS.shell_open(Demo.STORE_URL))
+		mf.footer_right.add_child(wish)
+		first = wish
+	else:
+		mf.footer_left.add_child(W.label(T.t("곧 스팀 상점에서 만나요"), 15, T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700))
+	mf.refresh_layout()
+	Audio.play("relic_chime")
+	first.grab_focus.call_deferred()
 
 
 ## First NEW GAME ever: offer Sal's tutorial once (either answer counts; the menu keeps a button to take it later).
