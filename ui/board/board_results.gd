@@ -104,6 +104,7 @@ func _bar_taker(bar: String) -> Dictionary:
 
 
 func _ev_round_ended(ev: Dictionary) -> void:
+	_clear_all_alarms()
 	Audio.play("round_end")
 	_between_rounds = true
 	if combo_meter != null and is_instance_valid(combo_meter):

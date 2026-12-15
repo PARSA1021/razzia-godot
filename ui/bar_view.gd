@@ -7,6 +7,7 @@ extends Control
 const T = preload("res://ui/tokens.gd")
 const W = preload("res://ui/widgets.gd")
 const CardView = preload("res://ui/card_view.gd")
+const Settings = preload("res://ui/settings.gd")
 
 signal chosen(bar_id)
 signal info_requested(bar_id)      # a tap while the venue is not an answer to a prompt: show what is known about it
@@ -36,10 +37,20 @@ var intel_target := ""
 var boss_target_name := ""
 var boss_target_bounty := 0
 var _tag: Control = null
+## v34: police on the way — a police card has landed here and the raid has not been settled yet. Red and blue
+## lamps run round the venue's frame until it is (board_replay clears it). Visual only.
+var alarm := false: set = _set_alarm
+var _alarm_t := 0.0
+var _alarm_k := 0.0
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
+	set_process(false)          # v34: only the police alarm animates (it turns processing on while it shows)
+
+
+func _ready() -> void:
+	set_process(alarm or _alarm_k > 0.0)       # Godot turns _process on at ready; only the alarm needs it
 
 
 func setup(p_bar_id: String) -> void:
@@ -377,6 +388,64 @@ func _set_focused(v: bool) -> void:
 	_redraw_tag()
 
 
+func _set_alarm(v: bool) -> void:
+	alarm = v
+	if v:
+		_alarm_k = maxf(_alarm_k, 0.01)
+	set_process(true)
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if alarm:
+		_alarm_t += delta
+		_alarm_k = minf(1.0, _alarm_k + delta * 4.0)
+	else:
+		_alarm_k = maxf(0.0, _alarm_k - delta * 3.0)
+		if _alarm_k <= 0.0:
+			set_process(false)
+	queue_redraw()
+
+
+## Two lamps (red, blue) chasing each other round the frame, with a soft wash on the edge they light.
+func _draw_alarm() -> void:
+	if _alarm_k <= 0.0:
+		return
+	var h := venue_h if mode == "card" else size.y
+	var r := Rect2(-3, -3, size.x + 6, h + 6)
+	var per := 2.0 * (r.size.x + r.size.y)
+	var reduce := Settings.reduce_motion
+	var speed := 0.0 if reduce else 0.55
+	for li in 2:
+		var col := Color("e0393e") if li == 0 else Color("3f7bff")
+		var head := fmod(_alarm_t * speed + 0.5 * float(li), 1.0)
+		var seg := 0.22
+		var steps := 14
+		for k in steps:
+			var t0 := head - seg * float(k) / float(steps)
+			var t1 := head - seg * float(k + 1) / float(steps)
+			var a := (1.0 - float(k) / float(steps)) * _alarm_k
+			draw_line(_perim(r, per, t0), _perim(r, per, t1), Color(col, 0.9 * a), 6.0, true)
+			draw_line(_perim(r, per, t0), _perim(r, per, t1), Color(col, 0.25 * a), 18.0, true)
+	# the whole frame breathes faintly between the two colours
+	var mix := 0.5 + 0.5 * sin(_alarm_t * 5.0)
+	draw_rect(r, Color(Color("e0393e").lerp(Color("3f7bff"), mix), 0.35 * _alarm_k), false, 2.0)
+
+
+func _perim(r: Rect2, per: float, t: float) -> Vector2:
+	var d := fposmod(t, 1.0) * per
+	if d < r.size.x:
+		return r.position + Vector2(d, 0)
+	d -= r.size.x
+	if d < r.size.y:
+		return r.position + Vector2(r.size.x, d)
+	d -= r.size.y
+	if d < r.size.x:
+		return r.position + Vector2(r.size.x - d, r.size.y)
+	d -= r.size.x
+	return r.position + Vector2(0, r.size.y - d)
+
+
 func _draw() -> void:
 	if bar_id == "":
 		return
@@ -384,6 +453,7 @@ func _draw() -> void:
 		_draw_card_mode()
 	else:
 		_draw_row_mode()
+	_draw_alarm()
 	if focused:
 		var fh := venue_h if mode == "card" else size.y
 		_sb(Color(0, 0, 0, 0), T.IVORY, 3.0, 12.0).draw(get_canvas_item(), Rect2(-7, -7, size.x + 14, fh + 14))

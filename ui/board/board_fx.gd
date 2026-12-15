@@ -195,6 +195,7 @@ func _make_strip_card_late(pid: String) -> Control:
 
 func _ev_razzia(ev: Dictionary) -> void:
 	var id: String = ev["barId"]
+	_clear_alarm(id)                      # v34: the warning gives way to the raid itself
 	bar_views[id].highlight = true
 	bar_views[id].z_index = 41            # the raided venue stays lit above the wash
 	_set_felt("razzia")
@@ -493,4 +494,84 @@ class BossCounterStamp extends Control:
 		draw_rect(outer.grow(-7.0 * u), Color(accent, 0.55 * al), false, maxf(1.2, 1.8 * u))
 		draw_string(hf, Vector2(outer.position.x, outer.position.y + 18.0 * u + float(hp) * 0.84), headline, HORIZONTAL_ALIGNMENT_CENTER, outer.size.x, hp, Color(accent, al))
 		draw_string(sf, Vector2(outer.position.x, outer.end.y - 16.0 * u), subline, HORIZONTAL_ALIGNMENT_CENTER, outer.size.x, sp, Color("fff4d8", al))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## v34 raid warning (docs/IN_GAME_VISUAL_V32.md §8): the moment the cards land, every venue that got a police card
+## lights up red-and-blue until its raid is settled, the music tightens, and if my gambler sits there I am told.
+## Presentation only — the raid itself is decided by the engine and plays later in venue order (_ev_razzia).
+var _alarmed := {}
+
+
+func _raise_alarms(played: Array) -> void:
+	var raided := {}
+	var mine_at := {}
+	for pc in played:
+		if str(pc.get("type", "")) == "RAZZIA":
+			raided[str(pc["barId"])] = true
+		elif _is_me(str(pc.get("playerId", ""))):
+			mine_at[str(pc["barId"])] = true
+	if raided.is_empty():
+		return
+	for bid in raided:
+		if bar_views.has(bid) and is_instance_valid(bar_views[bid]):
+			bar_views[bid].alarm = true
+			_alarmed[bid] = true
+	if skip:
+		return
+	Audio.tension(true)
+	var threatened := ""
+	for bid in raided:
+		if mine_at.has(bid):
+			threatened = bid
+	if threatened != "":
+		_now_live(func(): return tr("경찰 출동 — 내 도박꾼이 있는 %s!") % T.bar_name(threatened))
+		Audio.play_pitched("denied", 0.8, -8.0)
+	else:
+		_now_live(func(): return tr("경찰 출동 — %d곳") % raided.size())
+
+
+func _clear_alarm(bid: String) -> void:
+	if _alarmed.has(bid):
+		_alarmed.erase(bid)
+		if bar_views.has(bid) and is_instance_valid(bar_views[bid]):
+			bar_views[bid].alarm = false
+		if _alarmed.is_empty():
+			Audio.tension(false)
+
+
+func _clear_all_alarms() -> void:
+	for bid in _alarmed.keys():
+		_clear_alarm(bid)
+
+
+## v34: a card meeting the felt — a soft ring of disturbed nap spreads and fades where it lands (0.35 s, no input
+## blocking). Stronger for the first card of a reveal and for my own card. Off when skipping / reduced motion.
+func _felt_ring(at_global: Vector2, strength: float = 1.0) -> void:
+	if skip or Settings.reduce_motion or fx_layer == null or not is_instance_valid(fx_layer) or not is_inside_tree():
+		return
+	var ring := FeltRing.new()
+	ring.u = u
+	ring.k = strength
+	ring.position = at_global - fx_layer.global_position
+	fx_layer.add_child(ring)
+	var tw := ring.create_tween()
+	tw.tween_property(ring, "t", 1.0, 0.36).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(ring.queue_free)
+
+
+class FeltRing extends Node2D:
+	var u := 1.0
+	var k := 1.0
+	var t := 0.0:
+		set(v):
+			t = v
+			queue_redraw()
+
+	func _draw() -> void:
+		var r := (18.0 + 46.0 * t) * u * (0.7 + 0.3 * k)
+		var a := (1.0 - t) * 0.45 * k
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.42))
+		draw_arc(Vector2.ZERO, r, 0, TAU, 40, Color(0.93, 0.88, 0.75, a), 2.5 * u, true)
+		draw_arc(Vector2.ZERO, r * 0.82, 0, TAU, 40, Color(0, 0, 0, a * 0.6), 4.0 * u, true)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

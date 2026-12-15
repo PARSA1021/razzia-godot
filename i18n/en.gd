@@ -275,6 +275,8 @@ const EN := {
 	"경찰 눈을 피해 들여온 거요. 오래 기다려 주진 않소.": "Smuggled past the cops. It won't wait long.",
 	"경찰 단속": "Police Raid",
 	"경찰 단속 → %s · 주사위 %d · 도박꾼을 쫓아내고 판돈 차지": "Police Raid → %s · Die %d · Bust gamblers and seize the pot",
+	"경찰 출동 — %d곳": "Police inbound — %d venue(s)",
+	"경찰 출동 — 내 도박꾼이 있는 %s!": "Police inbound — %s, where my gambler sits!",
 	"경찰 카드가 나오면 그 술집 도박꾼은 모두 쫓겨나고, 경찰 카드를 낸 사람들이 돈을 나눠 가져요. 도박꾼이 없으면 단속은 허탕이고 돈은 술집에 남아요.": "When a police card shows up, every gambler at that venue is thrown out and the players who sent the police split the money. With no gamblers there, the raid comes up empty and the money stays.",
 	"경찰 카드라. 판돈 {pot}짜리 한 수 배웠군.": "A police card. A {pot} lesson.",
 	"경찰 카드를 그렇게 쓰는구려. 기억해 두겠소.": "So that's how you use police. Noted.",

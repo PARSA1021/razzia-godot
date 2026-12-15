@@ -18,11 +18,13 @@ const Settings = preload("res://ui/settings.gd")
 const Audio = preload("res://ui/audio.gd")
 
 const TIERS := [
+	# v34: the heat climbs through the room's own metals — brass gold, amber, copper, crimson — and tops out at
+	# white-hot champagne (the neon violet is gone)
 	{"at": 1, "ko": "", "col": T.GOLD},
-	{"at": 2, "ko": "좋아!", "col": Color("f2c94c")},
-	{"at": 3, "ko": "뜨겁다!", "col": Color("ff9a3c")},
-	{"at": 4, "ko": "불붙었다!", "col": Color("ff5a3c")},
-	{"at": 6, "ko": "잭팟 러시!", "col": Color("c77dff")},
+	{"at": 2, "ko": "좋아!", "col": Color("f2b64a")},
+	{"at": 3, "ko": "뜨겁다!", "col": Color("e88a3a")},
+	{"at": 4, "ko": "불붙었다!", "col": Color("e0503f")},
+	{"at": 6, "ko": "잭팟 러시!", "col": Color("fff0cc")},
 ]
 
 var u := 1.0

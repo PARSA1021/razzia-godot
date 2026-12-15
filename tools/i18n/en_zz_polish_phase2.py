@@ -163,3 +163,9 @@ T.update({
     "저장하지 못했어요": "Couldn't save the card",
     "%d인 · %s · %d라운드": "%d players · %s · %d rounds",
 })
+
+# v34: the police warning
+T.update({
+    "경찰 출동 — 내 도박꾼이 있는 %s!": "Police inbound — %s, where my gambler sits!",
+    "경찰 출동 — %d곳": "Police inbound — %d venue(s)",
+})

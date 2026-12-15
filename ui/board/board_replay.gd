@@ -489,7 +489,10 @@ func _ev_card_selected(ev: Dictionary) -> void:
 			hv.face_up = false
 			var tw3 := create_tween()
 			tw3.tween_property(hv, "scale:x", 1.0, Settings.dur(0.07) + 0.001)
-			tw3.tween_callback(func(): Audio.play_pitched("card_slam", 1.0))    # v3: a weightier slap on the felt
+			tw3.tween_callback(func():
+				Audio.play_pitched("card_slam", 1.0)        # v3: a weightier slap on the felt
+				if is_instance_valid(hv):
+					_felt_ring(hv.get_global_rect().get_center(), 1.0))
 			tw3.tween_property(hv, "scale", Vector2(1.12, 0.92), Settings.dur(0.06) + 0.001)    # tactile squash-and-stretch landing snap
 			tw3.tween_property(hv, "scale", Vector2.ONE, Settings.dur(0.11) + 0.001).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			await tw3.finished
@@ -575,6 +578,8 @@ func _ev_cards_revealed(ev: Dictionary) -> void:
 		table_cards[pc2["playerId"]] = {"card": _card_dict(pc2), "bar": pc2["barId"], "mini": mini}
 		fl[0].queue_free()
 		fl[2].pulse(Settings.dur(0.5))    # the venue reacts when a card lands on it (follows the speed setting; none with reduced motion)
+		if is_instance_valid(mini) and mini.is_inside_tree():
+			_felt_ring(mini.get_global_rect().get_center(), 1.0 if snap_i == 0 else 0.55)
 		if not skip:
 			Audio.play_pitched("card_snap", pow(1.045, float(mini(snap_i, 7))))
 			if snap_i == 0:
@@ -585,7 +590,11 @@ func _ev_cards_revealed(ev: Dictionary) -> void:
 			strip_views[pid].queue_free()
 	strip_views.clear()
 	_now("카드 공개")
+	_raise_alarms(played)
 	await _wait(0.5)
+
+
+
 
 
 ## v23: the venue that just settled says HOW, on itself (BarView.stamp). Winner names use "나" for me.
@@ -726,6 +735,7 @@ func _stamp_bar(ev: Dictionary) -> void:
 func _ev_bar_resolved(ev: Dictionary) -> void:
 	var id: String = ev["barId"]
 	var kind: String = ev["kind"]
+	_clear_alarm(id)
 	_stamp_bar(ev)
 	_bark_bar(ev)
 	match kind:
@@ -933,6 +943,9 @@ func _ev_money_awarded(ev: Dictionary) -> void:
 	await _wait(wait_dur)
 
 
+const CasinoChip = preload("res://ui/fx/casino_chip.gd")
+
+
 ## Golden casino chip cascade arcing from a venue to the winner's chip on big pots ($40k+). Purely visual juice.
 func _spawn_chip_cascade(from_global: Vector2, to_global: Vector2, count: int) -> void:
 	if skip or Settings.reduce_motion or fx_layer == null or not is_instance_valid(fx_layer) or not is_inside_tree():
@@ -940,11 +953,14 @@ func _spawn_chip_cascade(from_global: Vector2, to_global: Vector2, count: int) -
 	var p0 := from_global - fx_layer.global_position
 	var p2 := to_global - fx_layer.global_position
 	for i in range(count):
-		var chip := Panel.new()
-		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var d := 14.0 * u
+		# v34: real clay chips, mixed denominations (a big pot brings the walnut-and-gold ones), turning in the air
+		var chip := CasinoChip.new()
+		var d := 22.0 * u
 		chip.size = Vector2(d, d)
-		chip.add_theme_stylebox_override("panel", W.sb(T.GOLD if i % 2 == 0 else T.GOLD_LIGHT, Color("5a3b08"), 2, int(d * 0.5), Vector4.ZERO))
+		var big_pot := count >= 8
+		chip.face = ([3, 2, 3, 1] if big_pot else [0, 1, 0, 2])[i % 4]
+		var spins := randf_range(2.5, 4.5) * PI
+		var spin0 := randf_range(0.0, PI)
 		var jitter := Vector2(randf_range(-24.0, 24.0) * u, randf_range(-16.0, 16.0) * u)
 		var start := p0 + jitter - chip.size * 0.5
 		var end := p2 - chip.size * 0.5
@@ -967,6 +983,9 @@ func _spawn_chip_cascade(from_global: Vector2, to_global: Vector2, count: int) -
 			if is_instance_valid(chip):
 				var q := 1.0 - t
 				chip.position = q * q * start + 2.0 * q * t * mid + t * t * end
+				chip.spin = spin0 + spins * t * (1.0 - 0.35 * t)
+				chip.glint = clampf(1.0 - absf(t - 0.5) * 3.0, 0.0, 1.0)
+				chip.queue_redraw()
 		, 0.0, 1.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 		tw.tween_callback(chip.queue_free)
 
