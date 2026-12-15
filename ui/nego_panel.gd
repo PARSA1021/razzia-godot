@@ -923,8 +923,8 @@ func begin_duel(ev: Dictionary) -> void:
 	_rows.visible = false
 	_split.visible = false
 	var big := not _compact_screen()
-	var dsz := _fs(136 if big else 82)
-	var psz := _fs(86 if big else 58)
+	var dsz := _fs(140 if big else 100)
+	var psz := _fs(104 if big else 78)
 	var bar_id_d: String = str(neg.get("barId", ev.get("barId", "")))          # the duel event names its venue too
 	var bar_col_d: Color = T.bar_color(bar_id_d)
 	var hdr_row := HBoxContainer.new()
@@ -1021,8 +1021,8 @@ func begin_duel(ev: Dictionary) -> void:
 	for side in ["A", "B"]:
 		var pid: String = ev["player" + side]
 		var is_ch: bool = pid == ev["challengerId"]
-		var role_col := Color("ff7262") if is_ch else Color("6eb8ff")
-		var card_bg := Color("201012dc") if is_ch else Color("0d1924dc")
+		var role_col := T.WINE_LIGHT if is_ch else T.EMERALD_LIGHT
+		var card_bg := Color(T.BURGUNDY.darkened(0.35), 0.94) if is_ch else Color(T.EMERALD_DEEP.darkened(0.2), 0.94)
 		var card := PanelContainer.new()
 		var csb := W.sb(card_bg, Color(role_col, 0.62), 2, 16, Vector4(12, 10, 12, 10))
 		csb.border_width_top = 4
@@ -1186,6 +1186,58 @@ func begin_duel(ev: Dictionary) -> void:
 		set_status(tr("결투! 주사위와 카드 눈을 더해요."))
 	reset_size()
 	_queue_fit()
+	_standoff.call_deferred(_duel_token, vs_med)
+
+
+## v32 Stage 1 — the standoff: the two players slide in from their sides, the VS plate slams down between them,
+## the pot counts up. ~0.6 s, skippable (any skip / reduced motion shows the end state at once). Visual only.
+func _standoff(token: int, vs_med: Control) -> void:
+	if token != _duel_token or _card_a == null or not is_inside_tree():
+		return
+	if Settings.reduce_motion or _skip() or Settings.dur(0.3) <= 0.0:
+		return
+	await get_tree().process_frame                  # let the containers place the cards first
+	if token != _duel_token or not is_instance_valid(_card_a) or not is_instance_valid(_card_b):
+		return
+	var d := Settings.dur(0.34)
+	var pairs := [[_card_a, -1.0], [_card_b, 1.0]]
+	for pr in pairs:
+		var cd: Control = pr[0]
+		var home := cd.position
+		cd.position = home + Vector2(float(pr[1]) * cd.size.x * 0.55, 0)
+		cd.modulate.a = 0.0
+		var tw := create_tween().set_parallel()
+		tw.tween_property(cd, "position", home, d).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_property(cd, "modulate:a", 1.0, d * 0.7)
+		tw.chain().tween_callback(func():
+			if is_instance_valid(cd) and cd.get_parent() is Container:
+				(cd.get_parent() as Container).queue_sort())     # a resize during the slide must not leave it off its slot
+	if is_instance_valid(vs_med):
+		vs_med.pivot_offset = vs_med.size / 2.0
+		vs_med.scale = Vector2(2.6, 2.6)
+		vs_med.modulate.a = 0.0
+		var vt := create_tween()
+		vt.tween_interval(d * 0.75)
+		vt.tween_property(vs_med, "modulate:a", 1.0, 0.05)
+		vt.parallel().tween_property(vs_med, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		vt.tween_callback(func():
+			if token != _duel_token:
+				return
+			Audio.play("duel")
+			Audio.play_pitched("card_slam", 0.8, -2.0)
+			_panel_shake(Vector2(0, 5.0)))
+		vt.tween_property(vs_med, "scale", Vector2(1.08, 1.08), 0.06)
+		vt.tween_property(vs_med, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if _pot_label != null and _stake > 0:
+		var stake := _stake
+		var pt := create_tween()
+		pt.tween_method(func(v: float):
+			if token == _duel_token and is_instance_valid(_pot_label):
+				_pot_label.text = T.money(int(round(v / float(Eng.MONEY_STEP))) * Eng.MONEY_STEP)
+		, 0.0, float(stake), Settings.dur(0.5)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).set_delay(d * 0.6)
+		pt.tween_callback(func():
+			if token == _duel_token and is_instance_valid(_pot_label):
+				_pot_label.text = T.money(stake))
 
 
 ## small / short screens keep the compact stage (smaller dice and type)
@@ -1243,8 +1295,8 @@ func set_rolls(ev: Dictionary) -> void:
 	var def_face: Control = _face_a if def_side == "A" else _face_b
 	var ch_face: Control = _face_b if def_side == "A" else _face_a
 
-	var ta := Settings.dur(0.85)
-	var tb := Settings.dur(1.25)
+	var ta := Settings.dur(1.05)
+	var tb := Settings.dur(1.45)
 
 	if _skip() or ta <= 0.0:
 		def_die.land(def_roll)
@@ -1252,8 +1304,15 @@ func set_rolls(ev: Dictionary) -> void:
 		ch_die.land(ch_roll)
 		_land_text(ch_sum, ch_sym, ch_roll)
 	else:
+		# v32: the cup rattles, both dice leave the hand; every strike on the felt is the die's own sound
+		Audio.play("dice_cup")
+		Audio.play("dice")
 		def_die.tumble(def_roll, ta, 1.0)
 		ch_die.tumble(ch_roll, tb, -1.0)
+		for dd in [def_die, ch_die]:
+			dd.impact.connect(func(n: int, _st: float):
+				if n == 1 and token == _duel_token:
+					_panel_shake(Vector2(0, 2.0)))
 		var t := 0.0
 		var fast_forward := false
 		while t < ta + 0.15 and not _skip() and is_instance_valid(def_die) and not fast_forward:
@@ -1269,7 +1328,6 @@ func set_rolls(ev: Dictionary) -> void:
 			_land_text(def_sum, def_sym, def_roll)
 			if Settings.screen_shake and not Settings.reduce_motion:
 				_panel_shake(Vector2(0, 3.5))
-			Audio.play("dice")
 			if def_face != null:
 				def_face.emotion = "CONFIDENT" if def_roll >= 4 else "NERVOUS"
 
@@ -1286,7 +1344,6 @@ func set_rolls(ev: Dictionary) -> void:
 			_land_text(ch_sum, ch_sym, ch_roll)
 			if Settings.screen_shake and not Settings.reduce_motion:
 				_panel_shake(Vector2(0, 4.5))
-			Audio.play("dice")
 			if ch_face != null:
 				ch_face.emotion = "CONFIDENT" if ch_roll >= 4 else "NERVOUS"
 

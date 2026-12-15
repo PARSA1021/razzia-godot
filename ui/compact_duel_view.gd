@@ -109,7 +109,7 @@ func setup(duel_ev: Dictionary, names: Dictionary, u: float) -> void:
 
 	var mk_fighter := func(pid: String, sym: int) -> Dictionary:
 		var is_ch := pid == ch_id and ch_id != ""
-		var accent := Color("ff7262") if is_ch else Color("6eb8ff")
+		var accent := T.WINE_LIGHT if is_ch else T.EMERALD_LIGHT
 		var card := PanelContainer.new()
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL

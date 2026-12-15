@@ -20,12 +20,28 @@ const DISABLED_BORDER := Color("494e56")
 const DISABLED_TEXT := Color("808690")
 const TEXT := Color("f7f1e1")
 const TEXT_DIM := Color("d2c3a4")
-const DANGER := Color("f05245")
+const DANGER := Color("e35a4c")          # v32: crimson that still reads as text on walnut (was a neon coral)
 const RAID_RED := Color("c41624")
 const RAID_BLACK := Color("111216")
 const POLICE_BLUE := Color("3b82f6")
-const OK := Color("3ee07a")
+const OK := Color("8ccf99")              # v32: muted casino green (was a neon dashboard green)
 const INK := Color("120d09")
+
+## v32 palette (docs/IN_GAME_VISUAL_V32.md): one material set for every in-game screen.
+## Walnut = what the room is made of, emerald = the felt you play on, burgundy/wine = rivalry and risk,
+## brass/gold = reward and the thing to press, ivory/cream = what you read. Crimson stays for raids and losses.
+const WALNUT_DEEP := Color("0d0a07")
+const WALNUT := Color("1a130d")
+const WALNUT_HI := Color("2a1e13")
+const EMERALD_DEEP := Color("0b2219")
+const EMERALD := Color("1f5c45")
+const EMERALD_LIGHT := Color("7cc7a2")    # defender / "holding" text and rims
+const BURGUNDY := Color("4d151d")
+const WINE := Color("8e2a35")
+const WINE_LIGHT := Color("e48c86")       # challenger / "attacking" text and rims
+const IVORY := Color("eee2c4")
+const CHARCOAL := Color("26221e")
+const WARM_GRAY := Color("8c8274")
 
 ## 6 CVD-verified (Protan/Deutan/Tritan) venue hues — separated by hue + luminance and distinct from green felt (#15452b) & Police crimson (#c41624)
 const BAR_COLORS := {
