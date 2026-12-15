@@ -664,6 +664,39 @@ func _ev_game_ended(ev: Dictionary) -> void:
 		frame.body_box.add_child(ach)
 		get_tree().create_timer(1.0, true, false, true).timeout.connect(func(): Audio.play("achieve"))
 
+	# v30: the result card — a picture of this game to post (ui/share_card.gd); one press saves it as a PNG
+	if human_id != "":
+		var share_row := VBoxContainer.new()
+		share_row.add_theme_constant_override("separation", 4)
+		var share_btn := W.button(tr("결과 카드 저장"), "secondary", int(round(maxf(14.0, 15.0 * sc))), Vector2(220.0 * sc, 44.0))
+		share_btn.name = "ShareButton"
+		share_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var share_note := W.label("", int(round(maxf(12.0, 13.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
+		share_note.name = "ShareNote"
+		share_note.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		share_note.visible = false
+		share_row.add_child(share_btn)
+		share_row.add_child(share_note)
+		frame.body_box.add_child(share_row)
+		var g_combo := g_best
+		share_btn.pressed.connect(func():
+			share_btn.disabled = true
+			var ShareCard = load("res://ui/share_card.gd")
+			var img: Image = await ShareCard.render(get_tree(), ShareCard.data_from(state, human_id, names, g_combo))
+			var path: String = ShareCard.save(img)
+			if not is_instance_valid(share_btn):
+				return
+			share_btn.disabled = false
+			share_note.visible = true
+			if path == "":
+				share_note.text = tr("저장하지 못했어요")
+				return
+			last_share_path = path
+			share_note.text = tr("저장했어요: %s") % path
+			Audio.play("achieve")
+			if DisplayServer.get_name() != "headless" and not OS.has_feature("web") and OS.get_environment("ZOCARI_NO_OPEN") != "1":
+				OS.shell_open(path.get_base_dir()))
+
 	# Footer: single aligned row — Secondary "게임 요약" · Secondary "메인 메뉴" · Primary "한 판 더" (first focus)
 	var sum_btn := W.button(tr("게임 요약"), "secondary", int(round(maxf(15.0, 16.0 * sc))), Vector2(130.0 * sc, 48.0))
 	sum_btn.name = "SummaryButton"

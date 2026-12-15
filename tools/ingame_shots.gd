@@ -62,7 +62,13 @@ func _run() -> void:
 		cfg["relics"] = []
 		cfg["ascension"] = 0
 		cfg.merge(preload("res://ui/records.gd").relic_intro_flags(true), true)
-	Engine.time_scale = 4.0
+	if str(args.get("movie", "0")) == "1":
+		# v30: trailer footage (godot --write-movie ... --fixed-fps 30): sound on, real speed from the start, a timeline
+		# of what happened when (frame numbers) for cutting
+		Settings.sfx_on = true
+		Settings.music_on = str(args.get("music", "1")) == "1"
+		Settings.speed_name = str(args.get("speed", "normal"))
+	Engine.time_scale = 4.0 if str(args.get("movie", "0")) != "1" else 1.0
 	game = Game.new()
 	game.autosave_enabled = false
 	game.bot = _bot
@@ -82,6 +88,20 @@ func _run() -> void:
 			while int(game.state.get("round", 0)) < int(args.get("round", 3)) and Time.get_ticks_msec() - t1 < 120000:
 				await _frames(5)
 		Engine.time_scale = 1.0
+		if str(args.get("movie", "0")) == "1":
+			var f0 := Engine.get_process_frames()
+			print("MOVIE_START frame=%d round=%d" % [f0, int(game.state.get("round", 0))])
+			var seen := int((game.state["events"] as Array).size())
+			while Engine.get_process_frames() - f0 < int(float(args.get("secs", 40)) * 30.0):
+				await process_frame
+				var evs: Array = game.state["events"]
+				while seen < evs.size():
+					var e: Dictionary = evs[seen]
+					seen += 1
+					if str(e["type"]) in ["ROUND_STARTED", "CARDS_REVEALED", "BAR_RESOLVED", "NEGOTIATION_STARTED", "DUEL_RESOLVED", "RAZZIA_ACTIVATED", "ROUND_ENDED", "ACT_STARTED", "GAME_ENDED"]:
+						print("EV f=%d %s %s %s" % [Engine.get_process_frames(), e["type"], str(e.get("barId", "")), str(e.get("kind", ""))])
+			quit()
+			return
 		for i in int(args.get("frames", 30)):
 			await create_timer(float(args.get("every", 0.8)), true, false, true).timeout
 			await _shot("f%02d" % i)

@@ -154,3 +154,12 @@ T.update({
     "곧 스팀 상점에서 만나요": "Coming soon to the Steam store",
     "정식 버전에서 만나요": "Meet them in the full game",
 })
+
+# v30: the result card
+T.update({
+    "최종 순위": "Final standings",
+    "결과 카드 저장": "Save result card",
+    "저장했어요: %s": "Saved: %s",
+    "저장하지 못했어요": "Couldn't save the card",
+    "%d인 · %s · %d라운드": "%d players · %s · %d rounds",
+})

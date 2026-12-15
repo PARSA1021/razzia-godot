@@ -825,6 +825,7 @@ var settle_mismatch := 0        # display record vs engine ROUND_ENDED totals (t
 
 
 var new_achievements: Array = []
+var last_share_path := ""      # v30: where the result card was saved last (tests read it)
 var last_extra: Dictionary = {}      # achievement ids unlocked by the game that just ended
 
 
