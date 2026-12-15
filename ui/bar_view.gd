@@ -390,10 +390,20 @@ func _set_focused(v: bool) -> void:
 
 func _set_alarm(v: bool) -> void:
 	alarm = v
+	if _alarm_still():
+		# v35: low-power presets / reduced motion — the lamps stand still (lit red and blue halves), no animation loop
+		_alarm_k = 1.0 if v else 0.0
+		set_process(false)
+		queue_redraw()
+		return
 	if v:
 		_alarm_k = maxf(_alarm_k, 0.01)
 	set_process(true)
 	queue_redraw()
+
+
+func _alarm_still() -> bool:
+	return Settings.reduce_motion or Settings.quality_effective in ["BATTERY", "DECK_40"]
 
 
 func _process(delta: float) -> void:
@@ -414,8 +424,7 @@ func _draw_alarm() -> void:
 	var h := venue_h if mode == "card" else size.y
 	var r := Rect2(-3, -3, size.x + 6, h + 6)
 	var per := 2.0 * (r.size.x + r.size.y)
-	var reduce := Settings.reduce_motion
-	var speed := 0.0 if reduce else 0.55
+	var speed := 0.0 if _alarm_still() else 0.55
 	for li in 2:
 		var col := Color("e0393e") if li == 0 else Color("3f7bff")
 		var head := fmod(_alarm_t * speed + 0.5 * float(li), 1.0)
@@ -427,8 +436,8 @@ func _draw_alarm() -> void:
 			var a := (1.0 - float(k) / float(steps)) * _alarm_k
 			draw_line(_perim(r, per, t0), _perim(r, per, t1), Color(col, 0.9 * a), 6.0, true)
 			draw_line(_perim(r, per, t0), _perim(r, per, t1), Color(col, 0.25 * a), 18.0, true)
-	# the whole frame breathes faintly between the two colours
-	var mix := 0.5 + 0.5 * sin(_alarm_t * 5.0)
+	# the whole frame breathes faintly between the two colours (still: half and half)
+	var mix := 0.5 if _alarm_still() else 0.5 + 0.5 * sin(_alarm_t * 5.0)
 	draw_rect(r, Color(Color("e0393e").lerp(Color("3f7bff"), mix), 0.35 * _alarm_k), false, 2.0)
 
 

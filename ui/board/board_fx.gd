@@ -548,7 +548,7 @@ func _clear_all_alarms() -> void:
 ## v34: a card meeting the felt — a soft ring of disturbed nap spreads and fades where it lands (0.35 s, no input
 ## blocking). Stronger for the first card of a reveal and for my own card. Off when skipping / reduced motion.
 func _felt_ring(at_global: Vector2, strength: float = 1.0) -> void:
-	if skip or Settings.reduce_motion or fx_layer == null or not is_instance_valid(fx_layer) or not is_inside_tree():
+	if skip or Settings.reduce_motion or Settings.quality_effective == "BATTERY" or fx_layer == null or not is_instance_valid(fx_layer) or not is_inside_tree():
 		return
 	var ring := FeltRing.new()
 	ring.u = u

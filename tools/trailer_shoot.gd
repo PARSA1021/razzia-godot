@@ -202,6 +202,15 @@ func _direct(secs: float, until_round: int) -> void:
 	var after_end := -1
 	while _f() < limit:
 		await process_frame
+		if args.has("perf") and _f() % 10 == 0:
+			# v35: what one frame costs right now (draw calls, primitives, script/process ms, nodes)
+			print("PERF f=%d draws=%d prims=%d proc_ms=%.2f nodes=%d objs=%d orphans=%d" % [_f(),
+				Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+				Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
+				Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+				Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
+				Performance.get_monitor(Performance.OBJECT_COUNT),
+				Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)])
 		if args.has("debug") and _f() % 150 == 0:
 			var names := []
 			for b in game.modal_layer.find_children("*", "Button", true, false):

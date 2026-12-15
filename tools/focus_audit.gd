@@ -331,7 +331,7 @@ func _game_screens(relic: bool) -> void:
 		if str(ev["type"]) == "GAME_ENDED":
 			_ended = true
 			_game.bot = Callable())                       # the final board waits for a real press
-	while is_instance_valid(_game) and Time.get_ticks_msec() - t0 < 240000:
+	while is_instance_valid(_game) and Time.get_ticks_msec() - t0 < int(args.get("budget_ms", 240000)):
 		if _want.is_empty() and _stop_at == "" and targets.all(func(k): return _audited.has(k)):
 			break
 		await _frames(5)

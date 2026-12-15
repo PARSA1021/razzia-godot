@@ -695,7 +695,9 @@ func _ev_game_ended(ev: Dictionary) -> void:
 			last_share_path = path
 			share_note.text = tr("저장했어요: %s") % path
 			Audio.play("achieve")
-			if DisplayServer.get_name() != "headless" and not OS.has_feature("web") and OS.get_environment("ZOCARI_NO_OPEN") != "1":
+			var on_deck := OS.get_environment("SteamDeck") == "1" or OS.get_environment("STEAMDECK") == "1"
+			# v35: no file manager on a Steam Deck (Gaming Mode would leave the game) — the path line is enough there
+			if not on_deck and DisplayServer.get_name() != "headless" and not OS.has_feature("web") and OS.get_environment("ZOCARI_NO_OPEN") != "1":
 				OS.shell_open(path.get_base_dir()))
 
 	# Footer: single aligned row — Secondary "게임 요약" · Secondary "메인 메뉴" · Primary "한 판 더" (first focus)

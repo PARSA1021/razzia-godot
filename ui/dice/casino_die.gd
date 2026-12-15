@@ -68,6 +68,10 @@ func _init() -> void:
 	set_process(false)
 
 
+func _ready() -> void:
+	_update_process()          # v35: Godot switches _process on at ready; a resting die must not redraw every frame
+
+
 func _set_value(v: int) -> void:
 	value = v
 	if v > 0 and _t < 0.0 and top_face(basis) != v:
@@ -96,8 +100,14 @@ func _set_dim(v: bool) -> void:
 	modulate = Color(0.58, 0.56, 0.54, 1.0) if v else Color.WHITE
 
 
+## v35: low-power presets redraw only when something changes; the waiting die then rests still (the throw itself
+## always plays: it is the moment the player is watching).
+static func _calm() -> bool:
+	return Settings.reduce_motion or Settings.quality_effective in ["BATTERY", "DECK_40"]
+
+
 func _update_process() -> void:
-	set_process(_t >= 0.0 or (idle and not Settings.reduce_motion) or _pulse > 0.0)
+	set_process(_t >= 0.0 or (idle and not _calm()) or (_pulse > 0.0 and not _calm()))
 
 
 ## ------------------------------------------------------------------ orientation helpers (pure, testable)
@@ -326,7 +336,7 @@ func _face_pt(n: Vector3, u: Vector3, v: Vector3, q: Vector2) -> Vector3:
 
 func _draw() -> void:
 	var s := minf(size.x, size.y) * 0.7                        # cube edge in pixels
-	var c := size / 2.0 + Vector2(0, s * 0.12)
+	var c := size / 2.0 + Vector2(0, s * 0.02)          # v35: clear of the score plate under it (4K check)
 	var table := c + Vector2(pos.x, -pos.y * cos(TILT)) * s
 	var body := table + Vector2(0, -pos.z * s * 0.95)            # height reads clearly on screen
 	# contact shadow on the felt: smaller and fainter the higher the die is
@@ -401,8 +411,7 @@ func _draw() -> void:
 				draw_colored_polygon(dot, WINE * Color(0.9 + 0.2 * lam, 0.9 + 0.2 * lam, 0.9 + 0.2 * lam, 1.0))
 			else:
 				draw_colored_polygon(dot, INK)
-			# the pit is drilled: a faint lit rim
-			draw_polyline(_close(dot), Color(1, 1, 1, 0.10 * lam), maxf(1.0, s * 0.012), true)
+			# (v35: the faint lit rim per pip is gone — two draw calls a pip for a 10 % highlight nobody saw; Phase 6)
 	if idle:
 		var top_n := basis * Vector3(0, 0, 1)
 		var tc := _project(top_n * 0.5, origin, s)
