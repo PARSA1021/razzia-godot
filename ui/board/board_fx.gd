@@ -179,6 +179,7 @@ func _add_strip_back(pid: String, _animate: bool) -> void:
 	cv.card = {}
 	cv.face_up = false
 	cv.caption = "" if compact else _nm(pid)
+	cv.table_style = true                 # v38: turns over as a table card (see CardView._draw_table_face)
 	# Keep face-down backs hidden while thinking (left rail ✓ already shows who is ready); revealed cleanly at flip time
 	# v25: portrait has no rail and no ✓, so there the face-down card IS the "this player is in" signal: shown at once
 	cv.visible = not landscape

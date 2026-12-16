@@ -463,6 +463,7 @@ func _ev_card_selected(ev: Dictionary) -> void:
 		if old != null and old.is_valid():
 			old.kill()
 		hv.caption = "" if compact else _nm(pid)
+		hv.table_style = true
 		_layout_hand()
 		strip_views[pid] = hv
 		var slot := strip_slot_pos(pid)
@@ -518,6 +519,7 @@ func _ev_cards_revealed(ev: Dictionary) -> void:
 		flips.append([sv, pc])
 	for f in flips:
 		f[0].visible = true
+		f[0].pivot_offset = f[0].size / 2.0          # v38: turns over on its own centre (was its left edge)
 		f[0].scale.x = 0.0
 	Audio.play("flip")
 	for f in flips:
@@ -525,9 +527,21 @@ func _ev_cards_revealed(ev: Dictionary) -> void:
 		f[0].face_up = true
 	var tw2 := _tween()
 	tw2.set_parallel(true)
+	var fi := 0
 	for f in flips:
-		tw2.tween_property(f[0], "scale:x", 1.0, Settings.dur(0.18) + 0.001)
+		var cvf: Control = f[0]
+		var dl := Settings.dur(0.05) * fi              # left to right, a dealer's rhythm
+		tw2.tween_property(cvf, "scale:x", 1.0, Settings.dur(0.18) + 0.001).set_delay(dl)
+		if not Settings.reduce_motion and "glint" in cvf:
+			# a small lift as it lands and the lamp light crossing it
+			tw2.tween_property(cvf, "scale:y", 1.06, Settings.dur(0.09) + 0.001).set_delay(dl)
+			tw2.tween_property(cvf, "scale:y", 1.0, Settings.dur(0.14) + 0.001).set_delay(dl + Settings.dur(0.09)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw2.tween_property(cvf, "glint", 1.0, Settings.dur(0.45) + 0.001).from(0.0).set_delay(dl + Settings.dur(0.14))
+		fi += 1
 	await tw2.finished
+	for f in flips:
+		if "glint" in f[0]:
+			f[0].glint = -1.0
 	await _wait(0.5)
 	# the human's own card leaves the hand
 	var mine := _hand_view_by_id(my_selected_id)

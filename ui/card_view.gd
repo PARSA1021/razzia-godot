@@ -26,6 +26,10 @@ var interactive := false: set = _set_interactive
 var hit_exclude: Control = null                  # a control the extended area must not cover (the PLAY button)
 var hit_extend := 0.0                              # px below the card that still count as "on the card" (a lifted card leaves its resting footprint)
 var art_mini := false                              # card lying on a venue poster: art + die + player name (BarView sets it)
+## v38: a card played face up on the table beside the deck (the reveal strip): the card's own art, one venue ribbon,
+## a casino die set into the art, the player's brass name plate. `glint` (0..1) sweeps a lamp highlight across it.
+var table_style := false: set = _set_table_style
+var glint := -1.0: set = _set_glint
 var caption := "": set = _set_caption       # small name tag (player name) under compact cards
 var hovering := false
 var _hover_uv := Vector2(0.5, 0.5)
@@ -191,6 +195,16 @@ func _set_out(v: bool) -> void:
 	queue_redraw()
 
 
+func _set_table_style(v: bool) -> void:
+	table_style = v
+	queue_redraw()
+
+
+func _set_glint(v: float) -> void:
+	glint = v
+	queue_redraw()
+
+
 func _set_caption(v: String) -> void:
 	caption = v
 	queue_redraw()
@@ -267,6 +281,8 @@ func _draw() -> void:
 		return
 	if card.is_empty() or not face_up:
 		_draw_back(w, h)
+	elif table_style and w >= 40.0:
+		_draw_table_face(w, h)
 	elif art_mini and w >= 48.0:
 		_draw_mini_face(w, h)
 	elif w < 84.0:
@@ -661,6 +677,103 @@ func _draw_mini_face(w: float, h: float) -> void:
 			npx -= 1
 		T.note_text(self, npx, caption)
 		draw_string(nf, Vector2(5.0 * k, by + nb * 0.5 + npx * 0.36), caption, HORIZONTAL_ALIGNMENT_CENTER, w - 10.0 * k, npx, T.TEXT)
+
+
+## ----- table face (v38): the played card, turned over on the felt beside the deck -----
+## Reads top to bottom: WHERE (venue ribbon, or the police band with its target) -> the card's art -> HOW STRONG (the die,
+## set into the art's lower edge) -> WHO (brass name plate). Every word appears once.
+func _draw_table_face(w: float, h: float) -> void:
+	var k := w / 64.0
+	var col := T.bar_color(str(card.get("barId", "")))
+	var razzia := is_razzia()
+	var ci := get_canvas_item()
+	var rad := 5.0 * k
+	# lying on the felt: a soft two-step shadow toward the player, then a paper edge for its thickness
+	_sb(Color(0, 0, 0, 0.28), Color(0, 0, 0, 0), 0, rad * 1.6).draw(ci, Rect2(-1.0 * k, 3.0 * k, w + 2.0 * k, h + 2.5 * k))
+	_sb(Color(0, 0, 0, 0.42), Color(0, 0, 0, 0), 0, rad).draw(ci, Rect2(0.6 * k, 1.8 * k, w, h))
+	_sb(Color("b9a785"), Color(0, 0, 0, 0), 0, rad).draw(ci, Rect2(0, 1.2 * k, w, h))
+	var frame := Color("c8342d") if razzia else col
+	_sb(Color("15100b"), frame, maxf(1.5, 2.0 * k), rad).draw(ci, Rect2(0, 0, w, h))
+	# the plate at the bottom (who played it) and the art above it
+	var plate_h := 15.0 * k if caption != "" else 0.0
+	var pad := 2.6 * k
+	var art := Rect2(pad, pad, w - pad * 2.0, h - pad * 2.0 - plate_h)
+	var tex: Texture2D = T.art("razzia", str(card.get("barId", ""))) if razzia else T.art("zocker", str(card.get("barId", "")))
+	if tex != null:
+		T.draw_cover(self, tex, art, 0.3)
+	else:
+		_draw_art_fallback(art, col, razzia, art.size.x / 130.0)
+	# the art darkens toward its lower edge so the die stands clear; raid art takes the target's colour
+	draw_polygon(PackedVector2Array([Vector2(art.position.x, art.position.y + art.size.y * 0.45), Vector2(art.end.x, art.position.y + art.size.y * 0.45), art.end, Vector2(art.position.x, art.end.y)]),
+		PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0.04, 0.03, 0.02, 0.72), Color(0.04, 0.03, 0.02, 0.72)]))
+	if razzia:
+		_venue_wash(art, col)
+	draw_rect(art, Color(T.GOLD, 0.42), false, maxf(1.0, 0.9 * k))
+	# the ribbon across the top of the art
+	var rb := Rect2(art.position.x, art.position.y, art.size.x, 13.0 * k)
+	var phys := T.phys(self)
+	if razzia:
+		draw_rect(rb, Color("7d181c"))
+		var st := 3.4 * k                               # hazard chevrons at both ends: police by shape, not only colour
+		for side in [0, 1]:
+			var x0: float = rb.position.x if side == 0 else rb.end.x - st * 2.0
+			for j in 2:
+				var xx := x0 + float(j) * st
+				draw_colored_polygon(PackedVector2Array([Vector2(xx, rb.position.y), Vector2(xx + st * 0.5, rb.position.y), Vector2(xx + st, rb.end.y), Vector2(xx + st * 0.5, rb.end.y)]), Color("f2cf78"))
+		draw_rect(Rect2(rb.position.x, rb.end.y, rb.size.x, maxf(1.0, 1.4 * k)), col)     # the target venue's colour under it
+	else:
+		draw_rect(rb, col)
+		draw_rect(Rect2(rb.position.x, rb.end.y - maxf(1.0, 0.8 * k), rb.size.x, maxf(1.0, 0.8 * k)), Color(0, 0, 0, 0.35))
+	var label: String = ("→ " + str(T.BAR_SHORT.get(str(card.get("barId", "")), ""))) if razzia else str(T.BAR_SHORT.get(str(card.get("barId", "")), ""))
+	var lf := T.font("stamp" if razzia else "title", 800)
+	var room := rb.size.x - (15.5 * k if razzia else 4.0 * k)     # raid: clear of the chevrons
+	var lpx := int(round(8.4 * k))
+	while lpx > 6 and lf.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, lpx).x > room:
+		lpx -= 1
+	var ink := Color("f6d97e") if razzia else _on_color_ink(col)
+	if lpx * phys >= 6.0:
+		T.note_text(self, lpx, label)
+		draw_string(lf, Vector2(rb.position.x + (rb.size.x - room) / 2.0, rb.get_center().y + lpx * 0.36), label, HORIZONTAL_ALIGNMENT_CENTER, room, lpx, ink)
+	elif razzia:
+		_draw_police_star(rb.get_center(), rb.size.y * 0.36, Color("fff4d8"))
+	else:
+		var v_ico: Texture2D = T.venue_icon(str(card.get("barId", "")))
+		if v_ico != null:
+			draw_texture_rect(v_ico, Rect2(rb.get_center() - Vector2(5.0, 5.0) * k, Vector2(10.0, 10.0) * k), false, ink)
+	if razzia:                                          # a small police crest under the band
+		var cr := Rect2(art.position.x + 2.0 * k, rb.end.y + 2.5 * k, 11.0 * k, 11.0 * k)
+		_sb(Color("7a1317f0"), Color("f2cf78"), maxf(1.0, 0.9 * k), 2.0 * k).draw(ci, cr)
+		_draw_police_star(cr.get_center(), cr.size.x * 0.33, Color("ffe28a"))
+	# the die, set into the lower edge of the art: a casino die with a shadow under it
+	var d := minf(w * 0.42, art.size.y * 0.42)
+	var dr := Rect2(w / 2.0 - d / 2.0, art.end.y - d * 0.62, d, d)
+	_sb(Color(0, 0, 0, 0.45), Color(0, 0, 0, 0), 0, d * 0.22).draw(ci, Rect2(dr.position + Vector2(0.8 * k, 2.2 * k), dr.size))
+	if razzia:
+		_draw_die_police(dr, int(card.get("dieSymbol", 1)), k * 0.75, col)
+	else:
+		_draw_die(dr, int(card.get("dieSymbol", 1)), k * 0.75)
+	# the brass name plate
+	if caption != "":
+		var pr := Rect2(pad, h - pad - plate_h + 0.6 * k, w - pad * 2.0, plate_h - 0.6 * k)
+		draw_rect(pr, Color("231710"))
+		draw_rect(Rect2(pr.position.x, pr.position.y, pr.size.x, maxf(1.0, 1.0 * k)), Color(T.BRASS, 0.9))
+		var me := caption == tr("나") or caption == "나"
+		var nf := T.font("ui", 800 if me else 700)
+		var npx := int(round(8.6 * k))
+		while npx > 6 and nf.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, npx).x > pr.size.x - 4.0 * k:
+			npx -= 1
+		T.note_text(self, npx, caption)
+		draw_string(nf, Vector2(pr.position.x + 2.0 * k, pr.get_center().y + npx * 0.38 + 0.4 * k), caption, HORIZONTAL_ALIGNMENT_CENTER, pr.size.x - 4.0 * k, npx, T.GOLD_LIGHT if me else T.TEXT)
+	# the inner brass line and, while it turns over, a band of lamp light crossing the card
+	_sb(Color(0, 0, 0, 0), Color(T.GOLD, 0.28), maxf(1.0, 0.8 * k), rad * 0.7).draw(ci, Rect2(1.6 * k, 1.6 * k, w - 3.2 * k, h - 3.2 * k))
+	if glint >= 0.0 and glint <= 1.0:
+		var gx := lerpf(-w * 0.6, w * 1.4, glint)
+		var gw := w * 0.28
+		var a := sin(glint * PI) * 0.32
+		var poly := PackedVector2Array([Vector2(gx, 0), Vector2(gx + gw, 0), Vector2(gx + gw - h * 0.35, h), Vector2(gx - h * 0.35, h)])
+		var clipped := Geometry2D.intersect_polygons(poly, PackedVector2Array([Vector2(1, 1), Vector2(w - 1, 1), Vector2(w - 1, h - 1), Vector2(1, h - 1)]))
+		for cp in clipped:
+			draw_colored_polygon(cp, Color(1.0, 0.92, 0.7, a))
 
 
 ## ----- compact face (stack under a bar, table slots) -----

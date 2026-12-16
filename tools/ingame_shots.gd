@@ -133,6 +133,26 @@ func _run() -> void:
 	await _pad(JOY_BUTTON_A)                       # choose the focused card
 	await _frames(10)
 	await _shot("picked")
+	if str(args.get("reveal", "0")) == "1":
+		# v38: the moment every played card turns face up beside the deck (CARDS_REVEALED)
+		var seen := int((game.state["events"] as Array).size())
+		await _pad(JOY_BUTTON_A)                   # play the chosen card
+		var t2 := Time.get_ticks_msec()
+		var found := false
+		while not found and Time.get_ticks_msec() - t2 < 20000:
+			await process_frame
+			var evs: Array = game.state["events"]
+			while seen < evs.size():
+				if str((evs[seen] as Dictionary)["type"]) == "CARDS_REVEALED":
+					found = true
+				seen += 1
+		print("REVEAL found=", found)
+		await create_timer(float(args.get("after", 0.85)), true, false, true).timeout
+		await _shot("reveal")
+		await create_timer(0.25, true, false, true).timeout
+		await _shot("reveal2")
+		quit()
+		return
 	var police := -1
 	for i in game.hand_views.size():
 		var hv = game.hand_views[i]
