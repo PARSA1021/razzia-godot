@@ -20,19 +20,17 @@ const I18n = preload("res://ui/i18n.gd")
 const BackRoom = preload("res://ui/menu/back_room.gd")
 
 ## v36: who answers when an item is pointed at (each in their own voice — docs/VOICE_GUIDE.md)
+## v38.1: Vito keeps his cigar and says nothing on the title screen (the user's call) — no bubble of his here.
 const HOVER_LINES := {
-	"PlayButton": ["Vito", "앉으시오. 판은 이미 깔렸소."],
 	"ContinueButton": ["Lola", "어머, 다시 왔네? 하던 판 마저 할래?"],
 	"DailyChallengeButton": ["Dutch", "오늘의 시드일세. 모두가 같은 패로 시작하지."],
 	"TutorialButton": ["Mack", "처음이면 튜토리얼부터. 손해 볼 일 없어."],
 	"HowToPlayButton": ["Mack", "규칙은 간단해. 살아남는 게 어렵지."],
 	"RecordsButton": ["Dutch", "장부는 거짓말을 안 하네, 자네."],
 	"SettingsButton": ["Lola", "분위기 좀 바꿔 볼까?"],
-	"QuitButton": ["Vito", "벌써 가시오? 문은 늘 열려 있소."],
 }
 ## and what the table says while nobody points at anything
 const IDLE_LINES := [
-	["Vito", "오늘 밤 판돈이 두둑하오."],
 	["Lola", "경찰 냄새 안 나? 기분 탓인가."],
 	["Mack", "숫자는 맞춰야지. 언제나."],
 	["Dutch", "자네 자리는 비워 뒀네."],
@@ -111,10 +109,11 @@ func _talk_on_hover(b: Button) -> void:
 		if _room == null or not is_instance_valid(_room):
 			return
 		_quiet = 0.0
+		_room.seat(str(b.name) == "PlayButton")
 		if line.is_empty():
+			_room.say("", "")
 			return
 		_room.say(str(line[0]), T.t(str(line[1])))
-		_room.seat(str(b.name) == "PlayButton")
 	b.mouse_entered.connect(say)
 	b.focus_entered.connect(say)
 
