@@ -31,6 +31,18 @@ const MANNER := {
 	"Dutch": {"cards": "fan", "chips": 3, "chip": 0},     # the professor: a tight fan of two, held close
 }
 const SEATED_DIR := "res://assets/characters_seated/"
+## v37.1: the painted club (the four rivals seated at the table with their cards — the user's illustration). When the
+## file is there the scene is that picture; the procedural room stays as the fallback. Points are in its pixels.
+const CLUB_ART := "res://assets/art/menu/club_table.jpg"
+const CLUB := {
+	"size": Vector2(1720, 1530),
+	"heads": [Vector2(404, 628), Vector2(753, 634), Vector2(1165, 634), Vector2(1524, 655)],  # top of each head
+	"cigar": Vector2(579, 895),
+	"lamp": Vector2(1080, 407),
+	"table_c": Vector2(900, 1214), "table_rx": 745.0, "table_ry": 185.0,
+	"focus_x": 964.0,          # centre of the four, for narrow (portrait) screens
+}
+var illustrated := false
 
 var portrait := false:
 	set(v):
@@ -70,6 +82,9 @@ func _ready() -> void:
 	for p in POSTERS:
 		_tex[p] = T._load_tex_file("res://assets/art/bars/%s.jpg" % p)
 	_tex["back"] = T._load_tex_file("res://assets/art/cards/card_back.jpg")
+	if ResourceLoader.exists(CLUB_ART) or FileAccess.file_exists(CLUB_ART):
+		_tex["club"] = T._load_tex_file(CLUB_ART)
+	illustrated = _tex.get("club") != null
 	var r := RandomNumberGenerator.new()
 	r.seed = 1927
 	for i in 260:
@@ -127,15 +142,52 @@ func seat(on: bool) -> void:
 
 ## ------------------------------------------------------------------ geometry (shared with the live layer)
 
+## Where the painting sits: covers the right of a landscape screen (the menu column on the left), the bottom of a
+## portrait one; anchored to the bottom so the table is never cut.
+func art_rect() -> Rect2:
+	var w := size.x
+	var h := size.y
+	var src: Vector2 = CLUB["size"]
+	var sc: float
+	var pos: Vector2
+	if portrait:
+		sc = maxf(w / (src.x * 0.86), h * 0.42 / src.y)
+		pos = Vector2(w * 0.5 - float(CLUB["focus_x"]) * sc, h - src.y * sc + h * 0.05)  # heads below the menu; the near rail runs off the bottom
+	else:
+		# full height where the screen is wide enough; on narrow ones (4:3) smaller, so Vito stays clear of the menu
+		sc = maxf(minf(h / src.y, w * 0.63 / (src.x - 250.0)), w * 0.6 / src.x)
+		pos = Vector2(w - src.x * sc, h - src.y * sc)
+	return Rect2(pos, src * sc)
+
+
+func art_point(p: Vector2) -> Vector2:
+	var r := art_rect()
+	return r.position + p * (r.size.x / float((CLUB["size"] as Vector2).x))
+
+
+func smoke_origin() -> Vector2:
+	if illustrated:
+		return art_point(CLUB["cigar"])
+	return (seats()[0] as Vector2) + Vector2(face_r() * 0.6, -face_r() * 0.3)
+
+
 func table() -> Dictionary:
 	var w := size.x
 	var h := size.y
+	if illustrated:
+		var k := art_rect().size.x / float((CLUB["size"] as Vector2).x)
+		return {"c": art_point(CLUB["table_c"]), "rx": float(CLUB["table_rx"]) * k, "ry": float(CLUB["table_ry"]) * k, "lamp": art_point(CLUB["lamp"])}
 	if portrait:
 		return {"c": Vector2(w * 0.5, h * 0.91), "rx": w * 0.46, "ry": h * 0.055, "lamp": Vector2(w * 0.5, -h * 0.02)}
 	return {"c": Vector2(w * 0.72, h * 0.80), "rx": w * 0.26, "ry": h * 0.13, "lamp": Vector2(w * 0.745, h * 0.25)}
 
 
 func seats() -> Array:
+	if illustrated:                                      # so that the bubble (seat - 1.25 face_r) lands on each head
+		var out2: Array = []
+		for hp in CLUB["heads"]:
+			out2.append(art_point(hp) + Vector2(0, face_r() * 1.25))
+		return out2
 	var tb := table()
 	var c: Vector2 = tb["c"]
 	var rx: float = tb["rx"]
@@ -171,12 +223,13 @@ func _relayout() -> void:
 	var ds := minf(size.x, size.y) * 0.062
 	for i in _dice.size():
 		var d: Control = _dice[i]
-		d.visible = not portrait
+		d.visible = not portrait and not illustrated
 		d.size = Vector2(ds, ds)
 		d.position = c + Vector2(rx * (0.20 + 0.17 * float(i)), ry * (0.12 + 0.12 * float(i))) - d.size / 2.0
 	var cw := rx * (0.13 if not portrait else 0.11)
 	for i in _cards.size():
 		var cv: Control = _cards[i]
+		cv.visible = not illustrated
 		cv.size = Vector2(cw, cw * 1.4)
 		cv.pivot_offset = cv.size / 2.0
 		cv.rotation = deg_to_rad(-11.0 + 19.0 * float(i))
@@ -190,7 +243,7 @@ func _relayout() -> void:
 		for cvn in _cards:
 			var cv: Control = cvn
 			info.append([cv.position + cv.size / 2.0, cv.rotation, cv.size])
-		_painter.card_info = info
+		_painter.card_info = info if not illustrated else []
 		_painter.portrait = portrait
 		_painter.queue_redraw()
 		_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -210,9 +263,44 @@ func _draw() -> void:
 		if _vp != null:
 			draw_texture(_vp.get_texture(), Vector2.ZERO)
 		return
+	if illustrated:
+		_draw_club(w, h)
+		return
 	_draw_room(w, h)
 	_draw_rivals()
 	_draw_table()
+
+
+func _draw_club(w: float, h: float) -> void:
+	draw_rect(Rect2(0, 0, w, h), Color("0d0906"))
+	var r := art_rect()
+	draw_texture_rect(_tex["club"], r, false)
+	var bg := Color("0d0906")
+	var clear := Color(bg, 0.0)
+	if not portrait:
+		# the picture's left edge melts into the dark of the menu column
+		var e0 := r.position.x
+		var fw := maxf(w * 0.10, 120.0)
+		draw_rect(Rect2(0, 0, maxf(0.0, e0), h), bg)
+		draw_polygon(PackedVector2Array([Vector2(e0, 0), Vector2(e0 + fw, 0), Vector2(e0 + fw, h), Vector2(e0, h)]),
+			PackedColorArray([bg, clear, clear, bg]))
+		draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w * 0.47, 0), Vector2(w * 0.47, h), Vector2(0, h)]),
+			PackedColorArray([Color(0.02, 0.015, 0.01, 0.75), Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.0), Color(0.02, 0.015, 0.01, 0.75)]))
+		if r.position.y > 0.5:                           # a gap above (narrow screens): the ceiling melts into it
+			draw_rect(Rect2(0, 0, w, r.position.y), bg)
+			var t0 := r.position.y
+			draw_polygon(PackedVector2Array([Vector2(0, t0), Vector2(w, t0), Vector2(w, t0 + h * 0.1), Vector2(0, t0 + h * 0.1)]),
+				PackedColorArray([bg, bg, clear, clear]))
+	else:
+		# the room behind the menu sinks into the dark; the four at the table stay clear
+		var e1 := r.position.y
+		var heads := art_point(Vector2(0, (CLUB["heads"][0] as Vector2).y)).y
+		draw_rect(Rect2(0, 0, w, maxf(0.0, e1)), bg)
+		draw_polygon(PackedVector2Array([Vector2(0, e1), Vector2(w, e1), Vector2(w, heads - h * 0.03), Vector2(0, heads - h * 0.03)]),
+			PackedColorArray([bg, bg, Color(bg, 0.0), Color(bg, 0.0)]))
+		var dk := heads - h * 0.005
+		draw_polygon(PackedVector2Array([Vector2(0, e1), Vector2(w, e1), Vector2(w, dk), Vector2(0, dk)]),
+			PackedColorArray([Color(bg, 0.85), Color(bg, 0.85), Color(bg, 0.35), Color(bg, 0.35)]))
 
 
 func _poly(pts: Array, col: Color) -> void:
@@ -671,15 +759,20 @@ class LiveLayer extends Control:
 		var lp := lamp + Vector2(sway * w, 0)
 		var sw := minf(w, h) * 0.075
 		var flick := 0.93 + (0.07 * sin(_t * 2.3) * sin(_t * 0.9) if _anim else 0.0)
+		var painted: bool = room.illustrated
+		if painted:                                     # the lamp is in the painting: only its glow breathes
+			lp = lamp
+			for k in 6:
+				draw_circle(lp, sw * (1.5 - 0.2 * float(k)), Color(1.0, 0.78, 0.42, 0.018 * flick))
 		# the light: a cone from the shade onto the table, warm amber, soft at its edges
 		var far := c + Vector2(0, ry * 0.25)
-		for i in 7:
+		for i in (0 if painted else 7):
 			var k := float(i) / 6.0
 			var spread := lerpf(sw * 0.9, rx * 1.15, k)
 			var a := 0.03 * (1.0 - k * 0.6) * flick
 			draw_polygon(PackedVector2Array([lp + Vector2(-sw * 0.8, sw * 0.4), lp + Vector2(sw * 0.8, sw * 0.4), far + Vector2(spread, 0), far + Vector2(-spread, 0)]),
 				PackedColorArray([Color(1.0, 0.8, 0.48, a * 2.0), Color(1.0, 0.8, 0.48, a * 2.0), Color(1.0, 0.78, 0.45, 0.0), Color(1.0, 0.78, 0.45, 0.0)]))
-		if not portrait:
+		if not portrait and not painted:
 			# the fitting: a ceiling rose, a brass rod, a stepped Art Deco shade with amber glass panels
 			var rose := Vector2(lamp.x, h * 0.07)
 			draw_set_transform(rose, 0.0, Vector2(1.0, 0.35))
@@ -717,7 +810,7 @@ class LiveLayer extends Control:
 		var ss: Array = room.seats()
 		var fr: float = room.face_r()
 		if ss.size() > 0 and _anim:
-			var vp: Vector2 = (ss[0] as Vector2) + Vector2(fr * 0.6, -fr * 0.3)
+			var vp: Vector2 = room.smoke_origin()
 			for i in 9:
 				var ph := _t * 0.25 + float(i) * 0.55
 				var up := fposmod(ph * 40.0, h * 0.32)
@@ -726,7 +819,7 @@ class LiveLayer extends Control:
 				draw_circle(Vector2(px2, vp.y - up), fr * (0.25 + up / h * 2.0), Color(0.85, 0.8, 0.72, 0.03 * fade))
 		# my seat at the near rail
 		if _seat > 0.0:
-			var seat_c := c + Vector2(0, ry * 0.62)
+			var seat_c := c + Vector2(0, ry * (0.62 if not room.illustrated else (0.98 if not portrait else 0.55)))
 			draw_set_transform(seat_c, 0.0, Vector2(1.0, 0.32))
 			for i in 4:
 				draw_circle(Vector2.ZERO, rx * (0.32 - 0.06 * float(i)), Color(T.GOLD, 0.06 * _seat))
@@ -736,7 +829,11 @@ class LiveLayer extends Control:
 			var lbl := T.t("당신의 자리")
 			var fsz := int(clampf(h * 0.02, 13.0, 22.0))
 			var lw := ff.get_string_size(lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
-			draw_string(ff, seat_c + Vector2(-lw * 0.5, ry * 0.1), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, Color(T.GOLD_LIGHT, _seat))
+			var lpos := seat_c + Vector2(-lw * 0.5, ry * 0.1)
+			var plate := Rect2(lpos + Vector2(-12, -fsz * 1.05), Vector2(lw + 24, fsz * 1.5))
+			draw_rect(plate, Color(0.05, 0.035, 0.02, 0.78 * _seat))
+			draw_rect(plate, Color(T.BRASS, 0.7 * _seat), false, 1.0)
+			draw_string(ff, lpos, lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, Color(T.GOLD_LIGHT, _seat))
 		# grain and vignette
 		var off := floorf(_t * 12.0)
 		for g in _grain:
@@ -768,7 +865,10 @@ class LiveLayer extends Control:
 		var bh := float(lines.size()) * fsz * 1.3 + float(nsz) * 1.4 + pad.y * 2.0
 		var bw := tw + pad.x * 2.0
 		var anchor := p + Vector2(0, -fr * 1.25 - 10.0)
-		var bx := clampf(anchor.x - bw * 0.5, 8.0, size.x - bw - 8.0)
+		var minx := 8.0
+		if room.illustrated and not room.portrait:      # keep the bubble off the menu column
+			minx = maxf(8.0, room.art_rect().position.x + 8.0)
+		var bx := clampf(anchor.x - bw * 0.5, minf(minx, size.x - bw - 8.0), size.x - bw - 8.0)
 		var r := Rect2(bx, anchor.y - bh - (1.0 - appear) * 8.0, bw, bh)
 		var a := appear
 		var paper := Color(T.IVORY, 0.97 * a)
