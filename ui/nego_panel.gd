@@ -69,6 +69,8 @@ var _rows: VBoxContainer
 var _split: Control
 var _duel_box: VBoxContainer
 var _action_box: VBoxContainer
+var _dueled := false              # dice were rolled in this negotiation
+var _slip: VBoxContainer          # the deal slip shown at the settlement
 var _status: Label
 var _speech: Label
 var _speech_box: HBoxContainer
@@ -479,17 +481,15 @@ func _fs(base: float) -> int:
 func _pcolor(pid: String) -> Color:
 	if pid == human_id:
 		return PlayerColor.HUMAN_COLOR
-	var idx := 0
-	if neg.has("claimantIds"):
-		var rival_i := 0
-		for cid in neg["claimantIds"]:
-			if str(cid) == human_id:
-				continue
-			if str(cid) == pid:
-				idx = rival_i
-				break
-			rival_i += 1
-	return PlayerColor.RIVAL_COLORS[idx % PlayerColor.RIVAL_COLORS.size()]
+	# the same ink as in the tables, the chart and the cutscenes (v38 numbered the claimants of this one negotiation)
+	var seat := 0
+	for id in names:
+		if str(id) == human_id:
+			continue
+		if str(id) == pid:
+			break
+		seat += 1
+	return PlayerColor.by_name(str(names.get(pid, "")), seat)
 
 
 func _clear(node: Node) -> void:
@@ -572,6 +572,8 @@ func open(ev: Dictionary) -> void:
 	_stage_box.add_theme_constant_override("separation", _fs(6))
 	_header.add_child(_stage_box)
 	_stage = 0
+	_dueled = false
+	_slip = null
 	_render_stage()
 	_render_rows()
 	set_status(T.t("%s 님이 먼저 제안해요 (가장 높은 눈).") % _nm(ev["proposerId"]))
@@ -584,6 +586,8 @@ func open(ev: Dictionary) -> void:
 
 ## Step bar: 제안 -> 응답 -> 결투 -> 정산. Past steps are ticked, the current one is lit.
 func set_stage(i: int) -> void:
+	if i == 2:
+		_dueled = true
 	if i > _stage:
 		Audio.play("stage")
 	_stage = i
@@ -600,7 +604,11 @@ func _render_stage() -> void:
 		var txt: String = "%d %s" % [i + 1, T.t(labels[i])]
 		var bg := Color(T.BG_PANEL, 0.88)
 		var border := Color(T.BRASS, 0.30)
-		if i < _stage:
+		if i == 2 and _stage > 2 and not _dueled:      # settled without dice: the step is struck out, not ticked
+			txt = "– " + T.t(labels[i])
+			bg = Color(T.BG_PANEL, 0.6)
+			border = Color(T.BRASS, 0.15)
+		elif i < _stage:
 			col = T.OK
 			txt = "✓ " + T.t(labels[i])
 			bg = Color(T.OK, 0.14)
@@ -806,6 +814,46 @@ func set_status(text: String) -> void:
 	_status.text = text
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.add_theme_font_size_override("font_size", _fs(16))
+
+
+## v39: a deal ends on a slip of paper: who leaves with what, mine first in size. The panel used to be left half empty here.
+## Called once per payout. After a duel the duel stage already shows the result, so there is no slip.
+func add_deal_share(pid: String, amount: int) -> void:
+	if _dueled:
+		return
+	if _slip == null or not is_instance_valid(_slip):
+		_clear(_action_box)
+		var paper := PanelContainer.new()
+		paper.name = "DealSlip"
+		paper.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var sb := W.sb(T.IVORY, T.BRASS, 2, 4, Vector4(28, 14, 28, 16))
+		sb.shadow_color = Color(0, 0, 0, 0.5)
+		sb.shadow_size = 10
+		paper.add_theme_stylebox_override("panel", sb)
+		_slip = VBoxContainer.new()
+		_slip.custom_minimum_size = Vector2(_fs(300), 0)
+		_slip.add_theme_constant_override("separation", _fs(4))
+		paper.add_child(_slip)
+		_slip.add_child(W.label(tr("거래 성사"), _fs(24), T.WINE, "title", HORIZONTAL_ALIGNMENT_CENTER, 800))
+		var line := ColorRect.new()
+		line.color = Color(T.INK, 0.55)
+		line.custom_minimum_size = Vector2(0, 2)
+		_slip.add_child(line)
+		_action_box.add_child(paper)
+		if not Settings.reduce_motion:
+			paper.modulate.a = 0.0
+			create_tween().tween_property(paper, "modulate:a", 1.0, Settings.dur(0.18) + 0.001)
+	var mine := pid == human_id
+	var row := HBoxContainer.new()
+	var nm := W.label(_nm(pid), _fs(20 if mine else 16), T.INK, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800 if mine else 700)
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(nm)
+	row.add_child(W.label("+" + T.money(amount), _fs(28 if mine else 20), T.INK, "money", HORIZONTAL_ALIGNMENT_RIGHT, 800))
+	_slip.add_child(row)
+
+
+func has_deal_slip() -> bool:
+	return _slip != null and is_instance_valid(_slip) and not _slip.is_queued_for_deletion()
 
 
 func set_proposal(ev: Dictionary) -> void:
@@ -1810,6 +1858,9 @@ func ask_response(view: Dictionary) -> String:
 	else:
 		acc = mk.call("ACCEPT", tr("수락"), T.money(offer), tr("지금 바로 받는 확실한 금액"), tr("위험 없음"), false, T.OK)
 		duel = mk.call("DUEL", tr("결투"), T.money(pot), T.t("이기면 %s · 지면 $0") % T.money(pot), tr("위험 부담"), false, T.DANGER)
+	if offer <= 0:                     # (a tiny pot can still leave nothing for me): say so instead of "sure money, no risk"
+		acc.queue_free()
+		acc = mk.call("ACCEPT", tr("수락"), T.money(0), tr("받는 돈이 없어요"), tr("결투에서 져도 똑같이 $0"), false, T.WARM_GRAY)
 	acc.text = "ACCEPT"
 	duel.text = "DUEL"
 	acc.add_theme_color_override("font_color", Color(0, 0, 0, 0))             # the card's own labels carry the text; these keep the button text searchable
@@ -1854,7 +1905,7 @@ func ask_response(view: Dictionary) -> String:
 		decided.emit(kind)
 	acc.pressed.connect(func(): choose.call("ACCEPT"))
 	duel.pressed.connect(func(): choose.call("DUEL"))
-	W.arm_focus(acc, 0.5)               # the default focus is the safe card (accept); Enter only answers once the card has focus
+	W.arm_focus(acc if offer > 0 else duel, 0.5)               # the default focus is the safe card (accept); Enter only answers once the card has focus
 	reset_size()
 	var v = await decided
 	_clear(_action_box)

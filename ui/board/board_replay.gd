@@ -941,7 +941,11 @@ func _ev_money_awarded(ev: Dictionary) -> void:
 	var negotiated: bool = nego.visible and not nego.neg.is_empty()
 	if negotiated:
 		nego.set_stage(3)
-		nego.set_status(tr("%s 님 몫: %s") % [_nm(pid) + ("" if str(names.get(pid, "")) == "나" or not _is_me(pid) else tr(" (나)")), T.money(amount)])      # result inside the panel
+		nego.add_deal_share(pid, amount)
+		if nego.has_deal_slip():
+			nego.set_status("")               # the slip says who got what
+		if not nego.has_deal_slip():
+			nego.set_status(tr("%s 님 몫: %s") % [_nm(pid) + ("" if str(names.get(pid, "")) == "나" or not _is_me(pid) else tr(" (나)")), T.money(amount)])      # result inside the panel
 	elif has_bar and not _round_reason.has(id):
 		_now_live(func(): return "%s  +%s  ←  %s" % [_nm(pid) + _me_tag(pid), T.money(amount), T.bar_name(id)])
 	var is_solo := not negotiated and (not has_bar or str(_round_reason.get(id, "")) == "단독 도박꾼")

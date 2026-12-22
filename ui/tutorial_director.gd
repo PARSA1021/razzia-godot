@@ -700,7 +700,7 @@ func _play_card_beat(cid: String, text: String) -> void:
 	var hint := func():
 		var v := _hand_view(cid)
 		if game.selected_view != null and game.selected_view == v:
-			return "▶  %s" % T.t("A 버튼으로 내기" if _pad() else "PLAY CARD")
+			return "▶  %s" % T.t("A 버튼으로 내기" if _pad() else "PLAY 버튼으로 내기")
 		return "▶  %s" % T.t("A 버튼으로 카드 고르기" if _pad() else "빛나는 카드를 고르세요")
 	var k := await do(text, card_rect, func(): return not prompt_open.has("SELECT_CARD"), hint)
 	clear_beat(k)

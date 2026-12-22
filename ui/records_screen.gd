@@ -64,6 +64,8 @@ func _build_tab_bar() -> void:
 	var prompt_wrap := CenterContainer.new()
 	prompt_wrap.add_child(InputPrompt.make("tabs", T.t("탭 전환"), 12))
 	bar.add_child(prompt_wrap)
+	# v39: on a portrait phone the four tabs fill the width; the Q/E hint pushed the window past both screen edges in English
+	prompt_wrap.visible = get_viewport_rect().size.x >= get_viewport_rect().size.y
 
 	_frame.layout_box.add_child(bar)
 	var body_idx := _frame.body_scroll.get_index()

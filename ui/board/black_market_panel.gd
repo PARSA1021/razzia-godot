@@ -30,7 +30,6 @@ var landscape: bool = true
 var _frame: ModalFrame = null
 var _money_label: MoneyLabel = null
 var _reroll_btn: Button = null
-var _set_strip: HFlowContainer = null
 var _offerings_grid: GridContainer = null
 var _card_containers: Array = []
 var _contraband_grid: GridContainer = null
@@ -124,12 +123,6 @@ func _build_ui() -> void:
 	rel_hdr.add_child(_reroll_btn)
 	body_box.add_child(rel_hdr)
 
-	_set_strip = HFlowContainer.new()
-	_set_strip.add_theme_constant_override("h_separation", 8)
-	_set_strip.add_theme_constant_override("v_separation", 6)
-	_set_strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body_box.add_child(_set_strip)
-
 	_offerings_grid = GridContainer.new()
 	_offerings_grid.add_theme_constant_override("h_separation", int(round(10.0 * u)))
 	_offerings_grid.add_theme_constant_override("v_separation", int(round(10.0 * u)))
@@ -214,7 +207,6 @@ func _on_resized() -> void:
 
 func _rebuild_all_sections() -> void:
 	_on_resized()
-	_rebuild_set_strip()
 	_rebuild_cards()
 	_rebuild_contraband()
 	_rebuild_owned_strip()
@@ -222,16 +214,6 @@ func _rebuild_all_sections() -> void:
 	_wire_focus_neighbors()
 	if _frame != null and is_instance_valid(_frame):
 		_frame.refresh_layout()
-
-
-func _rebuild_set_strip() -> void:
-	if _set_strip == null or not is_instance_valid(_set_strip):
-		return
-	for c in _set_strip.get_children():
-		c.queue_free()
-	# v14: set resonance and the underdog deal are retired; the strip names the one rule that still spans relics
-	var cap := UIBadge.make_status(tr("유물 결투 보너스 합계 최대 +3"), "cat_duel", T.BG_PANEL, T.FRAME_MUTED, T.TEXT_DIM, u * 0.92)
-	_set_strip.add_child(cap)
 
 
 func _rebuild_cards() -> void:
@@ -299,7 +281,7 @@ func _build_relic_card(item: Dictionary) -> Control:
 	elif completes_set:
 		badge_row.add_child(UIBadge.make_status(tr("2세트 완성!"), "cat_synergy", T.WALNUT_HI, T.GOLD, T.GOLD, u * 0.86))
 	elif is_syn:
-		badge_row.add_child(UIBadge.make_status(tr("시너지 추천"), "cat_synergy", Color("1e1428"), Color("b88cff"), Color("e6d4ff"), u * 0.86))
+		badge_row.add_child(UIBadge.make_status(tr("시너지 추천"), "cat_synergy", Color("1e1428"), Color("b88cff"), T.GOLD_LIGHT, u * 0.86))
 	cv.add_child(badge_row)
 
 	# Icon + Name
@@ -327,7 +309,7 @@ func _build_relic_card(item: Dictionary) -> Control:
 		if not partner_names.is_empty():
 			syn_line = tr("연계: %s") % ", ".join(partner_names)
 		if syn_line != "":
-			var sl := W.label(KoreanWrap.wrap_text(syn_line), int(round(maxf(12.0, 12.0 * u))), Color("e6d4ff") if not completes_set else T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
+			var sl := W.label(KoreanWrap.wrap_text(syn_line), int(round(maxf(12.0, 12.0 * u))), T.GOLD_LIGHT if not completes_set else T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
 			sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			cv.add_child(sl)
 
@@ -349,6 +331,7 @@ func _build_relic_card(item: Dictionary) -> Control:
 	price_ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	price_ml.preferred_px = int(round(maxf(18.0, 19.0 * u)))
 	price_ml.min_px = 14
+	price_ml.custom_minimum_size = Vector2(maxf(84.0, 92.0 * u), 0)      # room for "$15,000": without it some prices fell back to "$9K"
 	price_ml.set_money_value(price, MoneyLabel.Role.ACCENT if can_afford else MoneyLabel.Role.MUTED, false, false)
 	price_row.add_child(price_ml)
 	if not is_owned and disc_pct > 0 and base_price > price:

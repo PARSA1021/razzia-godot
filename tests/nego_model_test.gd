@@ -76,25 +76,38 @@ func _initialize() -> void:
 		ctl.run()
 		var last_prop := {}
 		var last_prize := 0
+		var syms := {}
+		var prop_id := ""
 		for e in s["events"]:
-			if e["type"] == "PROPOSAL_MADE":
+			if e["type"] == "NEGOTIATION_STARTED":
+				syms = e["symbols"]
+			elif e["type"] == "PROPOSAL_MADE":
+				prop_id = str(e["proposerId"])
 				last_prop = e["proposal"]
 				last_prize = int(e["prize"])
 			elif e["type"] in ["PROPOSAL_ACCEPTED", "DUEL_CALLED"]:
 				resp += 1
 				var a: bool = e["type"] == "PROPOSAL_ACCEPTED"
 				acc += 1 if a else 0
-				var share := float(last_prop.get(e["playerId"], 0)) / maxf(1.0, float(last_prize))
-				if share < 0.15:
+				# v39: "bigger" = against what the duel is worth to this seat. As a share of the pot the check only passed because
+				# hopeless hands were offered $0 (and refused); now they get $5,000, more than their duel is worth, and take it.
+				var me := str(e["playerId"])
+				var pot := last_prize
+				for o in last_prop:
+					if str(o) != me and str(o) != prop_id:
+						pot -= int(last_prop[o])
+				var ev := Eng.duel_win_probability(int(syms[me]), int(syms[prop_id]), true) * float(pot)
+				var share := float(last_prop.get(me, 0)) / maxf(1.0, ev)
+				if share < 0.85:
 					low_n += 1
 					low_acc += 1 if a else 0
-				elif share >= 0.30:
+				elif share >= 1.0:
 					high_n += 1
 					high_acc += 1 if a else 0
 		_ok("game %d: money conserved" % g, Eng.check_invariants(s).is_empty()) if g == 0 else null
 	var rate := float(acc) / maxf(1.0, resp)
 	_ok("named NORMAL table: both deals and duels are common (accept 45-85%%)", rate >= 0.45 and rate <= 0.85, "%.0f%% of %d" % [rate * 100.0, resp])
-	_ok("bigger offers are accepted more often than small ones", float(high_acc) / maxf(1.0, high_n) > float(low_acc) / maxf(1.0, low_n),
+	_ok("better offers (against the duel value) are accepted more often than poor ones", float(high_acc) / maxf(1.0, high_n) > float(low_acc) / maxf(1.0, low_n),
 		"%d/%d vs %d/%d" % [high_acc, high_n, low_acc, low_n])
 	print("NEGO MODEL TEST: checks=%d failed=%d -> %s" % [checks, fails.size(), "PASS" if fails.is_empty() else "FAIL"])
 	if not fails.is_empty():

@@ -27,7 +27,7 @@ const PERSONALITY := {
 }
 ## Signature readable tendencies per named rival so solo players can read & counter-play each cast member.
 const CHARACTER_BIAS := {
-	"Vito":  {"raidBias": 0.18, "greed": 0.05},
+	"Vito":  {"raidBias": 0.18, "greed": 0.05, "accept": 0.18},      # careful with his cards, hard at the table (his tell says so)
 	"Lola":  {"alphaMul": 1.25, "accept": -0.08},
 	"Mack":  {"vendettaMul": 1.32, "holdMul": 1.20},
 	"Dutch": {"soloBias": 0.15, "alphaMul": 0.85},
@@ -543,6 +543,23 @@ const MONEY_STEP_I := 5000
 
 
 static func make_proposal(view: Dictionary, rng: Dictionary) -> Dictionary:
+	var alloc := _raw_proposal(view, rng)
+	if _has_human(view) or CHARACTER_BIAS.has(_my_name(view)):
+		_no_empty_offers(alloc, str(view["you"]))
+	return alloc
+
+
+## v39: an offer of $0 is not an offer: the duel can only pay more, so accepting is never right and the answer is no choice
+## at all. One in ten offers at 4 seats and one in five at 8 were like that. A rival now puts at least one step on the table
+## for everyone, unless that would leave the proposer itself with nothing. (Unnamed all-AI tables keep the JS rules.)
+static func _no_empty_offers(alloc: Dictionary, me: String) -> void:
+	for id in alloc:
+		if str(id) != me and int(alloc[id]) <= 0 and int(alloc[me]) >= MONEY_STEP_I * 2:
+			alloc[id] = MONEY_STEP_I
+			alloc[me] = int(alloc[me]) - MONEY_STEP_I
+
+
+static func _raw_proposal(view: Dictionary, rng: Dictionary) -> Dictionary:
 	var neg: Dictionary = view["negotiation"]
 	var cfg := _cfg_for(view)
 	var w: float = float(cfg["w"])

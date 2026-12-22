@@ -42,6 +42,12 @@ const ZOCKER_SYMBOLS := [1, 2, 3, 3, 4, 4, 5, 6]
 const RAZZIA_SYMBOLS := [2, 4, 5, 6]
 
 const PERSONALITIES := ["CONSERVATIVE", "AGGRESSIVE", "OPPORTUNIST"]
+## v39: a named rival plays the way the game describes them (voice guide, tells). Until v38 the SEAT decided, so Rosie
+## ("prefers a peaceful split") was the aggressive one and Nico ("high-risk, all in") the cautious one. Unnamed seats still go by seat.
+const CAST_PERSONALITY := {
+	"Vito": "CONSERVATIVE", "Lola": "OPPORTUNIST", "Mack": "AGGRESSIVE", "Dutch": "OPPORTUNIST",
+	"Rosie": "CONSERVATIVE", "Sal": "OPPORTUNIST", "Nico": "AGGRESSIVE",
+}
 
 
 ## ---------------- errors ----------------
@@ -304,7 +310,7 @@ static func create_game(config: Dictionary = {}) -> Dictionary:
 		}
 		if not is_human:
 			p["aiDifficulty"] = str(ai_diffs[ai_seat]) if (ai_seat < ai_diffs.size() and str(ai_diffs[ai_seat]) != "") else difficulty
-			p["personality"] = PERSONALITIES[ai_seat % PERSONALITIES.size()]
+			p["personality"] = CAST_PERSONALITY.get(nm, PERSONALITIES[ai_seat % PERSONALITIES.size()])
 			ai_seat += 1
 		s["players"].append(p)
 

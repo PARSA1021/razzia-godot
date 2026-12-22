@@ -190,3 +190,24 @@ T.update({
     "게임 커서": "Game cursor",
     "시스템 커서": "System cursor",
 })
+
+# v39
+T.update({
+    "성향은 인물마다 정해져 있어서, 같은 라이벌은 어느 자리에 앉아도 자기 스타일대로 맞서요.": "Temperament belongs to the character: the same rival plays the same way in any seat.",
+    "PLAY 버튼으로 내기": "Press PLAY",
+    "받는 돈이 없어요": "Nothing for you",
+    "결투에서 져도 똑같이 $0": "Losing the duel also pays $0",
+})
+
+# v39: strings in ui/components, ui/menu and ui/cards, which the scanner used to skip (they stayed Korean in English)
+T.update({
+    "당신의 자리": "Your seat",
+    "유물 보너스 %d건 %s": "%d relic bonuses %s",
+    "+%d개 더": "+%d more",
+    "%d회 발동": "Triggered %d×",
+    "변동 없음": "No change",
+    "일반": "Common", "고급": "Uncommon", "희귀": "Rare", "전설": "Legendary",
+    "경제": "Money", "정보": "Intel", "시너지": "Synergy",
+    "클릭": "Click",
+    "경찰 단속 → %s · 도박꾼을 쫓아내고 판돈 차지 (주사위 %d)": "Police raid → %s · drives the gamblers out and takes the pot (die %d)",
+})

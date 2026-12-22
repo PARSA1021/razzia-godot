@@ -73,7 +73,7 @@ class Dossier extends Control:
 		var h := size.y
 		if w < 10.0:
 			return
-		var col: Color = Portrait.COLORS.get(personality, T.GOLD)
+		var col: Color = PlayerColor.by_name(who) if T.AI_NAMES.has(who) else Portrait.COLORS.get(personality, T.GOLD)
 		# drop shadow + mat
 		var sh := StyleBoxFlat.new()
 		sh.bg_color = Color(0, 0, 0, 0.0)
@@ -309,7 +309,8 @@ func _show_line(i: int) -> void:
 	_apply_speaker(changed and i > 0)
 	var info: Dictionary = Characters.info(_chars[who_idx]["personality"])
 	_name_label.text = str(_chars[who_idx]["who"])
-	var col: Color = Portrait.COLORS.get(str(_chars[who_idx]["personality"]), T.GOLD)
+	var sp_name := str(_chars[who_idx]["who"])
+	var col: Color = PlayerColor.by_name(sp_name) if T.AI_NAMES.has(sp_name) else Portrait.COLORS.get(str(_chars[who_idx]["personality"]), T.GOLD)
 	_name_plate.add_theme_stylebox_override("panel", W.sb(T.GOLD.lerp(col, 0.35), T.IVORY, 1, 16, Vector4(16, 4, 16, 4)))
 	_place_plate()
 	_count.text = "%d / %d" % [i + 1, lines.size()]

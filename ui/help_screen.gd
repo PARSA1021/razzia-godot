@@ -15,6 +15,7 @@ signal closed
 
 var _frame: ModalFrame
 var _fit = null
+var _settled := false
 var _details: Array = []           # this page's bullet blocks (folded when the page would not fit at a readable size)
 var _details_open := false
 var _more_btn: Button = null
@@ -196,6 +197,20 @@ func _go(i: int, _last_part: bool = false) -> void:
 	_built = true
 	_frame.refresh_layout()
 	_fit_page.call_deferred()
+	if not _settled:
+		_fit_when_settled()
+
+
+## v39: on the very first page the frame has no width yet: its header wraps into a tall column and leaves the page almost no
+## room, so "목표" opened as a cut-off strip until the player turned the page. Measure again once the layout has run.
+func _fit_when_settled() -> void:
+	_settled = true
+	for i in 3:
+		if not is_inside_tree():
+			await tree_entered
+		await get_tree().process_frame
+	if is_inside_tree():
+		_fit_page()
 
 
 func _fit_page() -> void:
@@ -408,14 +423,14 @@ func _page_1() -> void:
 	var t: Array = [
 		_tile("① 돈 배치", "딜러가 머니카드를 술집 위에 올려요. 아무도 안 가져간 돈은 다음 라운드에도 그 술집에 남아 쌓여요.", T.GOLD),
 		_arrow(),
-		_tile("② 비밀 선택", "손패 5장 중 1장을 몰래 골라 내요. 다른 사람이 무엇을 냈는지는 공개 전까지 알 수 없어요.", Color("4f8fd0")),
+		_tile("② 비밀 선택", "손패 5장 중 1장을 몰래 골라 내요. 다른 사람이 무엇을 냈는지는 공개 전까지 알 수 없어요.", PlayerColor.RIVAL_COLORS[0]),
 		_arrow(),
 		_tile("③ 공개 · 정산", "모두 동시에 카드를 공개하고, 술집마다 따로 결판을 내요. 끝나면 카드를 1장 받아 손패를 다시 5장으로 채워요.", T.OK),
 	]
 	_illus(t, 8)
 	_bullets([
 		"딜러(DEALER 표시)는 라운드마다 다음 사람에게 넘어가요.",
-		"내 차례가 되면 손패에서 카드를 눌러 고른 뒤 PLAY CARD를 누르면 확정돼요.",
+		"내 차례가 되면 손패에서 카드를 눌러 고른 뒤 PLAY를 누르면 확정돼요.",
 	])
 
 
@@ -463,8 +478,8 @@ func _page_2() -> void:
 		hand.append(_card(d[0], d[1], d[2], 84.0))
 	_illus(hand, 8)
 	_illus([_tile("① 고르기", "카드를 클릭·터치하거나 ← → 로 옮겨 Enter. 고른 카드는 위로 올라와요.", T.GOLD, 210.0), _arrow(),
-		_tile("② 확정하기", "PLAY CARD 버튼(또는 고른 카드를 다시 Enter)을 누르면 확정돼요. 확정 뒤에는 바꿀 수 없어요.", T.OK, 210.0), _arrow(),
-		_tile("③ 공개 대기", "모두 낼 때까지 기다렸다가 한꺼번에 공개돼요. 그 전에는 남의 카드를 알 수 없어요.", Color("4f8fd0"), 210.0)], 8)
+		_tile("② 확정하기", "PLAY 버튼(또는 고른 카드를 다시 Enter)을 누르면 확정돼요. 확정 뒤에는 바꿀 수 없어요.", T.OK, 210.0), _arrow(),
+		_tile("③ 공개 대기", "모두 낼 때까지 기다렸다가 한꺼번에 공개돼요. 그 전에는 남의 카드를 알 수 없어요.", PlayerColor.RIVAL_COLORS[0], 210.0)], 8)
 	_bullets([
 		"카드에 적힌 술집(색·이름)이 내가 노리는 술집이에요. 같은 술집에 카드를 낸 사람끼리 그 돈을 두고 겨뤄요.",
 		"카드는 종류(도박꾼 / 경찰)와 주사위 눈(1~6)이 있어요.",
@@ -512,7 +527,7 @@ func _page_5() -> void:
 	_illus([
 		_tile("① 제안", "눈이 가장 높은 사람이 술집의 돈을 나눠 제안해요. 자기 몫도 정할 수 있어요.", T.GOLD, 200.0),
 		_arrow(),
-		_tile("② 응답", "나머지는 각자 수락하거나 결투를 선언해요.", Color("4f8fd0"), 200.0),
+		_tile("② 응답", "나머지는 각자 수락하거나 결투를 선언해요.", PlayerColor.RIVAL_COLORS[0], 200.0),
 		_arrow(),
 		_tile("③ 정산", "모두 수락하면 제안대로 받아요. 거절이 있으면 결투로 남은 돈을 가려요.", T.OK, 200.0),
 	], 8)
@@ -602,16 +617,17 @@ func _spacer(w: float) -> Control:
 
 func _page_10() -> void:
 	_lead("라이벌들은 저마다 다른 스타일과 성향을 지니고 있어요. 협상 중 대사와 반응을 통해 상대의 성향을 파악해 보세요.")
-	# duel-call share measured by tools/ai_sim.gd (6 players, all NORMAL, 1500 games): how often each archetype answers an offer with DUEL
-	var stat := {"CONSERVATIVE": 51, "OPPORTUNIST": 69, "AGGRESSIVE": 86}
+	# duel-call share measured by tools/cast_sim.gd (the real cast, 6 players, all NORMAL, 600 games, v39; the old 51/69/86 predated the v13 negotiation model): how often each archetype answers an offer with DUEL
+	var stat := {"CONSERVATIVE": 28, "OPPORTUNIST": 34, "AGGRESSIVE": 48}
 	var tiles: Array = []
-	var cols := {"CONSERVATIVE": Color("4f8fd0"), "OPPORTUNIST": T.GOLD, "AGGRESSIVE": T.DANGER}
+	var cols := {"CONSERVATIVE": PlayerColor.RIVAL_COLORS[0], "OPPORTUNIST": T.GOLD, "AGGRESSIVE": T.DANGER}
 	for k in ["CONSERVATIVE", "OPPORTUNIST", "AGGRESSIVE"]:
 		var inf: Dictionary = Characters.info(k)
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 6)
 		var face := Portrait.new()
 		face.personality = k
+		face.character = {"CONSERVATIVE": "Rosie", "OPPORTUNIST": "Lola", "AGGRESSIVE": "Mack"}[k]      # v39: the real rivals (was a cartoon face from another game)
 		face.custom_minimum_size = Vector2(72, 72)
 		face.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		col.add_child(face)
@@ -621,7 +637,7 @@ func _page_10() -> void:
 	_bullets([
 		"수치는 6인·보통 난이도 기준 평균이에요. 실제로는 판돈과 상황에 따라 달라져요.",
 		"라이벌 수준은 쉬움 / 보통 / 어려움이에요. 어려움은 확률을 꼼꼼히 읽고 과감하게 승부해요.",
-		"성향은 자리마다 정해져 있어서, 같은 라이벌은 늘 자기 스타일대로 맞서요.",
+		"성향은 인물마다 정해져 있어서, 같은 라이벌은 어느 자리에 앉아도 자기 스타일대로 맞서요.",
 	])
 
 
@@ -630,7 +646,7 @@ func _page_11() -> void:
 	var t: Array = [
 		_tile("① 시작 유물 선택", "게임을 시작할 때 결투형·경제형·정보형 중 유물 하나를 무료로 골라요.", T.GOLD, 210.0),
 		_arrow(),
-		_tile("② 암시장 & 시카고 호외", "라운드 사이 암시장에서 유물을 사고팔고, 짝수 라운드의 호외에 대비해요.", Color("4f8fd0"), 210.0),
+		_tile("② 암시장 & 시카고 호외", "라운드 사이 암시장에서 유물을 사고팔고, 짝수 라운드의 호외에 대비해요.", PlayerColor.RIVAL_COLORS[0], 210.0),
 		_arrow(),
 		_tile("③ 원한 현상금 & 50% 정산", "원한 라이벌을 꺾으면 현상금을 받고, 가진 유물은 게임이 끝날 때 값의 절반으로 돌려받아요.", T.OK, 210.0),
 	]
