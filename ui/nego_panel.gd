@@ -6,6 +6,7 @@ extends PanelContainer
 ##   ask_roll()          -> returns when ROLL is tapped (human takes part in a duel)
 ## Everything else (open / set_proposal / set_mark / begin_duel / set_rolls / finish_duel) replays engine events.
 
+const DealSlip = preload("res://ui/components/deal_slip.gd")
 const T = preload("res://ui/tokens.gd")
 const W = preload("res://ui/widgets.gd")
 const Settings = preload("res://ui/settings.gd")
@@ -70,7 +71,7 @@ var _split: Control
 var _duel_box: VBoxContainer
 var _action_box: VBoxContainer
 var _dueled := false              # dice were rolled in this negotiation
-var _slip: VBoxContainer          # the deal slip shown at the settlement
+var _slip: DealSlip          # the deal slip shown at the settlement
 var _status: Label
 var _speech: Label
 var _speech_box: HBoxContainer
@@ -816,40 +817,18 @@ func set_status(text: String) -> void:
 	_status.add_theme_font_size_override("font_size", _fs(16))
 
 
-## v39: a deal ends on a slip of paper: who leaves with what, mine first in size. The panel used to be left half empty here.
+## v39/v41: a deal ends on the house ledger's bill of sale (ui/components/deal_slip.gd): who leaves with what, mine in gold.
 ## Called once per payout. After a duel the duel stage already shows the result, so there is no slip.
 func add_deal_share(pid: String, amount: int) -> void:
 	if _dueled:
 		return
-	if _slip == null or not is_instance_valid(_slip):
+	if not has_deal_slip():
 		_clear(_action_box)
-		var paper := PanelContainer.new()
-		paper.name = "DealSlip"
-		paper.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		var sb := W.sb(T.IVORY, T.BRASS, 2, 4, Vector4(28, 14, 28, 16))
-		sb.shadow_color = Color(0, 0, 0, 0.5)
-		sb.shadow_size = 10
-		paper.add_theme_stylebox_override("panel", sb)
-		_slip = VBoxContainer.new()
-		_slip.custom_minimum_size = Vector2(_fs(300), 0)
-		_slip.add_theme_constant_override("separation", _fs(4))
-		paper.add_child(_slip)
-		_slip.add_child(W.label(tr("거래 성사"), _fs(24), T.WINE, "title", HORIZONTAL_ALIGNMENT_CENTER, 800))
-		var line := ColorRect.new()
-		line.color = Color(T.INK, 0.55)
-		line.custom_minimum_size = Vector2(0, 2)
-		_slip.add_child(line)
-		_action_box.add_child(paper)
-		if not Settings.reduce_motion:
-			paper.modulate.a = 0.0
-			create_tween().tween_property(paper, "modulate:a", 1.0, Settings.dur(0.18) + 0.001)
-	var mine := pid == human_id
-	var row := HBoxContainer.new()
-	var nm := W.label(_nm(pid), _fs(20 if mine else 16), T.INK, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800 if mine else 700)
-	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(nm)
-	row.add_child(W.label("+" + T.money(amount), _fs(28 if mine else 20), T.INK, "money", HORIZONTAL_ALIGNMENT_RIGHT, 800))
-	_slip.add_child(row)
+		_slip = DealSlip.new()
+		var bar_id := str(neg.get("barId", ""))
+		_slip.setup(_fs, u, bar_id, int(neg.get("prize", 0)), "No. %02d-%d" % [int(neg.get("round", 0)), maxi(0, venue_order.find(bar_id)) + 1], str(neg.get("kind", "")) == "RAZZIA")
+		_action_box.add_child(_slip)
+	_slip.add_share(_nm(pid), amount, pid == human_id, _pcolor(pid))
 
 
 func has_deal_slip() -> bool:
@@ -878,7 +857,16 @@ func set_proposal(ev: Dictionary) -> void:
 ## "거래 성사" (deal struck): a rubber stamp lands across the panel with a slap and a gavel, holds a moment, fades.
 ## Shown only when the negotiation ends in a deal; it sits above the rows and never takes input.
 func play_deal_stamp() -> void:
-	if _skip() or not is_inside_tree() or not visible:
+	if not is_inside_tree() or not visible:
+		return
+	if has_deal_slip():
+		_slip.stamp()                # v41: the stamp lands on the bill itself
+		if not _skip():
+			Audio.play_pitched("card_slam", 0.9, 1.0)
+			Audio.play("gavel")
+			await get_tree().create_timer(Settings.dur(0.55), true, false, true).timeout
+		return
+	if _skip():
 		return
 	var s := DealStamp.new()
 	s.u = u
@@ -919,7 +907,7 @@ class DealStamp extends Control:
 		var sc := 1.0 + 1.2 * (1.0 - clampf(k, 0.0, 1.0))
 		draw_set_transform(size * 0.5, deg_to_rad(-7.0), Vector2(sc, sc))
 		var al := clampf(k * 1.6, 0.0, 1.0)
-		var col := Color(0.55, 0.9, 0.55, 0.95 * al)
+		var col := Color(T.GOLD, 0.95 * al)
 		var r := Rect2(-box / 2.0, box)
 		draw_rect(r, Color(0.05, 0.07, 0.04, 0.85 * al))
 		draw_rect(r, col, false, maxf(3.0, 5.0 * u))

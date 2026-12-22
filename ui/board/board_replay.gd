@@ -774,7 +774,7 @@ func _ev_bar_resolved(ev: Dictionary) -> void:
 		"ZOCKER", "RAZZIA":
 			_round_reason[id] = "합의 분배" if str(ev.get("outcome", "")) == "DEAL" else "결투 결과"
 			if str(ev.get("outcome", "")) == "DEAL" and nego.visible and human_id in nego.neg.get("claimantIds", []):
-				nego.play_deal_stamp()
+				await nego.play_deal_stamp()
 	match kind:
 		"EMPTY":
 			# 빈 술집(카드 0장): 카메라 이동 없이 0.05~0.1초 살짝 어두워지는 효과만, 바로 다음으로

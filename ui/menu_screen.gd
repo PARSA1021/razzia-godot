@@ -450,30 +450,40 @@ var _style_cards: Dictionary = {}
 var _setup_summary: Label
 var _asc_box: Control
 var _diff_hint_lbl: Label
+var _rule_cards: Dictionary = {}
+var _diff_cards: Dictionary = {}
+var _preview: Control
+const TablePreview = preload("res://ui/menu/table_preview.gd")
 
 
-## PLAY opens one panel that answers the only three questions a new table needs, each as a row of big choices:
-## how many seats (3-8), which kind of game (classic / syndicate run), how good the rivals are. The last choices are
-## preselected, so "PLAY, then SIT DOWN" is two presses; the summary line says exactly what will start.
+## PLAY opens one panel: the choices on the left, the table they make on the right (ui/menu/table_preview.gd). Every choice is
+## the same kind of tile (what it is, one line on what it means, a tick on the chosen one), so nothing has to be read twice.
+## The last choices are preselected: "PLAY, then SIT DOWN" is two presses.
 func _show_table_setup() -> void:
 	if has_node("TableSetupModal"):
 		return
 	Audio.play("card_snap")
-	var mf := _open_modal_frame("TableSetupModal", T.t("테이블 세팅"), T.t("몇 명이, 어떤 판을, 누구와 벌일지 정하세요"), ModalFrame.SizePreset.LARGE)
+	var wide := get_viewport_rect().size.x > get_viewport_rect().size.y
+	var mf := _open_modal_frame("TableSetupModal", T.t("오늘 밤의 테이블"), T.t("고르면 오른쪽 테이블이 바로 바뀌어요") if wide else "", ModalFrame.SizePreset.LARGE)
+	var cols: BoxContainer = HBoxContainer.new() if wide else VBoxContainer.new()
+	cols.add_theme_constant_override("separation", 20 if wide else 8)
+	mf.body_box.add_child(cols)
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 5)
-	mf.body_box.add_child(body)
+	body.add_theme_constant_override("separation", 6)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.size_flags_stretch_ratio = 1.75
+	cols.add_child(body)
 
 	# 1 seats
 	body.add_child(_setup_heading("1", T.t("몇 명이 앉을까요?")))
 	var seats := HBoxContainer.new()
-	seats.add_theme_constant_override("separation", 8)
+	seats.add_theme_constant_override("separation", 6)
 	_seat_btns = []
-	var seat_note := {3: T.t("권장"), 4: T.t("권장"), 5: T.t("권장"), 6: T.t("파티"), 7: T.t("파티"), 8: T.t("파티")}
 	for n in range(3, 9):
 		var locked := Demo.on() and n > Demo.MAX_PLAYERS
-		var sb := _choice_button("%d" % n, T.t("정식 버전") if locked else str(seat_note[n]), 30)
+		var sb := _choice_button("%d" % n, T.t("정식 버전") if locked else (T.t("추천") if n == 4 or n == 5 else (T.t("집중") if n == 3 else T.t("파티"))), 26)
 		sb.name = "Seats%d" % n
+		sb.custom_minimum_size = Vector2(0, 58)
 		sb.disabled = locked
 		if locked:
 			sb.modulate = Color(1, 1, 1, 0.45)
@@ -484,25 +494,17 @@ func _show_table_setup() -> void:
 		seats.add_child(sb)
 		_seat_btns.append(sb)
 	body.add_child(seats)
-	_dots = null           # the seat tiles already show the count; the dots row is gone to keep the panel on one screen
-	_rule_hint = W.label("", 13, Color(T.GOLD, 0.9), "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
-	_rule_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_child(_rule_hint)
-	_count_label = null
-	_roster_lbl = null
 
 	# 2 style
-	var h2 := _setup_heading("2", T.t("어떤 판으로 할까요?"))
-	h2.add_child(_build_house_row())           # on the heading's own line: the window still fits 720p without scrolling
-	body.add_child(h2)
+	body.add_child(_setup_heading("2", T.t("어떤 판으로 할까요?")))
 	var styles := HBoxContainer.new()
-	styles.add_theme_constant_override("separation", 10)
+	styles.add_theme_constant_override("separation", 6)
 	_style_cards = {}
-	var relic_sub := T.t("데모: 1막 + 보스의 밤 (5라운드) · 유물 8종") if Demo.on() else T.t("암시장 유물 18종 · 3막 보스전 · 열기 승천")
+	var relic_sub := T.t("데모: 1막 + 보스의 밤 (5라운드) · 유물 8종") if Demo.on() else T.t("암시장 유물로 규칙을 비트는 확장판 · 보스전")
 	for st in [["CLASSIC", T.t("클래식"), T.t("유물 없이 카드와 눈치만으로 승부")], ["RELIC", T.t("신디케이트 런"), relic_sub]]:
-		var card := _choice_button(str(st[1]), str(st[2]), 22)
+		var card := _choice_button(str(st[1]), str(st[2]), 20)
 		card.name = "Style" + str(st[0])
-		card.custom_minimum_size = Vector2(0, 68)
+		card.custom_minimum_size = Vector2(0, 62)
 		var mode: String = st[0]
 		card.pressed.connect(func():
 			game_mode = mode
@@ -514,26 +516,73 @@ func _show_table_setup() -> void:
 	_asc_box = _build_ascension_row()
 	body.add_child(_asc_box)
 
-	# 3 rivals
-	body.add_child(_setup_heading("3", T.t("라이벌 수준")))
-	var dkeys := ["ADAPTIVE", "EASY", "NORMAL", "HARD"]
-	var dseg := W.segmented([T.t("적응형"), T.t("쉬움"), T.t("보통"), T.t("어려움")], maxi(0, dkeys.find(difficulty)), func(i):
-		difficulty = dkeys[i]
-		_sync_setup(), 16)
-	dseg.name = "DifficultyChoice"
-	body.add_child(dseg)
-	_diff_hint_lbl = W.label("", 13, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 500)
-	_diff_hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_child(_diff_hint_lbl)
-	body.add_child(_name_row())
+	# 3 rules
+	body.add_child(_setup_heading("3", T.t("규칙")))
+	var rules := HBoxContainer.new()
+	rules.name = "HouseRulesChoice"
+	rules.add_theme_constant_override("separation", 6)
+	_rule_cards = {}
+	for rl in [[true, T.t("하우스 룰"), T.t("추천 · 막판에 큰돈 · 허탕 단속도 $5,000")], [false, T.t("원작 룰"), T.t("1992년 보드게임 그대로")]]:
+		var rc := _choice_button(str(rl[1]), str(rl[2]), 17)
+		rc.name = "RulesHouse" if rl[0] else "RulesOriginal"
+		rc.custom_minimum_size = Vector2(0, 54)
+		var house: bool = rl[0]
+		rc.pressed.connect(func():
+			Settings.house_rules = house
+			Settings.save_settings()
+			_sync_setup())
+		rules.add_child(rc)
+		_rule_cards[house] = rc
+	body.add_child(rules)
+
+	# 4 rivals
+	body.add_child(_setup_heading("4", T.t("라이벌 수준")))
+	var dbox := HBoxContainer.new()
+	dbox.name = "DifficultyChoice"
+	dbox.add_theme_constant_override("separation", 6)
+	_diff_cards = {}
+	for dk in [["ADAPTIVE", T.t("추천 · 내 전적에 맞춤")], ["EASY", T.t("실수가 잦아요")], ["NORMAL", T.t("균형 잡힌 상대")], ["HARD", T.t("확률을 다 계산해요")]]:
+		var key: String = dk[0]
+		var dc := _choice_button(_diff_name(key), str(dk[1]), 17)
+		dc.name = "Diff" + key
+		dc.custom_minimum_size = Vector2(0, 54)
+		dc.tooltip_text = _diff_hint(key)
+		dc.pressed.connect(func():
+			difficulty = key
+			_sync_setup())
+		dbox.add_child(dc)
+		_diff_cards[key] = dc
+	body.add_child(dbox)
+	_diff_hint_lbl = null
+	_count_label = null
+	_roster_lbl = null
+	_dots = null
+
+	# the table itself, and what tonight will be like
+	var side := VBoxContainer.new()
+	side.add_theme_constant_override("separation", 8)
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(side)
+	_preview = null
+	if wide:
+		_preview = TablePreview.new()
+		_preview.name = "TablePreview"
+		_preview.custom_minimum_size = Vector2(240, 236)
+		_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		side.add_child(_preview)
+	_rule_hint = W.label("", 14, T.GOLD_LIGHT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
+	_rule_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	side.add_child(_rule_hint)
+	side.add_child(_name_row())
 
 	# footer: what will start, and the one button that starts it
 	_setup_summary = W.label("", 15, T.GOLD_LIGHT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
 	_setup_summary.name = "SetupSummary"
 	_setup_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_setup_summary.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_setup_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	mf.footer_left.add_child(_setup_summary)
-	var close := W.button(T.t("닫기"), "secondary", 16, Vector2(120, 48))
+	var close := W.button(T.t("닫기"), "secondary", 16, Vector2(110, 48))
 	close.pressed.connect(_close_table_setup)
 	var go := W.button(T.t("테이블에 앉기"), "primary", 19, Vector2(220, 52))
 	go.name = "NewGameButton"
@@ -546,7 +595,6 @@ func _show_table_setup() -> void:
 	go.grab_focus.call_deferred()
 
 
-## my name at the table (personal only: the rules, the seats and other saves are not touched)
 func _name_row() -> Control:
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 12)
@@ -627,6 +675,15 @@ func _choice_button(main_txt: String, sub_txt: String, main_px: int) -> Button:
 	vb.add_child(m)
 	vb.add_child(s)
 	b.add_child(vb)
+	var tick := W.label("✓", 14, T.GOLD, "ui", HORIZONTAL_ALIGNMENT_RIGHT, 800)
+	tick.name = "Tick"
+	tick.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	tick.offset_left = -24.0
+	tick.offset_right = -7.0
+	tick.offset_top = 3.0
+	tick.offset_bottom = 21.0
+	tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(tick)
 	b.tooltip_text = main_txt + " — " + sub_txt
 	return b
 
@@ -645,6 +702,12 @@ func _style_choice(b: Button, on: bool) -> void:
 	var m := b.find_child("Main", true, false) as Label
 	if m != null:
 		m.add_theme_color_override("font_color", T.GOLD if on else T.IVORY)
+	var s := b.find_child("Sub", true, false) as Label
+	if s != null:
+		s.add_theme_color_override("font_color", T.TEXT if on else T.TEXT_DIM)
+	var tick := b.find_child("Tick", true, false) as Control      # chosen = a tick as well, never colour alone
+	if tick != null:
+		tick.visible = on
 
 
 func _sync_setup() -> void:
@@ -654,6 +717,15 @@ func _sync_setup() -> void:
 	for k in _style_cards:
 		if is_instance_valid(_style_cards[k]):
 			_style_choice(_style_cards[k], k == game_mode)
+	for k in _rule_cards:
+		if is_instance_valid(_rule_cards[k]):
+			_style_choice(_rule_cards[k], k == Settings.house_rules)
+	for k in _diff_cards:
+		if is_instance_valid(_diff_cards[k]):
+			_style_choice(_diff_cards[k], k == difficulty)
+	if _preview != null and is_instance_valid(_preview):
+		_preview.players = player_count
+		_preview.queue_redraw()
 	if _asc_box != null and is_instance_valid(_asc_box):
 		_asc_box.visible = game_mode == "RELIC" and not Demo.on()      # heat levels: full version
 	if _diff_hint_lbl != null and is_instance_valid(_diff_hint_lbl):
@@ -662,7 +734,7 @@ func _sync_setup() -> void:
 	if _setup_summary != null and is_instance_valid(_setup_summary):
 		var style := T.t("신디케이트 런") if game_mode == "RELIC" else T.t("클래식")
 		var heat := (" · " + T.t("열기 Lv.%d") % ascension) if game_mode == "RELIC" and ascension > 0 else ""
-		_setup_summary.text = T.t("%d명 · %s%s · 라이벌 %s") % [player_count, style, heat, _diff_name(difficulty)]
+		_setup_summary.text = T.t("%d명 · %s%s · %s · 라이벌 %s") % [player_count, style, heat, T.t("하우스 룰") if Settings.house_rules else T.t("원작 룰"), _diff_name(difficulty)]
 
 
 func _build_ascension_row() -> Control:
@@ -725,34 +797,6 @@ func _build_ascension_row() -> Control:
 	asc_box.custom_minimum_size = Vector2(0, 36)
 	update_asc.call()
 	return asc_box
-
-
-## v40: which rules: what the choice means, then the choice.
-func _build_house_row() -> Control:
-	var row := HBoxContainer.new()
-	row.name = "HouseRulesRow"
-	row.add_theme_constant_override("separation", 12)
-	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var hint := W.label("", 13, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_RIGHT, 600)
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var sync := func():
-		hint.text = T.t("큰돈은 막판에 · 허탕 친 경찰도 $5,000") if Settings.house_rules else T.t("1992년 원작 규칙 그대로")
-	var seg := W.segmented([T.t("하우스 룰"), T.t("원작 룰")], 0 if Settings.house_rules else 1, func(i):
-		Settings.house_rules = i == 0
-		Settings.save_settings()
-		sync.call(), 14)
-	seg.name = "HouseRulesChoice"
-	seg.custom_minimum_size = Vector2(230, 0)
-	seg.size_flags_horizontal = Control.SIZE_FILL
-	hint.visible = get_viewport_rect().size.x > get_viewport_rect().size.y        # no room for it on a portrait phone
-	seg.tooltip_text = T.t("큰돈은 막판에 · 허탕 친 경찰도 $5,000")
-	row.alignment = BoxContainer.ALIGNMENT_END
-	row.add_child(hint)
-	row.add_child(seg)
-	sync.call()
-	return row
 
 
 func _sync_setup_summary_only() -> void:
@@ -852,11 +896,11 @@ func _refresh() -> void:
 	if _rule_hint != null and is_instance_valid(_rule_hint):
 		# v14: 3-5 is the recommended table (AI simulations show decisions still decide games there); 6-8 is a party table
 		if player_count == 3:
-			_rule_hint.text = T.t("술집 4곳 · 권장 인원 · 한 수 한 수가 결과를 크게 바꾸는 테이블")
+			_rule_hint.text = T.t("술집 4곳 · 15라운드. 한 수의 무게가 가장 커요")
 		elif player_count <= 5:
-			_rule_hint.text = T.t("술집 6곳 · 권장 인원 · 눈치싸움과 결투가 균형 잡힌 정통 테이블")
+			_rule_hint.text = T.t("술집 6곳 · 12라운드. 눈치싸움과 결투가 고루 나와요")
 		else:
-			_rule_hint.text = T.t("술집 6곳 · 파티 테이블 · 사람이 많아 결과에 운의 비중이 커요")
+			_rule_hint.text = T.t("술집 6곳 · 12라운드. 북적이고 운이 크게 작용해요")
 
 
 func _config() -> Dictionary:

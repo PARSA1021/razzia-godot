@@ -246,3 +246,24 @@ T.update({
 T.update({"희박": "Slim"})
 
 T.update({"단속 %s · 도박꾼을 쫓아내고 이 바의 돈을 차지 · 없으면 수고비 $5,000": "RAID %s · raid the gamblers and take the money · nobody there: $5,000"})
+
+# v41
+T.update({
+    "거래 명세서": "Bill of Sale", "판돈 합계": "Pot total", "압수금 합계": "Seized total",
+    "오늘 밤의 테이블": "Tonight's table", "고르면 오른쪽 테이블이 바로 바뀌어요": "The table on the right follows your choices",
+    "추천": "Best", "집중": "Focus", "규칙": "Rules",
+    "암시장 유물로 규칙을 비트는 확장판 · 보스전": "Bend the rules with black-market relics · boss fights",
+    "추천 · 막판에 큰돈 · 허탕 단속도 $5,000": "Best · big money late · empty raids pay $5,000",
+    "1992년 보드게임 그대로": "Exactly the 1992 board game",
+    "추천 · 내 전적에 맞춤": "Best · fits you", "실수가 잦아요": "Slips up often", "균형 잡힌 상대": "Well balanced", "확률을 다 계산해요": "Counts every chance",
+    "%d명 · %s%s · %s · 라이벌 %s": "%d players · %s%s · %s · rivals: %s",
+    "술집 4곳 · 15라운드. 한 수의 무게가 가장 커요": "4 venues · 15 rounds. Every move weighs the most",
+    "술집 6곳 · 12라운드. 눈치싸움과 결투가 고루 나와요": "6 venues · 12 rounds. Reading rivals and duels in balance",
+    "술집 6곳 · 12라운드. 북적이고 운이 크게 작용해요": "6 venues · 12 rounds. Crowded, and luck has a bigger say",
+    "%d명": "%d seats",
+    "라운드 %d 정산": "Round %d settled", "술집마다 무슨 일이 있었나": "What happened where", "지금 순위": "Standings",
+    "내 돈 %s": "My money %s", "그대로": "No change", "▲ %d계단": "▲ up %d", "▼ %d계단": "▼ down %d",
+    "빈 술집": "Empty", "%s 남아 있어요": "%s still there", "돈 없음": "No money",
+})
+
+T.update({"첫 라운드": "First round"})

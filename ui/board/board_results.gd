@@ -252,199 +252,54 @@ func _show_round_result(ev: Dictionary) -> void:
 	var frame := ModalFrame.create(ModalFrame.SizePreset.LARGE, false, false)
 	modal_layer.add_child(frame)
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_STOP
-	var rnd_lbl := T.round_label(int(ev["round"]))
-	var note := _my_round_note(ev)
-	frame.configure("%s · %s" % [tr("라운드 정산"), rnd_lbl], note, u)
+	var last_round := bool(ev.get("finalRound", false))
+	frame.configure(tr("라운드 %d 정산") % int(ev["round"]), "", u)
+	frame.body_box.add_theme_constant_override("separation", int(round(10.0 * sc)))
 
-	# --- Header Summary: Balance "$0 → $20,000 (+$20,000)" + Rank Delta INSIDE Header (never floating outside!) ---
+	# v41: three questions, in the order a player asks them: how did I do -> what happened at each venue -> where do I stand
 	var hero_counter: Label = null
 	var my_before := 0
 	var my_after := 0
 	if human_id != "":
 		my_after = int(ev["money"].get(human_id, 0))
-		var my_gain := int(ev["gained"].get(human_id, 0))
-		my_before = my_after - my_gain
-		var r_before := _player_rank_in(prev_money, human_id)
-		var r_after := _player_rank_in(ev["money"], human_id)
+		my_before = my_after - int(ev["gained"].get(human_id, 0))
+		var r_now := _player_rank_in(ev["money"], human_id)
+		# before round 1 everyone shares first place at $0: no arrows, nobody "fell"
+		var hero := _round_hero(ev, my_after, _player_rank_in(prev_money, human_id) if int(ev["round"]) > 1 else r_now, r_now, sc)
+		hero_counter = hero.get_meta("counter")
+		frame.body_box.add_child(hero)
 
-		var bal_line := HBoxContainer.new()
-		bal_line.add_theme_constant_override("separation", 8)
-		bal_line.add_child(W.label(tr("내 잔액"), int(round(maxf(13.0, 14.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700))
-		hero_counter = W.label(
-			"%s → %s" % [T.money(my_before), T.money(my_after)],
-			int(round(maxf(17.0, 20.0 * sc))),
-			T.GOLD if my_gain > 0 else T.TEXT, "money", HORIZONTAL_ALIGNMENT_LEFT, 800
-		)
-		bal_line.add_child(hero_counter)
-		if my_gain > 0:
-			bal_line.add_child(W.label("(%s)" % T.money_signed(my_gain), int(round(maxf(14.0, 16.0 * sc))), T.OK, "money", HORIZONTAL_ALIGNMENT_LEFT, 700))
-		# the same combo the meter shows: this round's (+$X) above is the very number the meter landed on
-		if combo_meter != null and is_instance_valid(combo_meter) and int(combo_meter.combo) >= 1:
-			var cb := W.label("COMBO ×%d" % int(combo_meter.combo), int(round(maxf(14.0, 16.0 * sc))), combo_meter.tier_color(), "title", HORIZONTAL_ALIGNMENT_LEFT, 800)
-			cb.tooltip_text = tr("%d라운드 유지") % int(combo_meter.streak)
-			bal_line.add_child(cb)
-		frame.title_col.add_child(bal_line)
-		var back := _look_back(ev)
-		if back != "":
-			var lb := W.label("%s  %s" % [tr("돌아보기"), back], int(round(maxf(13.0, 14.0 * sc))), T.GOLD_LIGHT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
-			lb.name = "LookBack"
-			lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			frame.title_col.add_child(lb)
-
-		var rank_col := VBoxContainer.new()
-		rank_col.alignment = BoxContainer.ALIGNMENT_CENTER
-		var delta_txt := tr("%d위 → %d위") % [r_before, r_after] if r_before != r_after else (tr("%d위 유지") % r_after)
-		var delta_col := T.OK if r_after < r_before else (T.DANGER if r_after > r_before else T.TEXT_DIM)
-		rank_col.add_child(W.label(tr("내 순위"), int(round(maxf(12.0, 12.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_RIGHT, 600))
-		rank_col.add_child(W.label(delta_txt, int(round(maxf(16.0, 18.0 * sc))), delta_col, "title", HORIZONTAL_ALIGNMENT_RIGHT, 800))
-		frame.header_right.add_child(rank_col)
-
-	# --- 2-Column Content: Left = Income Breakdown (ratio 5), Right = Player Standings (ratio 6) ---
 	var cols: BoxContainer = HBoxContainer.new() if landscape else VBoxContainer.new()
 	cols.add_theme_constant_override("separation", int(round(16.0 * sc)))
 	cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	frame.body_box.add_child(cols)
 
 	var left_vb := VBoxContainer.new()
+	left_vb.name = "VenueResults"
 	left_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_vb.size_flags_stretch_ratio = 5.0
-	left_vb.add_theme_constant_override("separation", 6)
+	left_vb.size_flags_stretch_ratio = 6.0
+	left_vb.add_theme_constant_override("separation", int(round(4.0 * sc)))
 	cols.add_child(left_vb)
-
-	if landscape:
-		cols.add_child(VSeparator.new())
+	left_vb.add_child(W.label(tr("술집마다 무슨 일이 있었나"), int(round(maxf(13.0, 15.0 * sc))), T.GOLD, "display", HORIZONTAL_ALIGNMENT_LEFT, 800))
+	for id in bar_order:
+		left_vb.add_child(_venue_row(id, sc))
+	var relic_row := _relic_row(ranked, sc)
+	if relic_row != null:
+		left_vb.add_child(relic_row)
 
 	var right_vb := VBoxContainer.new()
+	right_vb.name = "Standings"
 	right_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_vb.size_flags_stretch_ratio = 6.0
-	right_vb.add_theme_constant_override("separation", 6)
+	right_vb.size_flags_stretch_ratio = 5.0
+	right_vb.add_theme_constant_override("separation", int(round((4.0 if ranked.size() <= 6 else 2.0) * sc)))
 	cols.add_child(right_vb)
-
-	# Left Table Header: [출처 | 장소/사유 | 받은 사람 | 금액]
-	left_vb.add_child(W.label(tr("수입 내역"), int(round(maxf(14.0, 15.0 * sc))), T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 800))
-	var lh := HBoxContainer.new()
-	lh.add_theme_constant_override("separation", 8)
-	var lh_src := W.label(tr("장소 / 사유"), int(round(maxf(12.0, 12.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
-	lh_src.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var lh_who := W.label(tr("받은 사람"), int(round(maxf(12.0, 12.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
-	lh_who.custom_minimum_size = Vector2(96.0 * sc, 0)
-	var lh_amt := W.label(tr("금액"), int(round(maxf(12.0, 12.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_RIGHT, 700)
-	lh_amt.custom_minimum_size = Vector2(92.0 * sc, 0)
-	lh.add_child(lh_src)
-	lh.add_child(lh_who)
-	lh.add_child(lh_amt)
-	left_vb.add_child(lh)
-	left_vb.add_child(W.rule(sc, 1))
-
-	var any_income := false
-	# Aggregate venue income by (bar_id, pid) — EXACT same grouping rule as _my_round_note!
-	for id in bar_order:
-		var rsn := str(_round_reason.get(id, ""))
-		var src_icon := "src_solo"
-		if rsn == "단속 보상" or rsn == "단속 허탕":
-			src_icon = "src_raid"
-		elif rsn == "결투 결과":
-			src_icon = "src_duel"
-		for r in ranked:
-			var pid := str(r["playerId"])
-			var bar_sum := 0
-			for a in _round_awards.get(pid, []):
-				if str(a.get("bar", "")) == id and not bool(a.get("relic", false)):     # relic bonus cash has its own row below
-					bar_sum += int(a["amount"])
-			if bar_sum > 0:
-				any_income = true
-				left_vb.add_child(_income_row(src_icon, "%s · %s" % [T.bar_name(id), tr(rsn) if rsn != "" else tr("배당")], pid, bar_sum, sc))
-
-	# Relic bonus rows (grouped by player + relic name, uses exact RelicManager.display_name)
+	right_vb.add_child(W.label(tr("지금 순위"), int(round(maxf(13.0, 15.0 * sc))), T.GOLD, "display", HORIZONTAL_ALIGNMENT_LEFT, 800))
+	var top_money := 1
+	for r in ranked:
+		top_money = maxi(top_money, int(r["money"]))
 	for r in ranked:
 		var pid := str(r["playerId"])
-		for ra in _round_relic_awards.get(pid, []):
-			var amt := int(ra.get("amount", 0))
-			if amt > 0:
-				any_income = true
-				left_vb.add_child(_income_row("src_relic", str(ra.get("name", tr("유물 보너스"))), pid, amt, sc))
-
-	if not any_income:
-		left_vb.add_child(W.label(tr("이번 라운드에는 배당이 없었어요."), int(round(maxf(13.0, 14.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500))
-
-	# Right Table: [순위 | 플레이어 | 이번 라운드 | 보유]
-	right_vb.add_child(W.label(tr("순위"), int(round(maxf(14.0, 15.0 * sc))), T.GOLD, "title", HORIZONTAL_ALIGNMENT_LEFT, 800))
-	var rh := HBoxContainer.new()
-	rh.add_theme_constant_override("separation", 8)
-	var rh_rk := W.label(tr("순위"), int(round(maxf(12.0, 12.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
-	rh_rk.custom_minimum_size = Vector2(56.0 * sc, 0)
-	var rh_pl := W.label(tr("플레이어"), int(round(maxf(12.0, 12.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
-	rh_pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var rh_g := W.label(tr("이번 라운드"), int(round(maxf(12.0, 12.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_RIGHT, 700)
-	rh_g.custom_minimum_size = Vector2(96.0 * sc, 0)
-	var rh_t := W.label(tr("보유"), int(round(maxf(12.0, 12.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_RIGHT, 700)
-	rh_t.custom_minimum_size = Vector2(106.0 * sc, 0)
-	rh.add_child(rh_rk)
-	rh.add_child(rh_pl)
-	rh.add_child(rh_g)
-	rh.add_child(rh_t)
-	right_vb.add_child(rh)
-	right_vb.add_child(W.rule(sc, 1))
-
-	for r in ranked:
-		var pid := str(r["playerId"])
-		var is_me := _is_me(pid)
-		var g := int(ev["gained"].get(pid, 0))
-		var m := int(r["money"])
-		var row_wrap := PanelContainer.new()
-		var bg := Color("241e12") if is_me else Color(0, 0, 0, 0)
-		var bd := Color(T.GOLD, 0.55) if is_me else Color(0, 0, 0, 0)
-		row_wrap.add_theme_stylebox_override("panel", W.sb(bg, bd, 1 if is_me else 0, 5, Vector4(8, 6, 8, 6)))
-
-		var hb := HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 8)
-		row_wrap.add_child(hb)
-
-		var rk_txt := (tr("공동 %d위") if bool(r["tied"]) else tr("%d위")) % int(r["rank"])
-		var rk_lbl := W.label(rk_txt, int(round(maxf(12.0, 13.0 * sc))), T.GOLD if int(r["rank"]) == 1 else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
-		rk_lbl.custom_minimum_size = Vector2(56.0 * sc, 0)
-		hb.add_child(rk_lbl)
-
-		var pl_cell := HBoxContainer.new()
-		pl_cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pl_cell.add_theme_constant_override("separation", 6)
-		pl_cell.add_child(_make_avatar(pid, int(round(26.0 * sc))))
-		var nm_lbl := AutoFitLabel.new()
-		nm_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		nm_lbl.preferred_px = int(round(maxf(14.0, 15.0 * sc)))
-		nm_lbl.min_px = 12
-		nm_lbl.add_theme_color_override("font_color", PlayerColor.for_player(pid, state["players"], human_id))
-		nm_lbl.set_fit_text(_nm(pid) + _me_tag(pid))
-		pl_cell.add_child(nm_lbl)
-		# In-row relic bonus badge (NEVER floats over another player's row!)
-		var p_relics: Array = _round_relic_awards.get(pid, [])
-		if not p_relics.is_empty():
-			var rb_sum := 0
-			for ra in p_relics:
-				rb_sum += int(ra.get("amount", 0))
-			if rb_sum > 0:
-				var rb := UIBadge.make_status(T.money_signed(rb_sum, true), "src_relic", Color("1f1c12"), Color(T.GOLD, 0.7), T.GOLD, sc * 0.85)
-				pl_cell.add_child(rb)
-		hb.add_child(pl_cell)
-
-		var g_ml := MoneyLabel.new()
-		g_ml.custom_minimum_size = Vector2(96.0 * sc, 0)
-		g_ml.preferred_px = int(round(maxf(14.0, 15.0 * sc)))
-		g_ml.min_px = 12
-		if g > 0:
-			g_ml.set_money_value(g, MoneyLabel.Role.GAIN, true, false)
-		else:
-			g_ml.add_theme_color_override("font_color", T.TEXT_DIM)
-			g_ml.set_fit_text("—")
-		hb.add_child(g_ml)
-
-		var t_ml := MoneyLabel.new()
-		t_ml.custom_minimum_size = Vector2(106.0 * sc, 0)
-		t_ml.preferred_px = int(round(maxf(15.0, 16.0 * sc)))
-		t_ml.min_px = 12
-		t_ml.set_money_value(m, MoneyLabel.Role.ACCENT if is_me else MoneyLabel.Role.BALANCE, false, false)
-		hb.add_child(t_ml)
-		right_vb.add_child(row_wrap)
+		right_vb.add_child(_standing_row(r, int(ev["gained"].get(pid, 0)), _player_rank_in(prev_money, pid) if int(ev["round"]) > 1 else int(r["rank"]), top_money, sc))
 
 	# --- Footer: Secondary "테이블 보기 [Tab]" (input prompt INSIDE button) + Single Primary CTA (right) ---
 	var peek_btn := W.button(tr("테이블 보기"), "secondary", int(round(maxf(13.0, 14.0 * sc))), Vector2(160.0 * sc, 46.0))
@@ -455,7 +310,7 @@ func _show_round_result(ev: Dictionary) -> void:
 	_peek_frame = frame
 
 	var is_relic: bool = RelicManager.is_relic_mode(state) and not bool(ev.get("finalRound", false))
-	var btn_txt := tr("최종 결과 →") if bool(ev.get("finalRound", false)) else (tr("암시장 방문 →") if is_relic else tr("다음 라운드로 →"))
+	var btn_txt := tr("최종 결과 →") if last_round else (tr("암시장 방문 →") if is_relic else tr("다음 라운드로 →"))
 	var btn := W.button(btn_txt, "primary", int(round(maxf(16.0, 17.0 * sc))), Vector2(210.0 * sc, 48.0))
 	frame.footer_right.add_child(btn)
 	frame.refresh_layout()
@@ -465,8 +320,8 @@ func _show_round_result(ev: Dictionary) -> void:
 		var tw := create_tween()
 		tw.tween_method(func(v: float):
 			if is_instance_valid(hero_counter):
-				hero_counter.text = "%s → %s" % [T.money(my_before), T.money(int(round(v)))],
-			float(my_before), float(my_after), Settings.dur(0.45)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				hero_counter.text = "+" + T.money(int(round(v))),
+			0.0, float(my_after - my_before), Settings.dur(0.45)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 	result_board_shown.emit()
 	Audio.reading(true)
@@ -483,33 +338,234 @@ func _show_round_result(ev: Dictionary) -> void:
 	frame.queue_free()
 
 
-func _income_row(icon_key: String, reason_txt: String, pid: String, amount: int, sc: float) -> Control:
+## My round in one band: what I did, how much it brought (the biggest thing on the sheet), my place, and the look-back line.
+func _round_hero(ev: Dictionary, my_after: int, r_before: int, r_after: int, sc: float) -> Control:
+	var gain := int(ev["gained"].get(human_id, 0))
+	var p := PanelContainer.new()
+	p.name = "RoundHero"
+	var sb := W.sb(T.WALNUT_HI, Color(T.GOLD if gain > 0 else T.BRASS, 0.8 if gain > 0 else 0.45), 2 if gain > 0 else 1, 8, Vector4(18, 10, 18, 10) * sc)
+	p.add_theme_stylebox_override("panel", sb)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", int(round(6.0 * sc)))
+	p.add_child(v)
 	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 8)
-	hb.add_child(W.icon_rect(T.system_icon(icon_key), Vector2(18.0 * sc, 18.0 * sc), T.GOLD if icon_key == "src_relic" else T.TEXT_DIM))
-	var rl := AutoFitLabel.new()
-	rl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rl.preferred_px = int(round(maxf(13.0, 14.0 * sc)))
-	rl.min_px = 12
-	rl.add_theme_color_override("font_color", T.TEXT)
-	rl.set_fit_text(reason_txt)
-	hb.add_child(rl)
+	hb.add_theme_constant_override("separation", int(round(20.0 * sc)))
+	v.add_child(hb)
+	var amt := W.label(("+" + T.money(gain)) if gain > 0 else "$0", int(round(maxf(26.0, 38.0 * sc))), T.GOLD if gain > 0 else T.WARM_GRAY, "money", HORIZONTAL_ALIGNMENT_LEFT, 800)
+	amt.custom_minimum_size = Vector2(170.0 * sc, 0)
+	hb.add_child(amt)
+	p.set_meta("counter", amt)
+	var mid := VBoxContainer.new()
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mid.add_theme_constant_override("separation", int(round(2.0 * sc)))
+	hb.add_child(mid)
+	var note := _my_round_note(ev)
+	if gain > 0:                       # the sum already stands beside it, large
+		note = note.trim_suffix(" +" + T.money(gain)).trim_suffix(" ·")
+	var what := W.label(note, int(round(maxf(14.0, 17.0 * sc))), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
+	what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mid.add_child(what)
+	var sub := HBoxContainer.new()
+	sub.add_theme_constant_override("separation", int(round(12.0 * sc)))
+	sub.add_child(W.label(tr("내 돈 %s") % T.money(my_after), int(round(maxf(13.0, 14.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700))
+	if combo_meter != null and is_instance_valid(combo_meter) and int(combo_meter.combo) >= 1:
+		var cb := W.label("COMBO ×%d" % int(combo_meter.combo), int(round(maxf(13.0, 14.0 * sc))), combo_meter.tier_color(), "title", HORIZONTAL_ALIGNMENT_LEFT, 800)
+		cb.tooltip_text = tr("%d라운드 유지") % int(combo_meter.streak)
+		sub.add_child(cb)
+	mid.add_child(sub)
+	# my place: a brass plaque, with the way it moved in a word and an arrow
+	var plaque := PanelContainer.new()
+	plaque.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	plaque.add_theme_stylebox_override("panel", W.sb(T.WALNUT_DEEP, Color(T.BRASS, 0.8), 1, 4, Vector4(16, 4, 16, 6) * sc))
+	var pv := VBoxContainer.new()
+	pv.add_theme_constant_override("separation", 0)
+	plaque.add_child(pv)
+	pv.add_child(W.label(tr("%d위") % r_after, int(round(maxf(18.0, 24.0 * sc))), T.GOLD if r_after == 1 else T.TEXT, "display", HORIZONTAL_ALIGNMENT_CENTER, 800))
+	var move := tr("첫 라운드") if int(ev.get("round", 0)) <= 1 else tr("그대로")
+	var mcol := T.TEXT_DIM
+	if r_after < r_before:
+		move = tr("▲ %d계단") % (r_before - r_after)
+		mcol = T.OK
+	elif r_after > r_before:
+		move = tr("▼ %d계단") % (r_after - r_before)
+		mcol = T.DANGER
+	pv.add_child(W.label(move, int(round(maxf(12.0, 12.0 * sc))), mcol, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700))
+	hb.add_child(plaque)
+	var back := _look_back(ev)
+	if back != "":
+		v.add_child(W.rule(sc, 1))
+		var lb_row := HBoxContainer.new()
+		lb_row.add_theme_constant_override("separation", int(round(10.0 * sc)))
+		var tag := PanelContainer.new()
+		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tag.add_theme_stylebox_override("panel", W.sb(T.GOLD, T.GOLD, 0, 4, Vector4(7, 1, 7, 1) * sc))
+		tag.add_child(W.label(tr("돌아보기"), int(round(maxf(12.0, 12.0 * sc))), T.INK, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800))
+		lb_row.add_child(tag)
+		var lb := W.label(back, int(round(maxf(13.0, 14.0 * sc))), T.GOLD_LIGHT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
+		lb.name = "LookBack"
+		lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lb_row.add_child(lb)
+		v.add_child(lb_row)
+	return p
 
-	var wl := AutoFitLabel.new()
-	wl.custom_minimum_size = Vector2(96.0 * sc, 0)
-	wl.preferred_px = int(round(maxf(13.0, 14.0 * sc)))
-	wl.min_px = 12
-	wl.add_theme_color_override("font_color", PlayerColor.for_player(pid, state["players"], human_id))
-	wl.set_fit_text(_nm(pid) + _me_tag(pid))
-	hb.add_child(wl)
 
-	var al := MoneyLabel.new()
-	al.custom_minimum_size = Vector2(92.0 * sc, 0)
-	al.preferred_px = int(round(maxf(14.0, 15.0 * sc)))
-	al.min_px = 12
-	al.set_money_value(amount, MoneyLabel.Role.GAIN, true, false)
-	hb.add_child(al)
+## One venue, one line, in the order they lie on the table: its name in its colour, how it ended, everyone who went there
+## (who got money in full colour with the sum, who did not dimmed). An empty venue says what is still lying there.
+func _venue_row(id: String, sc: float) -> Control:
+	var here: Array = []
+	var mine := false
+	for pc in _round_plays:
+		if str(pc["barId"]) == id:
+			here.append(pc)
+			mine = mine or _is_me(str(pc["playerId"]))
+	var row := PanelContainer.new()
+	row.custom_minimum_size = Vector2(0, 38.0 * sc)
+	var col: Color = T.bar_color(id)
+	var sb := W.sb(Color(T.WALNUT_HI, 0.9) if mine else Color(T.WALNUT_DEEP, 0.65), Color(T.GOLD, 0.75) if mine else Color(T.BRASS, 0.16), 1, 5, Vector4(10, 3, 10, 3) * sc)
+	sb.border_width_left = int(maxf(3.0, 4.0 * sc))
+	if not mine:
+		sb.border_color = Color(col, 0.55)
+		sb.border_width_top = 0
+		sb.border_width_right = 0
+		sb.border_width_bottom = 0
+	row.add_theme_stylebox_override("panel", sb)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", int(round(8.0 * sc)))
+	row.add_child(hb)
+	var ico := T.venue_icon(id)
+	if ico != null:
+		hb.add_child(W.icon_rect(ico, Vector2(16.0 * sc, 16.0 * sc), col.lightened(0.25)))
+	var nm := AutoFitLabel.new()
+	nm.custom_minimum_size = Vector2(124.0 * sc, 0)
+	nm.preferred_px = int(round(maxf(12.0, 13.0 * sc)))
+	nm.min_px = 11
+	nm.font_weight = 800
+	nm.add_theme_color_override("font_color", col.lightened(0.35) if not here.is_empty() else T.TEXT_DIM)
+	nm.set_fit_text(T.bar_name(id))
+	hb.add_child(nm)
+	var left := int(disp.get("bar_money", {}).get(id, 0))
+	var verdict: Array = {"단독 도박꾼": ["단독 차지", T.GOLD], "단속 보상": ["단속 성공", T.POLICE_BLUE.lightened(0.35)], "합의 분배": ["합의", T.OK],
+		"결투 결과": ["결투", T.WINE_LIGHT], "단속 허탕": ["단속 허탕", T.WARM_GRAY]}.get(str(_round_reason.get(id, "")), ["빈 술집" if here.is_empty() else "그대로", T.WARM_GRAY])
+	var chip := PanelContainer.new()
+	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	chip.custom_minimum_size = Vector2(74.0 * sc, 0)
+	var ccol: Color = verdict[1]
+	chip.add_theme_stylebox_override("panel", W.sb(Color(ccol, 0.13), Color(ccol, 0.7), 1, 4, Vector4(6, 1, 6, 1) * sc))
+	chip.add_child(W.label(tr(str(verdict[0])), int(round(maxf(12.0, 12.0 * sc))), ccol, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800))
+	hb.add_child(chip)
+	var who := HFlowContainer.new()
+	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	who.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	who.add_theme_constant_override("h_separation", int(round(10.0 * sc)))
+	who.add_theme_constant_override("v_separation", 1)
+	hb.add_child(who)
+	if here.is_empty():
+		who.add_child(W.label((tr("%s 남아 있어요") % T.money(left)) if left > 0 else tr("돈 없음"), int(round(maxf(12.0, 13.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600))
+		return row
+	var got := {}
+	for pc in here:
+		var pid := str(pc["playerId"])
+		var sum := 0
+		for a in _round_awards.get(pid, []):
+			if str(a.get("bar", "")) == id and not bool(a.get("relic", false)):
+				sum += int(a["amount"])
+		got[pid] = sum
+	here.sort_custom(func(a, b): return int(got[str(a["playerId"])]) > int(got[str(b["playerId"])]))
+	for pc in here:
+		who.add_child(_who_got(str(pc["playerId"]), int(got[str(pc["playerId"])]), sc))
+	return row
+
+
+func _who_got(pid: String, amount: int, sc: float, note: String = "") -> Control:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", int(round(4.0 * sc)))
+	hb.add_child(_make_avatar(pid, int(round(22.0 * sc))))
+	var col := PlayerColor.for_player(pid, state["players"], human_id)
+	hb.add_child(W.label(_nm(pid), int(round(maxf(12.0, 13.0 * sc))), col if amount > 0 else T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800 if amount > 0 else 600))
+	if amount > 0:
+		hb.add_child(W.label("+" + T.money(amount), int(round(maxf(13.0, 15.0 * sc))), T.GOLD if _is_me(pid) else T.TEXT, "money", HORIZONTAL_ALIGNMENT_LEFT, 800))
+	else:
+		hb.modulate = Color(1, 1, 1, 0.55)
+	if note != "":
+		hb.tooltip_text = note
 	return hb
+
+
+## cash the relics brought this round, one line for everybody (null = none)
+func _relic_row(ranked: Array, sc: float) -> Control:
+	var who := HFlowContainer.new()
+	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	who.add_theme_constant_override("h_separation", int(round(10.0 * sc)))
+	var any := false
+	for r in ranked:
+		var pid := str(r["playerId"])
+		var sum := 0
+		var nms: Array = []
+		for ra in _round_relic_awards.get(pid, []):
+			sum += int(ra.get("amount", 0))
+			nms.append(str(ra.get("name", tr("유물 보너스"))))
+		if sum > 0:
+			any = true
+			who.add_child(_who_got(pid, sum, sc, ", ".join(nms)))
+	if not any:
+		who.queue_free()
+		return null
+	var row := PanelContainer.new()
+	row.name = "RelicRow"
+	var sb := W.sb(Color(T.WALNUT_DEEP, 0.65), Color(T.GOLD, 0.55), 0, 5, Vector4(10, 3, 10, 3) * sc)
+	sb.border_width_left = int(maxf(3.0, 4.0 * sc))
+	row.add_theme_stylebox_override("panel", sb)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", int(round(8.0 * sc)))
+	row.add_child(hb)
+	hb.add_child(W.icon_rect(T.system_icon("src_relic"), Vector2(16.0 * sc, 16.0 * sc), T.GOLD))
+	hb.add_child(W.label(tr("유물 보너스"), int(round(maxf(12.0, 13.0 * sc))), T.GOLD_LIGHT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800))
+	hb.add_child(who)
+	return row
+
+
+## A place at the table: rank and how it moved, face, name, this round, total; the bar behind is the share of the leader's money.
+func _standing_row(r: Dictionary, gained: int, was: int, top_money: int, sc: float) -> Control:
+	var pid := str(r["playerId"])
+	var me := _is_me(pid)
+	var rank := int(r["rank"])
+	var ink := PlayerColor.for_player(pid, state["players"], human_id)
+	var row := PanelContainer.new()
+	row.custom_minimum_size = Vector2(0, (38.0 if state["players"].size() <= 6 else 32.0) * sc)
+	row.add_theme_stylebox_override("panel", W.sb(Color(T.WALNUT_HI, 0.9) if me else Color(T.WALNUT_DEEP, 0.65), Color(T.GOLD, 0.75) if me else Color(0, 0, 0, 0), 1 if me else 0, 5, Vector4(8, 3, 10, 3) * sc))
+	var share := clampf(float(int(r["money"])) / float(top_money), 0.0, 1.0)
+	row.draw.connect(func():
+		var h := maxf(3.0, 3.0 * sc)
+		row.draw_rect(Rect2(2.0, row.size.y - h - 1.0, (row.size.x - 4.0) * share, h), Color(ink, 0.75)))
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", int(round(8.0 * sc)))
+	row.add_child(hb)
+	var rk := W.label((tr("공동 %d위") if bool(r["tied"]) else tr("%d위")) % rank, int(round(maxf(12.0, 14.0 * sc))), T.GOLD if rank == 1 else T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
+	rk.custom_minimum_size = Vector2(54.0 * sc, 0)
+	hb.add_child(rk)
+	var mv := W.label("▲" if rank < was else ("▼" if rank > was else ""), int(round(maxf(11.0, 12.0 * sc))), T.OK if rank < was else T.DANGER, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	mv.custom_minimum_size = Vector2(14.0 * sc, 0)
+	hb.add_child(mv)
+	hb.add_child(_make_avatar(pid, int(round(26.0 * sc))))
+	var nm := AutoFitLabel.new()
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nm.preferred_px = int(round(maxf(13.0, 15.0 * sc)))
+	nm.min_px = 12
+	nm.font_weight = 800
+	nm.add_theme_color_override("font_color", ink)
+	nm.set_fit_text(_nm(pid) + _me_tag(pid))
+	hb.add_child(nm)
+	var g := W.label(("+" + T.money(gained)) if gained > 0 else "—", int(round(maxf(12.0, 13.0 * sc))), T.OK if gained > 0 else T.WARM_GRAY, "money", HORIZONTAL_ALIGNMENT_RIGHT, 700)
+	hb.add_child(g)
+	var ml := MoneyLabel.new()
+	ml.custom_minimum_size = Vector2(98.0 * sc, 0)
+	ml.preferred_px = int(round(maxf(15.0, 17.0 * sc)))
+	ml.min_px = 12
+	ml.set_money_value(int(r["money"]), MoneyLabel.Role.ACCENT if me else MoneyLabel.Role.BALANCE, false, false)
+	hb.add_child(ml)
+	return row
 
 
 func _open_black_market(_ev: Dictionary) -> void:
