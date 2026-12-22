@@ -16,20 +16,30 @@ var top := false
 var die := 0
 var ready_n := 0
 var seats := 0
+var guests := -1.0        # police card: chance that a gambler comes to this venue (-1 = not shown)
+
+
+const GUESTS_LOW := 0.22
+const GUESTS_HIGH := 0.45
+
+
+static func guest_word(p: float) -> String:
+	return "높음" if p >= GUESTS_HIGH else ("낮음" if p >= GUESTS_LOW else "희박")      # came in 59 % / 24 % / 2 % of cases (tests/house_rules_test.gd)
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-func show_card(p_bar: String, p_kind: String, p_pot: int, p_top: bool, p_die: int) -> void:
-	if p_bar == bar_id and p_kind == kind and p_pot == pot and p_top == top and p_die == die:
+func show_card(p_bar: String, p_kind: String, p_pot: int, p_top: bool, p_die: int, p_guests: float = -1.0) -> void:
+	if p_bar == bar_id and p_kind == kind and p_pot == pot and p_top == top and p_die == die and is_equal_approx(p_guests, guests):
 		return
 	bar_id = p_bar
 	kind = p_kind
 	pot = p_pot
 	top = p_top
 	die = p_die
+	guests = p_guests
 	queue_redraw()
 
 
@@ -99,6 +109,10 @@ func _draw() -> void:
 		_line(ui, Vector2(after, y3 - 3.0 * u), tag, small, x0 + w - after, T.GOLD if top else T.TEXT_DIM)
 	# 4) the rule, one line
 	var rule := T.t("도박꾼을 쫓아내고 판돈 차지 · 없으면 그대로") if raid else T.t("혼자면 전부 · 여럿이면 협상")
+	var rule_col := T.TEXT_DIM
+	if raid and guests >= 0.0:               # v40: a raid on an empty house was the most common wasted round: say how likely guests are
+		rule = T.t("도박꾼이 올 가능성: %s") % T.t(guest_word(guests))
+		rule_col = T.OK if guests >= GUESTS_HIGH else (T.GOLD if guests >= GUESTS_LOW else T.DANGER)
 	var y4 := minf(r.end.y - pad * 0.7, y3 + small + 10.0 * u)
 	if y4 > y3 + small * 0.8:
-		_line(ui6, Vector2(x0, y4), rule, small, w, T.TEXT_DIM)
+		_line(ui6, Vector2(x0, y4), rule, small, w, rule_col)

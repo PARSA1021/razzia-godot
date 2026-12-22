@@ -110,6 +110,7 @@ static func entry_for(state: Dictionary, human_id: String, session_secs: int, re
 		"adaptive": cfg.has("aiDifficulties"),
 		"heat": int(cfg.get("ascension", 0)),
 		"intro": ("relics" if bool(cfg.get("noHeadlines", false)) else ("extras" if bool(cfg.get("noBoss", false)) else "full")) if is_relic else "",
+		"house": bool(cfg.get("houseRules", false)),
 		"daily": cfg.has("dailyDate"),
 		"rounds": int(state.get("round", 0)),
 		"secs": session_secs,

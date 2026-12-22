@@ -56,6 +56,8 @@ func _my_round_note(ev: Dictionary) -> String:
 			parts.append(tr("%s 단독 차지 +%s") % [bn, T.money(venue_gain)])
 		elif reason == "단속 보상":
 			parts.append(tr("%s 단속 보상 +%s") % [bn, T.money(venue_gain)])
+		elif reason == "단속 허탕":
+			parts.append(tr("%s 단속 허탕 · 수고비 +%s") % [bn, T.money(venue_gain)])
 		elif reason == "결투 결과":
 			parts.append(tr("%s 결투 승리 +%s") % [bn, T.money(venue_gain)])
 		elif reason == "합의 분배":
@@ -86,6 +88,60 @@ func _my_round_note(ev: Dictionary) -> String:
 	if parts.is_empty() and gained > 0:
 		parts.append(tr("이번 라운드 +%s") % T.money(gained))
 	return "  ·  ".join(parts)
+
+
+## v40: a round without money used to say what happened but never why, so losing taught nothing. One sentence from public
+## facts only: what went on at my venue, then (only when I really held a card for it) the venue nobody went to.
+func _look_back(ev: Dictionary) -> String:
+	var mine := {}
+	for pc in _round_plays:
+		if str(pc["playerId"]) == human_id:
+			mine = pc
+	if mine.is_empty():
+		return ""
+	var bar := str(mine.get("barId", ""))
+	var here := {"ZOCKER": 0, "RAZZIA": 0}
+	var crowd := {}
+	for pc in _round_plays:
+		var b := str(pc["barId"])
+		if b == bar:
+			here[str(pc["type"])] = int(here.get(str(pc["type"]), 0)) + 1
+		elif str(pc["type"]) == "ZOCKER":
+			crowd[b] = int(crowd.get(b, 0)) + 1
+	var raid_card := str(mine.get("type", "")) == "RAZZIA"
+	var why := ""
+	if raid_card and int(here["ZOCKER"]) == 0:
+		var busiest := ""
+		for b in crowd:
+			if busiest == "" or int(crowd[b]) > int(crowd[busiest]):
+				busiest = b
+		why = (tr("도박꾼은 %s에 있었어요 (%d명)") % [T.bar_name(busiest), int(crowd[busiest])]) if busiest != "" else tr("이번엔 도박꾼이 거의 없었어요")
+	elif int(ev.get("gained", {}).get(human_id, 0)) > 0:
+		return ""
+	elif not raid_card and int(here["RAZZIA"]) > 0:
+		why = tr("판돈이 가장 큰 술집엔 경찰도 자주 와요") if bar == _round_top_bar else tr("이번엔 운이 나빴어요. 경찰이 잘 안 오는 자리였어요")
+	elif not _my_duel.is_empty() and not bool(_my_duel["won"]):
+		var pct := int(round(float(_my_duel["chance"]) * 100.0))
+		why = (tr("승률 %d%% 결투였어요. 선택은 옳았고 주사위가 졌어요") % pct) if pct >= 55 else (tr("승률 %d%% 결투였어요. 제안을 받는 쪽이 나았을 수 있어요") % pct)
+	elif int(here["ZOCKER"]) + int(here["RAZZIA"]) >= 3:
+		why = tr("한 술집에 %d명이 몰렸어요") % (int(here["ZOCKER"]) + int(here["RAZZIA"]))
+	var best := ""
+	var best_m := 0
+	for hv in hand_views:
+		if not is_instance_valid(hv) or str(hv.card.get("type", "")) != "ZOCKER":
+			continue
+		var b := str(hv.card.get("barId", ""))
+		var taken := false
+		for pc in _round_plays:
+			taken = taken or str(pc["barId"]) == b
+		var m := int(disp.get("bar_money", {}).get(b, 0))
+		if not taken and m > best_m:
+			best_m = m
+			best = b
+	if best != "":
+		var alt := tr("빈 술집: %s %s (내 손에 카드가 있었어요)") % [T.bar_name(best), T.money(best_m)]
+		why = alt if why == "" else why + "  ·  " + alt
+	return why
 
 
 ## Who took the most money at `bar` this round (another player): {"pid", "amount"}.
@@ -228,6 +284,12 @@ func _show_round_result(ev: Dictionary) -> void:
 			cb.tooltip_text = tr("%d라운드 유지") % int(combo_meter.streak)
 			bal_line.add_child(cb)
 		frame.title_col.add_child(bal_line)
+		var back := _look_back(ev)
+		if back != "":
+			var lb := W.label("%s  %s" % [tr("돌아보기"), back], int(round(maxf(13.0, 14.0 * sc))), T.GOLD_LIGHT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
+			lb.name = "LookBack"
+			lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			frame.title_col.add_child(lb)
 
 		var rank_col := VBoxContainer.new()
 		rank_col.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -279,7 +341,7 @@ func _show_round_result(ev: Dictionary) -> void:
 	for id in bar_order:
 		var rsn := str(_round_reason.get(id, ""))
 		var src_icon := "src_solo"
-		if rsn == "단속 보상":
+		if rsn == "단속 보상" or rsn == "단속 허탕":
 			src_icon = "src_raid"
 		elif rsn == "결투 결과":
 			src_icon = "src_duel"

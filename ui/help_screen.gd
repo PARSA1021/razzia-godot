@@ -28,17 +28,19 @@ var _prev: Button
 var _next: Button
 var _prev_focus: Control = null
 ## page builders by id (_page_<id>); the reading order and the eight chapters below decide where each one sits
-const PAGE_TITLES := ["목표", "한 라운드의 흐름", "카드 고르고 내기", "주사위 눈과 결과 읽기", "혼자면 전부 · 단속", "협상", "결투", "술집에 쌓이는 돈", "예시 한 판", "헷갈리기 쉬운 점", "라이벌 소개", "신디케이트 런 (유물 · 호외)", "콤보와 연속 수익"]
+const PAGE_TITLES := ["목표", "목표와 한 라운드", "카드 고르고 내기", "주사위 눈과 결과 읽기", "혼자면 전부 · 단속", "협상", "결투", "술집에 쌓이는 돈", "예시 한 판", "헷갈리기 쉬운 점", "라이벌 소개", "신디케이트 런 (유물 · 호외)", "콤보와 연속 수익"]
 ## v10: eight chapters, one idea per page, in the order a new player meets them at the table
-const ORDER := [0, 1, 2, 10, 3, 6, 5, 4, 7, 8, 12, 9, 11]
+const ORDER := [1, 2, 10, 6, 5, 4, 7, 12, 11]
+## v40: 13 pages -> 9. "목표" is the lead of the first page, the die-symbol page folded into the duel page, the worked example is
+## what the tutorial plays, and every answer of the FAQ page already stands on its own page.
 const CATEGORIES := [
-	{"name": "기초", "pages": [0, 1]},
+	{"name": "기초", "pages": [1]},
 	{"name": "카드·인물", "pages": [2, 10]},
-	{"name": "주사위·결투", "pages": [3, 6]},
+	{"name": "주사위·결투", "pages": [6]},
 	{"name": "협상", "pages": [5]},
 	{"name": "단속", "pages": [4]},
-	{"name": "돈", "pages": [7, 8]},
-	{"name": "콤보·전략", "pages": [12, 9]},
+	{"name": "돈", "pages": [7]},
+	{"name": "콤보·전략", "pages": [12]},
 	{"name": "암시장", "pages": [11]},
 ]
 ## the one line to remember from each page (shown first, in gold): read only this and you can still play
@@ -115,6 +117,8 @@ func _ready() -> void:
 	_frame.footer_right.add_child(_next)
 
 	_go(0)
+	_next.focus_neighbor_top = _next.get_path_to(_frame.close_btn)      # v40: the pad reaches the close button from "다음" (B closes too)
+	_frame.close_btn.focus_neighbor_bottom = _frame.close_btn.get_path_to(_next)
 	_next.grab_focus.call_deferred()
 
 
@@ -403,23 +407,8 @@ func _bar_scene(bar: String, money: String, cards: Array, out: Array = []) -> Co
 
 ## ------------------------------------------------------------------ pages
 
-func _page_0() -> void:
-	_lead("돈이 가장 많은 사람이 이겨요.")
-	var chips: Array = []
-	for amt in ["$5,000", "$20,000", "$50,000"]:
-		chips.append(_chip(amt, T.GOLD, 22))
-	chips.append(_arrow())
-	chips.append(_chip("마지막에 가장 부자 = 승리", T.OK, 20))
-	_illus(chips)
-	_bullets([
-		"3~8명이 술집 여섯 곳(THE RAINCHECK · SCARLET ALIBI · GREASED PALM · SNITCH GARDEN · VIOLET BLUFF · SMOKE & BRASS)에 쌓인 돈을 두고 겨뤄요.",
-		"매 라운드 손패 5장 중 카드 1장을 비밀리에 내고, 같은 술집에 낸 사람들끼리 그 술집의 돈을 차지해요.",
-		"머니 덱이 거의 바닥나면 마지막 라운드가 시작돼요(화면에 FINAL ROUND 표시). 마지막 라운드가 끝났을 때 돈이 가장 많은 사람이 승리!",
-	])
-
-
 func _page_1() -> void:
-	_lead("한 라운드는 세 단계로 흘러가요.")
+	_lead("마지막에 돈이 가장 많은 사람이 이겨요. 한 라운드는 세 단계예요.")
 	var t: Array = [
 		_tile("① 돈 배치", "딜러가 머니카드를 술집 위에 올려요. 아무도 안 가져간 돈은 다음 라운드에도 그 술집에 남아 쌓여요.", T.GOLD),
 		_arrow(),
@@ -486,21 +475,6 @@ func _page_2() -> void:
 	])
 
 
-func _page_3() -> void:
-	_lead("카드의 점(주사위 눈)은 두 군데에 쓰여요. 이 게임에 별표는 없어요.")
-	_illus([_card_cap("ZOCKER", "HAVANA_BAR", 5, "눈 5"), _card_cap("ZOCKER", "HAVANA_BAR", 2, "눈 2")], 36)
-	var win := Eng.duel_win_probability(5, 2, true)
-	var f := _eq([W.label("눈", 17, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700), "5", "+", _die(4, 46), "=", "9"])
-	_illus([_tile("용도 ①  제안 순서", "협상에서 눈이 가장 높은 사람이 먼저 돈을 나눠 제안해요. 눈이 같으면 딜러에게서 더 먼 자리의 사람이 먼저예요.", T.GOLD, 300.0),
-		_tile("용도 ②  결투 점수", "결투에서 점수 = 카드의 눈 + 굴린 주사위(1~6). 점수가 높은 쪽이 이겨요.", T.DANGER, 300.0)], 12)
-	_illus([W.label("결투 점수 계산 예 (카드 눈 5, 주사위 4)", 17, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700), f], 16)
-	_bullets([
-		T.t("예: 눈 5 대 눈 2 결투에서 눈 5 쪽이 결투를 선언했다면 이길 확률은 약 %d%%예요(엔진이 36가지 주사위 조합을 모두 센 값). 눈 차이가 클수록 유리하지만, 주사위 운이 남아 있어요.") % roundi(win * 100.0),
-		"동점이면 결투를 선언한 사람이 이겨요.",
-		"결과는 색만으로 알려주지 않아요. 승/패 글자와 ▲▼ 표시, 점수 숫자가 함께 나와요.",
-	])
-
-
 func _page_4() -> void:
 	_lead("술집마다 따로 결판을 내요. 먼저 혼자인지, 경찰이 있는지를 봐요.")
 	var s1 := _bar_scene("HAVANA_BAR", "$35,000", [["ZOCKER", 4]])
@@ -539,7 +513,8 @@ func _page_5() -> void:
 
 
 func _page_6() -> void:
-	_lead("결투는 각자 주사위를 한 번 굴려 점수를 비교해요.")
+	_lead("카드의 눈에 주사위를 더해 겨뤄요. 눈은 협상 순서도 정해요.")
+	var win := Eng.duel_win_probability(5, 2, true)
 	var a := VBoxContainer.new()
 	a.add_theme_constant_override("separation", 6)
 	a.add_child(_ctr(_card("ZOCKER", "THE_JUNGLE", 5, 96.0)))
@@ -555,6 +530,8 @@ func _page_6() -> void:
 	_bullets([
 		"점수 = 카드의 눈 + 굴린 주사위. 높은 쪽이 이기고, 위 예처럼 동점이면 결투를 선언한 사람이 이겨요(위 그림은 눈 2 쪽이 선언한 경우).",
 		"승자는 그 술집에 남은 돈을 전부 가져가요.",
+		"협상에서는 눈이 가장 높은 사람이 먼저 제안해요. 눈이 같으면 딜러에게서 더 먼 자리의 사람이 먼저예요.",
+		T.t("예: 눈 5 대 눈 2 결투에서 눈 5 쪽이 결투를 선언했다면 이길 확률은 약 %d%%예요(엔진이 36가지 주사위 조합을 모두 센 값). 눈 차이가 클수록 유리하지만, 주사위 운이 남아 있어요.") % roundi(win * 100.0),
 		"3명 이상이 거절하면 결투가 이어져요. 셋이 모두 거절하면 눈이 가장 높은 사람과 가장 낮은 사람이 먼저 겨루고, 이긴 쪽이 남은 한 명과 겨뤄요. 넷 이상이면 눈이 낮은 순서대로 현재 승자와 차례로 겨뤄요.",
 		"결투 화면은 (1) 누가 왜 겨루는지 (2) 주사위 굴리기 (3) 결과 공개 (4) 점수 계산 (5) 승패 (6) 돈이 어떻게 움직였는지 순서로 보여줘요. 결과를 보기 전에는 넘어가지 않아요.",
 	])
@@ -571,42 +548,8 @@ func _page_7() -> void:
 		"남는 한 장(총 7장)은 딜러가 고른 술집에 올려요. 화면에는 \"전 → +금액 → 후\"로 보여요.",
 		"누가 얼마를 얹었는지 기록되는 것은 딜러의 이 한 장뿐이에요. 플레이어들이 따로 돈을 보태는 규칙은 없어서 그런 표시는 하지 않아요.",
 		"3명일 때는 쓰는 술집과 장수가 달라요(활성 술집만 사용).",
+		"하우스 룰: 돈의 총액은 같지만 큰 머니카드가 마지막 3라운드에 몰려요. 단속이 허탕이면 그 술집에서 $5,000을 받아요. 테이블 세팅에서 원작 룰로 바꿀 수 있어요.",
 	])
-
-
-func _page_8() -> void:
-	_lead("한 라운드를 처음부터 끝까지 따라가 봅시다.")
-	_illus([_bar_scene("THE_JUNGLE", "$30,000", [["ZOCKER", 5], ["ZOCKER", 2]]), _arrow("①"), _chip("눈 5가 제안", T.GOLD, 17)], 10)
-	_bullets([
-		"1. 스니치 가든에 $30,000이 쌓였고, 나(눈 5)와 상대(눈 2)가 모두 ZOCKER를 냈어요.",
-		"2. 눈이 더 높은 내가 제안자예요. 나 $20,000 / 상대 $10,000으로 제안했어요.",
-		"3a. 상대가 수락 → 나 +$20,000, 상대 +$10,000. 스니치 가든은 $0.",
-		"3b. 상대가 결투 선언 → 눈 5 + 주사위 대 눈 2 + 주사위. 높은 쪽이 $30,000 전부를 가져가요(동점이면 결투를 선언한 상대 승).",
-		"4. 라운드가 끝나면 카드를 1장 받고 딜러가 다음 사람으로 넘어가요.",
-		"5. 머니 덱이 바닥나는 마지막 라운드까지 끝났을 때 가장 부자가 승리!",
-	])
-
-
-func _page_9() -> void:
-	_lead("처음 하면 많이 헷갈리는 점들")
-	var rows := [
-		["별표가 있나요?", "없어요. 카드의 점(주사위 눈)과 굴린 주사위 숫자만 써요.", T.GOLD],
-		["내 눈이 높으면 항상 이기나요?", "아니에요. 결투 점수에는 주사위(1~6)가 더해져 눈 차이가 작으면 뒤집혀요.", T.DANGER],
-		["동점이면?", "결투를 선언한 사람이 이겨요.", T.OK],
-		["경찰 카드만 내면?", "도박꾼이 없으면 돈을 못 받아요. 돈은 술집에 남아요.", T.POLICE_BLUE.lightened(0.3)],
-		["건너뛰기는?", "연출만 빠르게 넘겨요. 결과는 바뀌지 않고, 이긴 사람·금액은 항상 화면에 남아요.", T.TEXT_DIM],
-	]
-	var sum := VBoxContainer.new()
-	sum.add_theme_constant_override("separation", 10)
-	for r in rows:
-		var hb := VBoxContainer.new()
-		hb.add_child(W.label(r[0], 18, r[2], "ui", HORIZONTAL_ALIGNMENT_LEFT, 800))
-		var l := W.label(r[1], 17, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD
-		hb.add_child(l)
-		sum.add_child(hb)
-	_illus([sum])
-	_bullets(["조작: 카드는 클릭/터치 또는 ←→ + Enter, 취소는 Esc, 소리 끄기는 M."])
 
 
 func _spacer(w: float) -> Control:
@@ -617,8 +560,8 @@ func _spacer(w: float) -> Control:
 
 func _page_10() -> void:
 	_lead("라이벌들은 저마다 다른 스타일과 성향을 지니고 있어요. 협상 중 대사와 반응을 통해 상대의 성향을 파악해 보세요.")
-	# duel-call share measured by tools/cast_sim.gd (the real cast, 6 players, all NORMAL, 600 games, v39; the old 51/69/86 predated the v13 negotiation model): how often each archetype answers an offer with DUEL
-	var stat := {"CONSERVATIVE": 28, "OPPORTUNIST": 34, "AGGRESSIVE": 48}
+	# duel-call share measured by tools/cast_sim.gd (the real cast, 6 players, all NORMAL, 400 games, house rules, v40; the old 51/69/86 predated the v13 negotiation model): how often each archetype answers an offer with DUEL
+	var stat := {"CONSERVATIVE": 28, "OPPORTUNIST": 35, "AGGRESSIVE": 56}
 	var tiles: Array = []
 	var cols := {"CONSERVATIVE": PlayerColor.RIVAL_COLORS[0], "OPPORTUNIST": T.GOLD, "AGGRESSIVE": T.DANGER}
 	for k in ["CONSERVATIVE", "OPPORTUNIST", "AGGRESSIVE"]:
@@ -655,7 +598,7 @@ func _page_11() -> void:
 		"시작 유물 3종: 행운의 동전(결투 +1), 보호세 수금원(혼자 차지한 술집 판돈 +15%), 비밀 정보원(라이벌 1명의 행선지).",
 		"유물은 일반·고급·희귀·전설 4등급. 전설은 2막(4라운드)부터 드물게 나와요. 유물 결투 보너스는 합쳐서 최대 +3.",
 		"유물 자산: 유물은 최대 5칸(3인전 4칸)까지 가질 수 있어요. 팔거나 게임이 끝나면 값의 50%를 돌려받으니, 늦게 사는 유물은 신중히 고르세요.",
-		"클래식 모드: 유물과 호외 없이 1992년 보드게임 규칙 그대로 즐겨요.",
+		"클래식 모드: 유물과 호외 없이 즐겨요. 테이블 세팅에서 원작 룰을 고르면 1992년 보드게임 규칙 그대로예요.",
 		"크레딧 및 라이선스: 게임 원작 Stefan Dorra (1992) · 벡터 아이콘 game-icons.net (CC BY 3.0: Delapouite, Lorc, Andy Meneely, Skoll). 상세 내용은 CREDITS.md 파일 참조.",
 	])
 

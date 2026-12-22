@@ -143,6 +143,8 @@ static func _cfg_for(view: Dictionary) -> Dictionary:
 	var accept: float = float(d["accept"]) + float(per["accept"]) + float(cb.get("accept", 0.0)) * w
 	var greed: float = maxf(0.0, float(d["greed"]) + float(per["greed"]) + float(cb.get("greed", 0.0)) * w)
 
+	if w >= 1.0:
+		risk = 0.35        # v40: HARD sees the crowd coming (reply_mix); chasing variance (-0.3) only walked it into the raids
 	var ctx := _board_context(view)
 	if w > 0.0 and bool(ctx["isEndgame"]):
 		var gap := int(ctx["gapToLeader"])
@@ -201,6 +203,81 @@ static func _zocker_share(view: Dictionary, cfg: Dictionary) -> float:
 	var z: int = view["unseen"]["ZOCKER"]
 	var r: int = view["unseen"]["RAZZIA"]
 	return float(z) / float(z + r) if z + r > 0 else 2.0 / 3.0
+
+
+## v40: what the others will really do. The JS model lets every opponent chase the money and be a gambler two times in three,
+## whatever the pot. Everyone who believes that raids the richest venue, so nobody gambled there (6% at 8 seats, police 55%)
+## and the raids whiffed. Here each opponent answers the same way we do: a mixed reply over (venue, gambler | police), every
+## option weighted by how good it is against the others' mix (quantal response, damped fixed point). Public money only.
+## Returns {bar: {"p": chance that one opponent comes, "q": chance that such a visitor is a gambler}}.
+const REPLY_TAU := 0.30            # how loosely they pick the best option, as a share of the average pot
+const REPLY_STEPS := 10
+static var _reply_key := ""
+static var _reply_val := {}
+
+
+static func reply_mix(bars: Array, n_others: int, z_share: float, tau_frac: float = REPLY_TAU, failed_raid_k: float = 0.0) -> Dictionary:
+	var key := "%d|%.3f|%.2f|%.1f" % [n_others, z_share, tau_frac, failed_raid_k]
+	for b in bars:
+		key += "|%s:%d" % [b["id"], int(b["money"])]
+	if key == _reply_key:
+		return _reply_val
+	var k := bars.size()
+	var avg := 0.0
+	for b in bars:
+		avg += float(b["money"]) / 1000.0 / float(k)
+	var tau := maxf(1.0, avg * tau_frac)
+	var pz: Array = []
+	var pr: Array = []
+	for b in bars:
+		pz.append(z_share / float(k))
+		pr.append((1.0 - z_share) / float(k))
+	# value of each option per dollar of pot, against n hidden opponents who each come here as a gambler with chance z and as
+	# police with chance r (closed forms of _evaluate_card for a middling die, one loop instead of two: this runs every turn)
+	var n := n_others
+	var binom: Array = []
+	var share: Array = []
+	for c in range(n + 1):
+		binom.append(_binom(n, c))
+		share.append(1.0 if c == 0 else _share_frac(4, c + 1) * 0.95)
+	for _step in range(REPLY_STEPS):
+		var wz: Array = []
+		var wr: Array = []
+		var total := 0.0
+		for i in range(k):
+			var z: float = pz[i]
+			var r: float = pr[i]
+			var none := 1.0 - z - r
+			var mk := float(bars[i]["money"]) / 1000.0
+			var ez := 0.0                     # gambler: alone takes all, with other gamblers a share, police = nothing
+			var er := 0.0                     # police: needs a gambler there; shares with other police
+			for c in range(n + 1):
+				ez += float(binom[c]) * pow(z, c) * pow(none, n - c) * float(share[c])
+				er += float(binom[c]) * pow(r, c) * (pow(1.0 - r, n - c) - pow(none, n - c)) * float(share[c])
+			var a: float = z_share * exp(clampf(ez * mk / tau, 0.0, 30.0))
+			var b2: float = (1.0 - z_share) * exp(clampf((er * mk + failed_raid_k * pow(1.0 - z, n)) / tau, 0.0, 30.0))
+			wz.append(a)
+			wr.append(b2)
+			total += a + b2
+		for i in range(k):
+			pz[i] = lerpf(pz[i], wz[i] / total, 0.5)
+			pr[i] = lerpf(pr[i], wr[i] / total, 0.5)
+	var out := {}
+	for i in range(k):
+		var p2: float = pz[i] + pr[i]
+		out[bars[i]["id"]] = {"p": p2, "q": pz[i] / maxf(0.0001, p2)}
+	_reply_key = key
+	_reply_val = out
+	return out
+
+
+## Chance (0..1) that at least one of `n_others` opponents goes to `bar_id` as a gambler, from public money alone.
+## The police-card preview shows it in words (ui/board/stage_preview.gd).
+static func gambler_chance(bars: Array, bar_id: String, n_others: int, house: bool = false) -> float:
+	var m: Dictionary = reply_mix(bars, n_others, 0.65, REPLY_TAU, 5.0 if house else 0.0)
+	if not m.has(bar_id):
+		return 0.0
+	return 1.0 - pow(1.0 - float(m[bar_id]["p"]) * float(m[bar_id]["q"]), n_others)
 
 
 ## Expected value and spread of playing `card` against the n-1 hidden opponent cards.
@@ -309,6 +386,9 @@ static func _card_values(view: Dictionary, cfg: Dictionary, extra_bar_id, extra_
 
 	var leader_pressure: bool = (w > 0.0 and int(ctx["leadMargin"]) >= 40000 and str(ctx["leaderId"]) != me_id)
 
+	var house_fee_k := 5.0 if bool(view.get("houseRules", false)) else 0.0
+	var mix := reply_mix(bars, n_others, snappedf(base_q, 0.05), REPLY_TAU, house_fee_k) if w > 0.0 else {}
+
 	var out := []
 	for card in view["hand"]:
 		var bid: String = str(card["barId"])
@@ -317,13 +397,16 @@ static func _card_values(view: Dictionary, cfg: Dictionary, extra_bar_id, extra_
 		var bar_p: float = float(pb[bid])
 		var mods := {}
 		if w > 0.0:
+			bar_p = float(mix[bid]["p"])
+			bar_q = float(mix[bid]["q"])
 			# Anticipate police raids at the hottest bar when tableMemory shows frequent raiders
 			if bid == top_bar_id and opp_raid_pressure > 0.0:
-				bar_q = clampf(base_q - opp_raid_pressure * (0.28 + float(cfg["raidGuard"])) * w, 0.35, 0.85)
+				bar_q = clampf(bar_q - opp_raid_pressure * (0.28 + float(cfg["raidGuard"])) * w, 0.35, 0.85)
 			var solo_k := (10.0 if hl_id == "SOLO_RUSH" else 0.0) + (float(RelicManager.protection_cut(int(mk * 1000.0))) / 1000.0 if has_prot else 0.0)
 			var raid_k := (15.0 if hl_id == "PROHIBITION_CRACKDOWN" else 0.0) + (10.0 if has_corrupt else 0.0)
 			var raid_per_b := 5.0 if has_corrupt else 0.0
 			var fail_k := float(RelicManager.dirty_cop_cut(int(mk * 1000.0))) / 1000.0 if has_dirty else 0.0
+			fail_k += house_fee_k / w                      # (the mods are scaled by w; the fee is paid in full)
 			var duel_k := (15.0 if hl_id == "HIGH_STAKES_NIGHT" else 0.0) + (8.0 if (has_high and mk >= 60.0) else (-4.0 if (has_high and mk < 30.0) else 0.0)) + (6.0 if has_blood else 0.0)
 			var raid_m := float(cfg["raidBias"])
 			var solo_m := float(cfg["soloBias"])

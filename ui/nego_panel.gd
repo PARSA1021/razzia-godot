@@ -1504,6 +1504,8 @@ func finish_duel(ev: Dictionary) -> void:
 	var who := _nm(ev["winnerId"]) + (_me_tag(ev["winnerId"]))
 	_duel_banner.text = T.t("%s · 결투 승리!") % who.to_upper()
 	_duel_tag.text = T.t("역전승!  승률 %d%%였던 쪽이 이겼어요") % int(round(chance_w * 100.0)) if upset else (T.t("아슬아슬한 1점 차 극적 승부!") if photo_finish else (T.t("큰 판돈의 승부") if big_pot else " "))
+	if loser_id == human_id and chance_w <= 0.4:       # I had the better odds: the loss was the dice, not the decision
+		_duel_tag.text = T.t("승률 %d%%로 이길 결투였어요. 주사위가 등을 돌렸네요") % int(round((1.0 - chance_w) * 100.0))
 	var d := Settings.dur(0.7)
 	var win_lbl: Label = _verdict_a if win_side == "A" else _verdict_b
 	var motion := not Settings.reduce_motion and not _skip() and d > 0.0 and is_inside_tree()

@@ -72,13 +72,13 @@ func _play_event(ev: Dictionary) -> void:
 			nego.set_proposal(ev)
 			nego.say(ev["proposerId"], "propose", int(ev.get("seq", 0)))
 			var ai_only_prop: bool = not (human_id in nego.neg.get("claimantIds", [])) and Settings.ai_duel_mode == "COMPACT" and tutorial == null
-			await _wait(0.42 if ai_only_prop else TIMINGS.PROPOSAL_MADE)
+			await _wait(0.42 * _crowd_pace() if ai_only_prop else TIMINGS.PROPOSAL_MADE)
 		"PROPOSAL_ACCEPTED":
 			Audio.play("accept")
 			nego.set_mark(ev["playerId"], "ACCEPT")
 			nego.say(ev["playerId"], "accept", int(ev.get("seq", 0)))
 			var ai_only_acc: bool = not (human_id in nego.neg.get("claimantIds", [])) and Settings.ai_duel_mode == "COMPACT" and tutorial == null
-			await _wait(0.32 if ai_only_acc else TIMINGS.PROPOSAL_ACCEPTED)
+			await _wait(0.32 * _crowd_pace() if ai_only_acc else TIMINGS.PROPOSAL_ACCEPTED)
 		"DUEL_CALLED":
 			Audio.play("duel")
 			nego.set_mark(ev["playerId"], "DUEL")
@@ -86,7 +86,7 @@ func _play_event(ev: Dictionary) -> void:
 			var ai_only_duel: bool = not (human_id in nego.neg.get("claimantIds", [])) and Settings.ai_duel_mode == "COMPACT" and tutorial == null
 			if human_id in nego.neg.get("claimantIds", []):
 				_coach("duel", "결투", "카드 눈 + 주사위(1~6). 높은 쪽이 남은 돈을 전부 가져가요. 동점이면 결투를 건 사람이 이겨요.", true)
-			await _wait(0.32 if ai_only_duel else TIMINGS.DUEL_CALLED)
+			await _wait(0.32 * _crowd_pace() if ai_only_duel else TIMINGS.DUEL_CALLED)
 		"DUEL_STARTED":
 			await _ev_duel_started(ev)
 		"DICE_ROLLED":
@@ -101,6 +101,7 @@ func _play_event(ev: Dictionary) -> void:
 		"DUEL_RESOLVED":
 			var me_in := _is_me(ev["playerA"]) or _is_me(ev["playerB"])
 			if me_in:
+				_note_my_duel(ev)
 				Audio.play("duel_win" if _is_me(ev["winnerId"]) else "duel_lose")
 				if combo_meter != null and is_instance_valid(combo_meter):
 					if _is_me(ev["winnerId"]):
@@ -381,6 +382,11 @@ func _play_event(ev: Dictionary) -> void:
 			pass
 
 
+## v40: at a party table (6-8 seats) the rivals settle about one negotiation a round among themselves: show it at half length.
+func _crowd_pace() -> float:
+	return 0.5 if int(state.get("playerCount", 4)) >= 6 else 1.0
+
+
 func _ev_round_started(ev: Dictionary) -> void:
 	_relic_combo = 0
 	_duel_winner.clear()
@@ -421,6 +427,7 @@ func _ev_round_started(ev: Dictionary) -> void:
 	_round_triggered_relics.clear()
 	_round_reason.clear()
 	_round_plays.clear()
+	_my_duel = {}
 	table_cards.clear()
 	for pid in strip_views:
 		if is_instance_valid(strip_views[pid]):
@@ -433,6 +440,9 @@ func _ev_round_started(ev: Dictionary) -> void:
 	_now_live(func(): return tr("라운드 %d — %s 딜러") % [int(ev["round"]), _nm(ev["croupierId"])])
 	if int(ev["round"]) == 1:
 		await _play_scene("intro")
+	if Eng.house_rules(state) and tutorial == null and int(ev["round"]) == _total_rounds - Eng.finale_rounds(_total_rounds * int(state.get("perRound", 7)), int(state.get("perRound", 7))) + 1:
+		Audio.play("cash_big")
+		_toast(tr("막판이에요 · 지금부터 큰돈이 깔려요"), 3.0)
 	await _wait(0.25)           # banner beat (was 0.5 s; Phase 8B-4). The hand fan and the money cards follow at once.
 
 
@@ -507,6 +517,10 @@ func _ev_cards_revealed(ev: Dictionary) -> void:
 	_seats_open = false
 	queue_redraw()
 	_round_plays = ev["cards"].duplicate()
+	_round_top_bar = ""
+	for b in disp["bar_money"]:
+		if int(disp["bar_money"][b]) > int(disp["bar_money"].get(_round_top_bar, 0)):
+			_round_top_bar = str(b)
 	_now(tr("모두 제출 완료"))          # (was English-only text on a Korean screen)
 	await _wait(0.5)
 	var played: Array = ev["cards"]
@@ -737,7 +751,7 @@ func _stamp_bar(ev: Dictionary) -> void:
 		"RAZZIA_SOLE_CLAIMANT":
 			bv.stamp(tr("단속 성공"), "%s · %s" % [_nm(str(ev["winnerId"])), money], Color("6fa8ff"), d)
 		"RAZZIA_NO_ZOCKER":
-			bv.stamp(tr("단속 허탕"), tr("판돈 %s 유지") % money, T.WARM_GRAY, d)
+			bv.stamp(tr("단속 허탕"), (tr("%s 수고비") % T.money(Eng.HOUSE_RAID_FEE)) if Eng.house_rules(state) else tr("판돈 %s 유지") % money, T.WARM_GRAY, d)
 		"ZOCKER", "RAZZIA":
 			if str(ev.get("outcome", "")) == "DEAL":
 				bv.stamp(tr("합의"), money, T.OK, d)
@@ -773,6 +787,7 @@ func _ev_bar_resolved(ev: Dictionary) -> void:
 					bv.modulate = orig_col
 			return
 		"RAZZIA_NO_ZOCKER":
+			_round_reason[id] = "단속 허탕"
 			bar_views[id].highlight = true
 			var cops: Array = ev.get("razzias", [])
 			if human_id in cops:
@@ -831,7 +846,7 @@ func _ev_negotiation_started(ev: Dictionary) -> void:
 	dim.visible = not nego._bottom
 	_now_live(func(): return tr("협상 · %s %s") % [T.bar_name(tid), T.money(int(ev["prize"]))])
 	var ai_only_nego: bool = not (human_id in ev.get("claimantIds", [])) and Settings.ai_duel_mode == "COMPACT" and tutorial == null
-	await _wait(0.48 if ai_only_nego else TIMINGS.NEGO_START)
+	await _wait(0.48 * _crowd_pace() if ai_only_nego else TIMINGS.NEGO_START)
 
 
 func _ev_duel_started(ev: Dictionary) -> void:
@@ -919,6 +934,8 @@ func _ev_money_awarded(ev: Dictionary) -> void:
 				src = tr("단속 성공")
 			elif has_bar and str(_round_reason.get(id, "")) == "단독 도박꾼":
 				src = tr("단독 차지") + " · " + T.bar_name(id)
+			elif has_bar and str(_round_reason.get(id, "")) == "단속 허탕":
+				src = tr("수고비")
 			_combo_tag = ""
 			_coach("combo", "콤보", "돈을 벌 때마다 콤보가 +1 쌓여요. 돈을 못 번 라운드, 결투 패배, 내 도박꾼이 단속에 걸리면 끊겨요. 숫자는 이번 라운드 수익이에요.")
 			# my money flies from the venue INTO the combo meter (one motion: payout -> combo step), then the HUD below it

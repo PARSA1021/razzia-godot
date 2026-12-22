@@ -44,6 +44,8 @@ const RAZZIA_SYMBOLS := [2, 4, 5, 6]
 const PERSONALITIES := ["CONSERVATIVE", "AGGRESSIVE", "OPPORTUNIST"]
 ## v39: a named rival plays the way the game describes them (voice guide, tells). Until v38 the SEAT decided, so Rosie
 ## ("prefers a peaceful split") was the aggressive one and Nico ("high-risk, all in") the cautious one. Unnamed seats still go by seat.
+const HOUSE_FINALE_SWAPS := 8        # HOUSE-001, see docs/HOUSE_RULES_V40.md for the measurements
+const HOUSE_RAID_FEE := 5000         # HOUSE-002
 const CAST_PERSONALITY := {
 	"Vito": "CONSERVATIVE", "Lola": "OPPORTUNIST", "Mack": "AGGRESSIVE", "Dutch": "OPPORTUNIST",
 	"Rosie": "CONSERVATIVE", "Sal": "OPPORTUNIST", "Nico": "AGGRESSIVE",
@@ -324,6 +326,9 @@ static func create_game(config: Dictionary = {}) -> Dictionary:
 	var deck_limit := int(config.get("moneyDeckLimit", 0))
 	if deck_limit > 0 and deck_limit < (s["moneyDeck"] as Array).size():
 		s["moneyDeck"] = (s["moneyDeck"] as Array).slice(0, deck_limit)
+	var house: bool = bool(config.get("houseRules", false))
+	if house:
+		_stack_finale(s["moneyDeck"], int(setup["perRound"]), int(config.get("houseFinale", HOUSE_FINALE_SWAPS)))
 	var total := 0
 	for m in s["moneyDeck"]:
 		total += int(m["value"])
@@ -341,6 +346,10 @@ static func create_game(config: Dictionary = {}) -> Dictionary:
 		s["croupierId"] = s["players"][Rng.rng_int(s, 0, n - 1)]["id"]
 	if config.has("dailyDate"):
 		s["config"]["dailyDate"] = str(config["dailyDate"])
+	if house:
+		s["config"]["houseRules"] = true
+		if config.has("houseFee"):
+			s["config"]["houseFee"] = int(config["houseFee"])
 	if config.has("ascension"):
 		s["config"]["ascension"] = int(config["ascension"])
 	for intro_flag in ["noHeadlines", "noBoss"]:          # v15: kept in the state so saves and "play again" remember them
@@ -360,6 +369,36 @@ static func create_game(config: Dictionary = {}) -> Dictionary:
 	s["phase"] = "ROUND_START"
 	_advance(s)
 	return s
+
+
+## HOUSE-001 (v40, optional): the big money comes late. The deck holds the same cards and the same total; `swaps` times the
+## smallest card of the last quarter of the night (3 of 12 rounds) trades places with the largest card dealt before it.
+## Cards are dealt from the back, so the last rounds are the front of the array.
+static func _stack_finale(deck: Array, per_round: int, swaps: int) -> void:
+	var tail := finale_rounds(deck.size(), per_round) * per_round
+	for _k in range(swaps):
+		var lo := 0
+		for i in range(1, tail):
+			if int(deck[i]["value"]) < int(deck[lo]["value"]):
+				lo = i
+		var hi := tail
+		for i in range(tail + 1, deck.size()):
+			if int(deck[i]["value"]) > int(deck[hi]["value"]):
+				hi = i
+		if hi >= deck.size() or int(deck[hi]["value"]) <= int(deck[lo]["value"]):
+			return
+		var tmp = deck[lo]
+		deck[lo] = deck[hi]
+		deck[hi] = tmp
+
+
+## How many rounds at the end carry the big money.
+static func finale_rounds(deck_size: int, per_round: int) -> int:
+	return clampi(int(float(deck_size) / float(maxi(1, per_round)) / 4.0), 1, 3)
+
+
+static func house_rules(s: Dictionary) -> bool:
+	return bool((s.get("config", {}) as Dictionary).get("houseRules", false))
 
 
 static func _draw_card(s: Dictionary):
@@ -530,6 +569,11 @@ static func _resolve_bar(s: Dictionary, bar: Dictionary, cards: Array) -> String
 		return "CONTINUE"
 	if zs.is_empty() and not rs.is_empty():    # RULE-014
 		_emit(s, "BAR_RESOLVED", {"barId": bar["id"], "kind": "RAZZIA_NO_ZOCKER", "money": bar["money"], "razzias": _ids(rs)})
+		if house_rules(s):           # HOUSE-002 (v40, optional): the squad does not leave empty-handed
+			for c in order_by_priority(s, rs):
+				var fee := mini(int(s["config"].get("houseFee", HOUSE_RAID_FEE)), int(bar["money"]))
+				if fee > 0:
+					award_money(s, c["playerId"], fee, bar["id"])
 		RelicManager.handle_failed_raid(s, bar, _ids(rs))
 		return "CONTINUE"
 	if zs.size() == 1 and rs.is_empty():    # RULE-011
@@ -1027,6 +1071,8 @@ static func get_public_view(s: Dictionary, pid: String) -> Dictionary:
 		"moneyDeckCount": s["moneyDeck"].size(), "unseen": unseen, "negotiation": null,
 		"tableMemory": _compute_table_memory(s),
 	}
+	if house_rules(s):
+		view["houseRules"] = true
 	if neg != null:
 		view["negotiation"] = {
 			"id": neg["id"], "barId": neg["barId"], "kind": neg["kind"], "claimantIds": neg["claimantIds"].duplicate(),

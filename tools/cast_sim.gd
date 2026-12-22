@@ -1,7 +1,7 @@
 extends SceneTree
 ## v39: how the real cast behaves, by name (engine only, AI against AI; it says nothing about human players):
 ##   how often each rival answers an offer with a duel, its win rate, and how many offers are worth $0.
-##   godot --headless --path . -s tools/cast_sim.gd -- n=6 games=600 [diff=NORMAL] [rot=1]
+##   godot --headless --path . -s tools/cast_sim.gd -- n=6 games=600 [diff=NORMAL] [rot=1] [house=1]
 ## Seat P1 stands in for the human seat ("나", played by the AI). rot=1 deals the cast to different seats every game.
 const Eng = preload("res://engine/engine.gd")
 const Ctl = preload("res://controller/match_controller.gd")
@@ -15,7 +15,7 @@ func _initialize() -> void:
 	for g in games:
 		var names := ["나"]
 		for i in n - 1: names.append(T.AI_NAMES[i % T.AI_NAMES.size()] if a.get("rot","0")=="0" else T.AI_NAMES[(g+i) % T.AI_NAMES.size()])
-		var s := Eng.create_game({"playerCount": n, "seed": 90000 + g, "humanPlayerId": null, "names": names, "aiDifficulty": a.get("diff","NORMAL")})
+		var s := Eng.create_game({"playerCount": n, "seed": 90000 + g, "humanPlayerId": null, "names": names, "aiDifficulty": a.get("diff","NORMAL"), "houseRules": a.get("house", "0") == "1"})
 		var nm := {}
 		for p in s["players"]:
 			nm[p["id"]] = p["name"]; pers[p["name"]] = p.get("personality","")

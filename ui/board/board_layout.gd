@@ -706,6 +706,8 @@ func _on_hand_hover(_cv: Control) -> void:
 func _card_hint(card: Dictionary) -> String:
 	var bn := T.bar_name(str(card.get("barId", "")))
 	if card.get("type", "") == "RAZZIA":
+		if Eng.house_rules(state):
+			return tr("단속 %s · 도박꾼을 쫓아내고 이 바의 돈을 차지 · 없으면 수고비 $5,000") % bn
 		return tr("단속 %s · 도박꾼을 쫓아내고 이 바의 돈을 차지 · 도박꾼 없으면 돈 유지") % bn
 	# (keep a real space between the raid word and the Korean particle so it never wraps mid-word)
 	return tr("%s 도박꾼 · 혼자면 전부 · 여럿이면 협상 · 단속 시 쫓겨남") % bn
@@ -787,7 +789,13 @@ func _update_stage_preview(card: Dictionary = {}) -> void:
 	for other in disp["bar_money"]:
 		if other != bid and int(disp["bar_money"][other]) > pot:
 			top = false
-	_stage_preview.show_card(bid, str(card.get("type", "")), pot, top, int(card.get("dieSymbol", 0)))
+	var guests := -1.0
+	if str(card.get("type", "")) == "RAZZIA" and tutorial == null:
+		var bars: Array = []
+		for b in disp["bar_money"]:
+			bars.append({"id": b, "money": int(disp["bar_money"][b])})
+		guests = preload("res://ai/ai.gd").gambler_chance(bars, bid, int(state.get("playerCount", 4)) - 1, Eng.house_rules(state))
+	_stage_preview.show_card(bid, str(card.get("type", "")), pot, top, int(card.get("dieSymbol", 0)), guests)
 
 
 ## v22: the PLAY button says where the card goes. Landscape: a line under the button in the venue's colour

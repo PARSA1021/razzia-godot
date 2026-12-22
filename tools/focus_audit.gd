@@ -282,6 +282,9 @@ func _help_tabs() -> void:
 	if help == null:
 		return
 	var seen := {}
+	for i in 10:                                  # from the first chapter (the D-pad audit above may have turned pages)
+		await _pad(JOY_BUTTON_LEFT_SHOULDER)
+		await _frames(2)
 	for i in 10:
 		seen[str(help.get("_page"))] = true
 		await _pad(JOY_BUTTON_RIGHT_SHOULDER)

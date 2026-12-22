@@ -109,6 +109,8 @@ var _round_reason := {}         # barId -> short Korean reason, derived from BAR
 var _round_awards := {}        # playerId -> [{bar, amount}] for this round (display only; the engine owns the money)
 var _round_relic_awards := {}  # playerId -> [{relic_id, name, amount}] for accurate settlement display
 var _round_triggered_relics := {} # relic_id -> true for status chip priority sorting
+var _round_top_bar := ""       # v40: the richest venue when the cards were turned over
+var _my_duel := {}             # v40: my last duel this round: {"won", "chance"} (for the look-back line)
 var _round_plays: Array = []   # this round's revealed cards (public): [{playerId, barId, type, dieSymbol}]
 var _money_flying := 0          # money cards still flying deck -> venue (the next prompt waits for them, see _settle_money_flights)
 var _awaiting_select := false
@@ -933,3 +935,10 @@ func _dim_hand(on: bool) -> void:
 	for v in hand_views:
 		if is_instance_valid(v):
 			v.modulate = Color(1, 1, 1, 0.38) if on else Color.WHITE
+
+
+func _note_my_duel(ev: Dictionary) -> void:
+	var a := _is_me(str(ev["playerA"]))
+	var mine := int(ev["scoreA"] if a else ev["scoreB"]) - int(ev["rollA"] if a else ev["rollB"])
+	var theirs := int(ev["scoreB"] if a else ev["scoreA"]) - int(ev["rollB"] if a else ev["rollA"])
+	_my_duel = {"won": _is_me(str(ev["winnerId"])), "chance": Eng.duel_win_probability(mine, theirs, str(ev["challengerId"]) == human_id)}

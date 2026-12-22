@@ -461,7 +461,7 @@ func _show_table_setup() -> void:
 	Audio.play("card_snap")
 	var mf := _open_modal_frame("TableSetupModal", T.t("테이블 세팅"), T.t("몇 명이, 어떤 판을, 누구와 벌일지 정하세요"), ModalFrame.SizePreset.LARGE)
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 7)
+	body.add_theme_constant_override("separation", 5)
 	mf.body_box.add_child(body)
 
 	# 1 seats
@@ -492,12 +492,14 @@ func _show_table_setup() -> void:
 	_roster_lbl = null
 
 	# 2 style
-	body.add_child(_setup_heading("2", T.t("어떤 판으로 할까요?")))
+	var h2 := _setup_heading("2", T.t("어떤 판으로 할까요?"))
+	h2.add_child(_build_house_row())           # on the heading's own line: the window still fits 720p without scrolling
+	body.add_child(h2)
 	var styles := HBoxContainer.new()
 	styles.add_theme_constant_override("separation", 10)
 	_style_cards = {}
 	var relic_sub := T.t("데모: 1막 + 보스의 밤 (5라운드) · 유물 8종") if Demo.on() else T.t("암시장 유물 18종 · 3막 보스전 · 열기 승천")
-	for st in [["CLASSIC", T.t("클래식"), T.t("정통 1920s 시카고 룰 · 카드와 눈치만으로 승부")], ["RELIC", T.t("신디케이트 런"), relic_sub]]:
+	for st in [["CLASSIC", T.t("클래식"), T.t("유물 없이 카드와 눈치만으로 승부")], ["RELIC", T.t("신디케이트 런"), relic_sub]]:
 		var card := _choice_button(str(st[1]), str(st[2]), 22)
 		card.name = "Style" + str(st[0])
 		card.custom_minimum_size = Vector2(0, 68)
@@ -591,6 +593,7 @@ func _setup_heading(num: String, text: String) -> Control:
 	var np := PanelContainer.new()
 	np.add_theme_stylebox_override("panel", W.sb(T.GOLD, T.GOLD, 0, 12, Vector4(8, 1, 8, 1)))
 	np.add_child(n)
+	np.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hb.add_child(np)
 	var l := W.label(text, 19, T.IVORY, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
 	l.add_theme_font_override("font", _serif_for(text, 700))
@@ -679,6 +682,8 @@ func _build_ascension_row() -> Control:
 	var asc_desc := W.label("", 12, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
 	asc_desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	asc_desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	asc_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART      # v40: its one long line pushed the window past a portrait phone
+	asc_desc.custom_minimum_size = Vector2(120, 0)
 	var update_asc := func():
 		asc_lbl.text = (T.t("열기 Lv.%d / %d") % [ascension, max_asc_u]) if max_asc_u > 0 else T.t("열기 Lv.0")
 		var stage := Rec.relic_intro_stage(Settings.relic_all_rules)
@@ -720,6 +725,34 @@ func _build_ascension_row() -> Control:
 	asc_box.custom_minimum_size = Vector2(0, 36)
 	update_asc.call()
 	return asc_box
+
+
+## v40: which rules: what the choice means, then the choice.
+func _build_house_row() -> Control:
+	var row := HBoxContainer.new()
+	row.name = "HouseRulesRow"
+	row.add_theme_constant_override("separation", 12)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var hint := W.label("", 13, T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_RIGHT, 600)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var sync := func():
+		hint.text = T.t("큰돈은 막판에 · 허탕 친 경찰도 $5,000") if Settings.house_rules else T.t("1992년 원작 규칙 그대로")
+	var seg := W.segmented([T.t("하우스 룰"), T.t("원작 룰")], 0 if Settings.house_rules else 1, func(i):
+		Settings.house_rules = i == 0
+		Settings.save_settings()
+		sync.call(), 14)
+	seg.name = "HouseRulesChoice"
+	seg.custom_minimum_size = Vector2(230, 0)
+	seg.size_flags_horizontal = Control.SIZE_FILL
+	hint.visible = get_viewport_rect().size.x > get_viewport_rect().size.y        # no room for it on a portrait phone
+	seg.tooltip_text = T.t("큰돈은 막판에 · 허탕 친 경찰도 $5,000")
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_child(hint)
+	row.add_child(seg)
+	sync.call()
+	return row
 
 
 func _sync_setup_summary_only() -> void:
@@ -837,7 +870,7 @@ func _config() -> Dictionary:
 		ai_diffs = Rec.adaptive_profile(player_count - 1).get("seats", [])
 	var cfg := {
 		"playerCount": player_count, "seed": int(Time.get_unix_time_from_system()) & 0x7fffffff,
-		"humanPlayerId": "P1", "names": names, "aiDifficulty": eff_diff, "slot": save_slot,
+		"humanPlayerId": "P1", "names": names, "aiDifficulty": eff_diff, "slot": save_slot, "houseRules": Settings.house_rules,
 	}
 	if not ai_diffs.is_empty():
 		cfg["aiDifficulties"] = ai_diffs
@@ -866,6 +899,7 @@ func _on_daily_start() -> void:
 		"slot": save_slot,
 		"relics": [],
 		"ascension": 0,
+		"houseRules": true,          # everyone plays the same night
 	}
 	if SaveStore.slot_info(save_slot)["exists"]:
 		_confirm_overwrite(SaveStore.slot_info(save_slot))

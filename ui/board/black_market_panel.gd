@@ -35,6 +35,7 @@ var _card_containers: Array = []
 var _contraband_grid: GridContainer = null
 var _service_note: Label = null
 var _owned_toggle_btn: Button = null
+var _owned_icons: HBoxContainer
 var _owned_flow: HFlowContainer = null
 var _owned_confirm_lbl: Label = null
 var _pending_sell_id: String = ""
@@ -117,6 +118,11 @@ func _build_ui() -> void:
 	var rel_title := W.label(tr("암시장 유물"), int(round(maxf(15.0, 16.0 * u))), T.TEXT, "title", HORIZONTAL_ALIGNMENT_LEFT, 800)
 	rel_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rel_hdr.add_child(rel_title)
+	_owned_icons = HBoxContainer.new()                # v40: my relics at the top, no scrolling to remember what I have
+	_owned_icons.name = "OwnedIcons"
+	_owned_icons.add_theme_constant_override("separation", 8)
+	_owned_icons.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rel_hdr.add_child(_owned_icons)
 
 	_reroll_btn = W.button(tr("새로고침 %s") % T.money(RelicManager.REROLL_PRICE), "secondary", int(round(maxf(13.0, 13.0 * u))), Vector2(150.0 * u, 44.0))
 	_reroll_btn.pressed.connect(_on_reroll_pressed)
@@ -447,6 +453,14 @@ func _rebuild_owned_strip() -> void:
 		c.queue_free()
 	var owned: Array = RelicManager.get_player_relics(state, human_id)
 	var has_owned := not owned.is_empty()
+	for c in _owned_icons.get_children():
+		c.queue_free()
+	_owned_icons.add_child(W.label(tr("내 유물 %d / %d") % [owned.size(), RelicManager.max_slots(state)], int(round(maxf(13.0, 13.0 * u))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_RIGHT, 700))
+	for r in owned:
+		var ic := W.icon_rect(T.relic_icon(str(r.get("id", ""))), Vector2(24.0 * u, 24.0 * u), T.GOLD)
+		ic.mouse_filter = Control.MOUSE_FILTER_STOP
+		ic.tooltip_text = "%s — %s" % [RelicManager.display_name(str(r.get("id", ""))), tr(str(r.get("desc_en" if Settings.language == "en" else "desc", "")))]
+		_owned_icons.add_child(ic)
 	_owned_toggle_btn.visible = has_owned
 	_owned_flow.visible = has_owned and _owned_expanded
 	_owned_confirm_lbl.visible = has_owned

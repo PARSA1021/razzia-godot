@@ -211,3 +211,38 @@ T.update({
     "클릭": "Click",
     "경찰 단속 → %s · 도박꾼을 쫓아내고 판돈 차지 (주사위 %d)": "Police raid → %s · drives the gamblers out and takes the pot (die %d)",
 })
+
+# v40
+T.update({
+    "내 유물 %d / %d": "My relics %d / %d",
+    "막판이에요 · 지금부터 큰돈이 깔려요": "Last call · the big money comes out now",
+    "%s 수고비": "%s for the trouble",
+    "수고비": "Raid fee",
+    "%s 단속 허탕 · 수고비 +%s": "%s: empty raid · fee +%s",
+    "도박꾼은 %s에 있었어요 (%d명)": "The gamblers were at %s (%d)",
+    "이번엔 도박꾼이 거의 없었어요": "Hardly anyone gambled this round",
+    "판돈이 가장 큰 술집엔 경찰도 자주 와요": "The richest venue draws the police too",
+    "이번엔 운이 나빴어요. 경찰이 잘 안 오는 자리였어요": "Bad luck. The police rarely come there",
+    "승률 %d%% 결투였어요. 선택은 옳았고 주사위가 졌어요": "You had %d%% in that duel. Right call, wrong dice",
+    "승률 %d%% 결투였어요. 제안을 받는 쪽이 나았을 수 있어요": "You had %d%% in that duel. Taking the offer may have been better",
+    "한 술집에 %d명이 몰렸어요": "%d players crowded one venue",
+    "빈 술집: %s %s (내 손에 카드가 있었어요)": "Left empty: %s %s (you held a card for it)",
+    "돌아보기": "Looking back",
+    "높음": "High", "낮음": "Low",
+    "도박꾼이 올 가능성: %s": "Gamblers likely: %s",
+    "목표와 한 라운드": "The goal and a round",
+    "마지막에 돈이 가장 많은 사람이 이겨요. 한 라운드는 세 단계예요.": "The richest player at the end wins. A round has three steps.",
+    "카드의 눈에 주사위를 더해 겨뤄요. 눈은 협상 순서도 정해요.": "A duel adds a die roll to your card's symbol. The symbol also decides who makes the offer.",
+    "협상에서는 눈이 가장 높은 사람이 먼저 제안해요. 눈이 같으면 딜러에게서 더 먼 자리의 사람이 먼저예요.": "In a negotiation the highest symbol makes the offer. On a tie, the seat farther from the dealer goes first.",
+    "하우스 룰: 돈의 총액은 같지만 큰 머니카드가 마지막 3라운드에 몰려요. 단속이 허탕이면 그 술집에서 $5,000을 받아요. 테이블 세팅에서 원작 룰로 바꿀 수 있어요.": "House rules: the total money is the same, but the big money cards gather in the last 3 rounds. A raid that finds nobody still takes $5,000 from the venue. You can switch to the original rules at table setup.",
+    "클래식 모드: 유물과 호외 없이 즐겨요. 테이블 세팅에서 원작 룰을 고르면 1992년 보드게임 규칙 그대로예요.": "Classic: no relics, no headlines. Pick the original rules at table setup to play exactly as the 1992 board game.",
+    "유물 없이 카드와 눈치만으로 승부": "No relics: just cards and nerve",
+    "큰돈은 막판에 · 허탕 친 경찰도 $5,000": "Big money comes late · an empty raid still pays $5,000",
+    "1992년 원작 규칙 그대로": "Exactly the 1992 rules",
+    "하우스 룰": "House rules", "원작 룰": "Original rules",
+    "승률 %d%%로 이길 결투였어요. 주사위가 등을 돌렸네요": "You had %d%% to win. The dice turned on you",
+})
+
+T.update({"희박": "Slim"})
+
+T.update({"단속 %s · 도박꾼을 쫓아내고 이 바의 돈을 차지 · 없으면 수고비 $5,000": "RAID %s · raid the gamblers and take the money · nobody there: $5,000"})

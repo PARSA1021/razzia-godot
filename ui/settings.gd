@@ -76,6 +76,7 @@ static var last_player_count := 4
 static var last_difficulty := "ADAPTIVE"
 static var relic_all_rules := false          # v15: skip the Syndicate Run's step-by-step introduction
 static var last_game_mode := "CLASSIC"
+static var house_rules := true          # v40: house rules (late big money, raid fee) in new games; off = the 1992 rules
 static var beginner_hints := false  # 초보자 힌트: 승률·기대값·추천 버튼 노출 여부 (기본값: false)
 static var screen_shake := true     # 화면 흔들림 효과 (false = 흔들림 0)
 static var custom_cursor := true    # v36: 게임 전용 마우스 커서 (false = 시스템 커서)
@@ -133,6 +134,7 @@ static func load_settings() -> void:
 		if not last_difficulty in ["ADAPTIVE", "EASY", "NORMAL", "HARD"]:
 			last_difficulty = "ADAPTIVE"
 		last_game_mode = str(cf.get_value("general", "last_game_mode", "CLASSIC"))
+		house_rules = bool(cf.get_value("general", "house_rules", true))
 		if not last_game_mode in ["CLASSIC", "RELIC"]:
 			last_game_mode = "CLASSIC"
 		beginner_hints = bool(cf.get_value("general", "beginner_hints", false))
@@ -156,6 +158,7 @@ static func save_settings() -> void:
 	cf.set_value("general", "last_player_count", last_player_count)
 	cf.set_value("general", "last_difficulty", last_difficulty)
 	cf.set_value("general", "last_game_mode", last_game_mode)
+	cf.set_value("general", "house_rules", house_rules)
 	cf.set_value("general", "beginner_hints", beginner_hints)
 	cf.set_value("anim", "speed", speed_name)
 	cf.set_value("anim", "reduce_motion", reduce_motion)

@@ -192,6 +192,8 @@ func _run() -> void:
 	game.nego_opened.connect(func(): _mark("nego_opened"))
 	game.result_board_shown.connect(func(): _mark("round_board"))
 	f0 = Engine.get_process_frames()
+	if str(args.get("house", "0")) == "1":
+		cfg["houseRules"] = true                   # v40: film the house rules
 	game.begin(Eng.create_game(cfg))
 	await _direct(float(args.get("secs", 90)), int(args.get("until_round", 99)))
 	quit()
