@@ -3,6 +3,11 @@
 > **상위 포털:** [`docs/README.md`](README.md)  
 > **상세 개발 이력 (Phases 1 ~ 29+):** [`docs/development/CHANGELOG.md`](development/CHANGELOG.md)
 
+## [v43: 여섯 술집의 얼굴] — 2026-12-23
+- 술집 포스터 6장을 새로: 밤의 색감, 누아르 실루엣 인물, 술집마다 이야기 하나(샴페인 타워, 가수, 뒷돈, 밀담, 룰렛, 재즈 밴드). 다섯 장은 기존 포스터 위에, SMOKE & BRASS는 새로 그렸다.
+- `tools/art/club_cards.py`: `posters`(1536×2048 생성) · `install`(게임에 넣기, 외부 그림도 3:4로 맞춰 들어감) · `sheet`(2:3 액자 카드 컬렉션).
+- 술집을 구분하는 UI 색(머리띠 · 아이콘 · 손패)은 그대로. 이전 그림은 `tools/art/club_base/`.
+
 ## [v42: 어떤 기기에서든 · Sal의 수첩] — 2026-12-23
 - 감사와 설계: `docs/PLATFORM_ONBOARDING_V42.md`. 규칙 · AI · 밸런스 · 게임 저장은 그대로.
 - 튜토리얼과 게임 방법을 "게임 배우기 · Sal의 수첩" 하나로(`ui/learn/`). 8장마다 직접 해 보는 연습, 정답은 엔진이 계산. 기존 규칙 9쪽은 각 장의 "규칙 자세히".
