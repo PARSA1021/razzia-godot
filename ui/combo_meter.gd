@@ -32,6 +32,7 @@ const TIERS := [
 ## The round's take under it works as before. Classic games and older saves keep the combo.
 var momentum := false
 var pay := 0
+var stack: Control = null           # v45: the momentum as chips standing on the plate (ui/fx/chip_stack.gd); landscape only
 var _step := 0                      # chips landed this round (the rising note only)
 
 var u := 1.0
@@ -97,6 +98,9 @@ func set_momentum(level: int, new_pay: int, note := "", why := "", quiet := true
 	pay = new_pay
 	if note != "":
 		last_label = note
+	_place_stack()
+	if stack != null:
+		stack.set_level(combo, not quiet)
 	if combo <= 0 and total <= 0 and was <= 0:
 		visible = false
 		return
@@ -109,18 +113,31 @@ func set_momentum(level: int, new_pay: int, note := "", why := "", quiet := true
 	shown_total = float(total)
 	if not quiet:
 		if combo > was:
-			Audio.play_combo("relic_chime", combo + 1)
-			if combo >= 3:
-				Audio.play_pitched("cash_big" if combo >= 5 else "achieve", 0.98 + 0.05 * float(combo), 0.5)
+			if stack == null or not stack.visible:                        # the falling chip has its own sound when it lands
+				Audio.play_combo("chip_clink", combo * 2)
 		elif combo < was:
 			Audio.play_pitched("denied", 0.85, 0.0)
 		if combo != was and not Settings.reduce_motion:
-			_punch = 1.0 + 0.07 * float(maxi(combo, 1))
-			if combo > was:
-				_ring = 1.0
-				_burst(6 + combo * 3)
+			_punch = 1.06                     # the chip is the event; the plate only gives a little under it
 	set_process(true)
 	queue_redraw()
+
+
+## The stack stands on the plate's right shoulder, over the empty rail. A short slot (portrait) has no room: the pips say it.
+func _place_stack() -> void:
+	if not momentum or size.y < 70.0 * u:
+		if stack != null:
+			stack.visible = false
+		return
+	if stack == null:
+		stack = preload("res://ui/fx/chip_stack.gd").new()
+		stack.name = "MomentumStack"
+		add_child(stack)
+	stack.visible = true
+	stack.u = u
+	stack.size = Vector2(66.0, 92.0) * u
+	var top := 0.0 if (total > 0 or shown_total >= 1.0) else size.y - 46.0 * u          # the quiet plate is half as high
+	stack.position = Vector2(size.x - 74.0 * u, top - stack.size.y + 3.0 * u)
 
 
 ## One more hit for me this round. amount may be 0 (a relic that bends a rule instead of paying).
@@ -324,6 +341,8 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if momentum:
+		_place_stack()
 	if broken > 0.0:
 		_draw_broken()
 		return

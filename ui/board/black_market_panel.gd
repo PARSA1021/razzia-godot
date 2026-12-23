@@ -402,10 +402,16 @@ func _rebuild_momentum() -> void:
 	left.add_theme_constant_override("separation", 4)
 	left.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	left.add_child(W.label(tr("기세 %d") % lv, int(round(maxf(18.0, 20.0 * u))), T.GOLD if lv > 0 else T.TEXT_DIM, "title", HORIZONTAL_ALIGNMENT_LEFT, 800))
-	var pips := MomentumPips.new()
-	pips.level = lv
-	pips.custom_minimum_size = Vector2(110.0 * u, 9.0 * u)
-	left.add_child(pips)
+	left.add_child(W.label("%d / %d" % [lv, RelicManager.MOMENTUM_MAX], int(round(maxf(13.0, 13.0 * u))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700))
+	var chips := ChipStack.new()
+	chips.name = "MomentumChips"
+	chips.u = u
+	chips.custom_minimum_size = Vector2(62.0, 84.0) * u
+	chips.size = chips.custom_minimum_size
+	chips.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	chips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	chips.set_level(lv, false)
+	row.add_child(chips)
 	row.add_child(left)
 	var lines: Array = []
 	if _mom_cashed > 0:
@@ -439,29 +445,101 @@ func _rebuild_momentum() -> void:
 		row.add_child(_mom_btn)
 
 
+const ChipStack = preload("res://ui/fx/chip_stack.gd")
+var _push: Control = null
+
+
+## v45 prototype: the chips I pushed go to the cash window one by one, from the top, and the purse steps by what each of them was
+## worth (the engine has already paid the whole amount; this only shows it). Any other money move here ends it at once.
+func _push_chips(from: Array, sizes: Vector2, steps: Array, before: int, after: int) -> void:
+	_end_push()
+	if Settings.reduce_motion or from.is_empty() or _money_label == null or not is_instance_valid(_money_label) or not is_inside_tree():
+		_money_fx(before)
+		return
+	_push = Control.new()
+	_push.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_push.top_level = true
+	_push.z_index = 60
+	_money_label.add_child(_push)                    # same canvas layer as the figure they run to
+	var to := _money_label.get_global_rect().get_center()
+	var n := from.size()
+	var done := [0]
+	var sum := [before]
+	_money_label.set_money_value(before, MoneyLabel.Role.ACCENT, false, false)
+	for i in range(n - 1, -1, -1):
+		var c := Chip.new()
+		c.size = sizes
+		c.col = ChipStack.CHIP[i % 5]
+		c.position = from[i] - sizes * 0.5
+		_push.add_child(c)
+		_push.move_child(c, 0)
+		var k := n - 1 - i
+		var tw := c.create_tween()
+		tw.tween_interval(Settings.dur(0.09) * float(k) + 0.001)
+		tw.tween_property(c, "position", to - sizes * 0.5, Settings.dur(0.3) + 0.001).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tw.tween_callback(func():
+			c.visible = false
+			done[0] += 1
+			sum[0] += int(steps[i])
+			Audio.play_combo("chip_clink", done[0] * 2)
+			if done[0] >= n:
+				_end_push()
+				Audio.play("cash_big" if n >= 4 else "ching")
+			elif is_instance_valid(_money_label):
+				_money_label.set_money_value(int(sum[0]), MoneyLabel.Role.ACCENT, false, false))
+
+
+func _end_push() -> void:
+	if _push != null and is_instance_valid(_push):
+		_push.queue_free()
+		if _money_label != null and is_instance_valid(_money_label):
+			_money_label.set_money_value(RelicManager.get_player_money(state, human_id), MoneyLabel.Role.ACCENT, false, false)
+	_push = null
+
+
+class Chip extends Control:
+	const Stack = preload("res://ui/fx/chip_stack.gd")
+	var col := Color.WHITE
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		Stack.draw_chip(self, size * 0.5, size, col, 0.0, 1.0)
+
+
+## The page stays where it was while its sections are rebuilt (the focus moving across half-laid-out buttons scrolled it to the end).
+func _hold_scroll(at: int) -> void:
+	for i in 4:
+		if _frame == null or not is_instance_valid(_frame) or not is_inside_tree():
+			return
+		_frame.body_scroll.scroll_vertical = at
+		await get_tree().process_frame
+
+
 func _on_bank_pressed() -> void:
+	var at: int = _frame.body_scroll.scroll_vertical if _frame != null else 0
+	var chips = _mom_box.find_child("MomentumChips", true, false)
+	var from: Array = []
+	var steps: Array = []
+	var csz := Vector2.ZERO
+	if chips != null:
+		csz = chips.chip_size()
+		for i in range(chips.level):
+			from.append(chips.global_position + chips.chip_pos(i))
+			steps.append(RelicManager.momentum_pay(state, human_id, i + 1) - (RelicManager.momentum_pay(state, human_id, i) if i > 0 else 0))
 	var m0: int = RelicManager.get_player_money(state, human_id)
 	var res: Dictionary = RelicManager.bank_momentum(state, human_id)
 	if not res.get("ok", false):
 		return
 	_mom_cashed = int(res["amount"])
-	Audio.play("cash_big" if int(res["level"]) >= 4 else "ching")
 	_refresh_views()
 	if _close_btn != null and is_instance_valid(_close_btn):
 		(func():
 			if is_instance_valid(_close_btn):
 				_close_btn.grab_focus()).call_deferred()          # stay at the top of the page: the shelf is the next thing to read
-	_money_fx(m0)
-
-
-class MomentumPips extends Control:
-	var level := 0
-
-	func _draw() -> void:
-		var gap := 4.0
-		var w := (size.x - gap * 4.0) / 5.0
-		for i in range(5):
-			draw_rect(Rect2(float(i) * (w + gap), 0, w, size.y), Color("e88a3a").lerp(Color("fff0cc"), float(i) / 6.0) if i < level else Color(1, 1, 1, 0.14))
+	_push_chips(from, csz, steps, m0, m0 + int(res["amount"]))
+	_hold_scroll(at)
 
 
 func _rebuild_contraband() -> void:
@@ -592,6 +670,7 @@ func _rebuild_owned_strip() -> void:
 ## Money leaving / entering the wallet: the bankroll counts to the new figure, a -$X / +$X slip rises from it in red / green,
 ## and the register sounds. The engine already changed the money; this only shows it.
 func _money_fx(before: int) -> void:
+	_end_push()
 	var after: int = RelicManager.get_player_money(state, human_id)
 	var delta := after - before
 	if delta == 0 or _money_label == null or not is_instance_valid(_money_label):

@@ -175,6 +175,7 @@ func _flow(pending) -> void:
 			return
 		if action["type"] == "SELECT_CARD":
 			my_selected_id = str(action["cardId"])
+		_hold_shown()
 		var r: Dictionary = ctl.submit(action)
 		if not r["ok"]:
 			_toast(str(r["error"].get("message", "invalid action")), 3.0)
@@ -189,7 +190,10 @@ func _play_events(events: Array) -> void:
 	Trace.log("replay", "begin %d events: %s" % [events.size(), ",".join(events.map(func(e): return str(e["type"])))])
 	skip = false          # every replay starts un-skipped; skip is only set while a replay runs (SKIP button / tap)
 	skip_btn.visible = true
-	for ev in events:
+	if _shown.is_empty():
+		_hold_shown()
+	_replaying = true
+	for ev in _duel_order(events):
 		if not _alive:
 			return
 		while get_tree().paused and _alive:
@@ -203,6 +207,7 @@ func _play_events(events: Array) -> void:
 			await tutorial.finale()
 			return
 		_track_cards(ev)
+		_shown_event(ev)
 		await _play_event(ev)
 		event_played.emit(ev)
 		if tutorial == null and not bot.is_valid():
@@ -211,9 +216,35 @@ func _play_events(events: Array) -> void:
 			skip = false                   # Sal never talks over a skipped animation: the next one plays again
 			await tutorial.after_event(ev)
 	await _settle_money_flights()
+	_replaying = false
+	_shown = {}
 	skip_btn.visible = false
 	skip = false
 	Trace.log("replay", "end")
+
+
+## v45: the engine settles a tied duel (the judge's cash) before it writes DUEL_RESOLVED. On the table the verdict comes first,
+## then the money: anything between the roll and the verdict is shown right after it. Order inside the group is kept.
+static func _duel_order(events: Array) -> Array:
+	var out: Array = []
+	var held: Array = []
+	var rolling := false
+	for ev in events:
+		match str(ev["type"]):
+			"DICE_ROLLED":
+				rolling = true
+				out.append(ev)
+			"DUEL_RESOLVED":
+				rolling = false
+				out.append(ev)
+				out.append_array(held)
+				held = []
+			"RELIC_TRIGGERED", "MONEY_AWARDED":
+				(held if rolling else out).append(ev)
+			_:
+				out.append(ev)
+	out.append_array(held)
+	return out
 
 
 ## The money cards are launched 0.10 s apart and fly 0.32 s: the last one lands after the last event. The board does not ask
@@ -283,7 +314,7 @@ func _ask_human(pending: Dictionary) -> Dictionary:
 			_active_intel = intel
 			if not intel.is_empty():
 				_now(tr("정보원: %s → %s") % [intel["targetName"], intel["barName"]])
-				_toast(tr("[정보원] %s → %s") % [intel["targetName"], intel["barName"]], 2.8)
+				pass          # v45: the venue wears the tag and the hint line says it; a toast on top hid the venue names
 				if bar_views.has(intel["barId"]):
 					bar_views[intel["barId"]].set_intel(intel["targetName"])
 			else:

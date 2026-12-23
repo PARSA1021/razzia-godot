@@ -79,6 +79,8 @@ var _speech_face: Control
 var _die_a: Control
 var _die_b: Control
 var _verdict_a: Label
+var _src_a: Label
+var _src_b: Label
 var _verdict_b: Label
 var _sum_a: Label
 var _sum_b: Label
@@ -433,7 +435,13 @@ var state_blood_pact := {}   # playerId -> blood_pact stacks in Relic Mode
 var state_boss := {}         # active Run Boss dict ({id, name, duelBonus}) in Relic Mode
 
 
+## The pot the duel relics are judged by: the whole negotiated pot (engine _run_duel), not what is left for the two who fight.
+func _rule_pot(fallback: int) -> int:
+	return int(neg.get("prize", fallback)) if not neg.is_empty() else fallback
+
+
 func _duel_prob(a_id: String, sym_a: int, b_id: String, sym_b: int, a_is_challenger: bool, view_relics = null, prize: int = 0, view_ref = null) -> float:
+	prize = _rule_pot(prize)
 	var rmap: Dictionary = view_relics if (view_relics is Dictionary and not view_relics.is_empty()) else state_relics
 	var hl_id := state_headline_id
 	var bp: Dictionary = state_blood_pact
@@ -1002,7 +1010,8 @@ func begin_duel(ev: Dictionary) -> void:
 	var tie_pill := PanelContainer.new()
 	tie_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	tie_pill.add_theme_stylebox_override("panel", W.sb(Color(T.WALNUT, 0.88), Color(T.GOLD, 0.45), 1, 10, Vector4(12, 3, 12, 3)))
-	var tie_notice := W.label(KoreanWrap.wrap_text(T.t("동점 시 도전자(%s) 승리") % _nm(ev["challengerId"])), _fs(13), T.GOLD_LIGHT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	var judge := _tie_judge(str(ev["playerA"]), str(ev["playerB"]))
+	var tie_notice := W.label(KoreanWrap.wrap_text((T.t("동점 시 %s 승리 · 매수한 판사") % _nm(judge)) if judge != "" else (T.t("동점 시 도전자(%s) 승리") % _nm(ev["challengerId"]))), _fs(13), T.GOLD_LIGHT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
 	tie_pill.add_child(tie_notice)
 	_duel_box.add_child(tie_pill)
 
@@ -1096,7 +1105,7 @@ func begin_duel(ev: Dictionary) -> void:
 		if role_icon_tex != null:
 			role_box.add_child(W.icon_rect(role_icon_tex, Vector2(_fs(13), _fs(13)), role_col))
 		role_box.add_child(W.label(tr("도전자") if is_ch else tr("방어자"), _fs(12), role_col, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800))
-		if is_ch:
+		if is_ch and judge == "":
 			role_box.add_child(W.label("· " + tr("동점 승"), _fs(12), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800))
 		role_pill.add_child(role_box)
 		vb.add_child(role_pill)
@@ -1105,14 +1114,18 @@ func begin_duel(ev: Dictionary) -> void:
 		if str(state_boss.get("id", "")) == pid and int(state_boss.get("duelBonus", 0)) > 0:
 			mod_tags.append(["BOSS +%d" % int(state_boss["duelBonus"]), T.DANGER, "status_boss"])
 		var p_rels: Array = state_relics.get(pid, []) if (state_relics.get(pid, null) is Array) else []
-		if p_rels.has("bribed_judge"):
+		if judge == pid:
 			mod_tags.append([tr("동점 승"), T.GOLD, ""])
 		if p_rels.has("loaded_dice"):
 			mod_tags.append(["1·2→3", Color("7cc4ff"), ""])
 		if p_rels.has("lucky_coin"):
 			mod_tags.append(["+1", T.GOLD, ""])
-		if p_rels.has("high_roller") and _stake >= 50000:
+		if p_rels.has("high_roller") and _rule_pot(_stake) >= RelicManager.HIGH_ROLLER_BIG:
 			mod_tags.append(["+2", T.GOLD, ""])
+		elif p_rels.has("high_roller") and _rule_pot(_stake) < RelicManager.HIGH_ROLLER_SMALL:
+			mod_tags.append(["-1", T.DANGER, ""])
+		if p_rels.has("poker_face") and not is_ch:
+			mod_tags.append(["+%d" % RelicManager.POKER_FACE_BONUS, T.GOLD, ""])
 		if p_rels.has("double_down"):
 			mod_tags.append(["×1.5$", T.OK, ""])
 		var bp_stacks: int = int(state_blood_pact.get(pid, 0)) if (p_rels.has("blood_pact") and state_blood_pact is Dictionary) else 0
@@ -1175,13 +1188,17 @@ func begin_duel(ev: Dictionary) -> void:
 		sum.pivot_offset = Vector2(_fs(105), _fs(15))
 		sum_pill.add_child(sum)
 		vb.add_child(sum_pill)
+		var src := W.label(" ", _fs(12.5), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)       # v45: where each extra point comes from
+		src.autowrap_mode = TextServer.AUTOWRAP_WORD
+		src.custom_minimum_size = Vector2(_fs(204 if big else 150), 0)
+		vb.add_child(src)
 		var verdict := W.label(" ", _fs(22 if big else 17), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
 		vb.add_child(verdict)
 		var bubble := W.label(" ", _fs(13), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
 		bubble.autowrap_mode = TextServer.AUTOWRAP_WORD
 		bubble.custom_minimum_size = Vector2(_fs(204 if big else 150), _fs(34))
 		vb.add_child(bubble)
-		sides.append({"vb": card, "die": die, "sum": sum, "verdict": verdict, "card": card, "bubble": bubble, "face": face, "chance": chance})
+		sides.append({"vb": card, "die": die, "sum": sum, "verdict": verdict, "card": card, "src": src, "bubble": bubble, "face": face, "chance": chance})
 	hb.add_child(sides[0]["vb"])
 	var vs_med := VsMedallion.new()
 	vs_med.u = u
@@ -1197,6 +1214,8 @@ func begin_duel(ev: Dictionary) -> void:
 	_die_b = sides[1]["die"]
 	_sum_a = sides[0]["sum"]
 	_sum_b = sides[1]["sum"]
+	_src_a = sides[0]["src"]
+	_src_b = sides[1]["src"]
 	_verdict_a = sides[0]["verdict"]
 	_verdict_b = sides[1]["verdict"]
 	_face_a = sides[0].get("face", null)
@@ -1334,7 +1353,7 @@ func set_rolls(ev: Dictionary) -> void:
 	var ch_face: Control = _face_b if def_side == "A" else _face_a
 
 	var ta := Settings.dur(1.05)
-	var tb := Settings.dur(1.45)
+	var tb := Settings.dur(1.85)          # still rolling while the first result and "what it takes" are read
 
 	if _skip() or ta <= 0.0:
 		def_die.land(def_roll)
@@ -1369,8 +1388,11 @@ func set_rolls(ev: Dictionary) -> void:
 			if def_face != null:
 				def_face.emotion = "CONFIDENT" if def_roll >= 4 else "NERVOUS"
 
-		# Challenger delay pause (ensures defender numbers are comfortably readable)
-		var pause_dur := 0.2 if fast_forward else Settings.dur(0.4)
+		await _count_bonus(def_side, def_sym, def_roll, token)
+		# v45: say what the second die still has to do. If nothing it can show changes the winner, say that and do not drag it out.
+		var need := _roll_needed(ch_side, def_sym + def_roll + _duel_points(def_side))
+		_say_need(ch_side, need)
+		var pause_dur := 0.2 if (fast_forward or need <= 1 or need > 6) else maxf(Settings.dur(0.75), 0.3)
 		var pt := 0.0
 		while pt < pause_dur and not _skip():
 			await get_tree().process_frame
@@ -1384,6 +1406,7 @@ func set_rolls(ev: Dictionary) -> void:
 				_panel_shake(Vector2(0, 4.5))
 			if ch_face != null:
 				ch_face.emotion = "CONFIDENT" if ch_roll >= 4 else "NERVOUS"
+			await _count_bonus(ch_side, ch_sym, ch_roll, token)
 
 		if _skip():
 			def_die.land(def_roll)
@@ -1393,23 +1416,106 @@ func set_rolls(ev: Dictionary) -> void:
 
 	if _die_a == null or token != _duel_token:
 		return
-	_land_text(def_sum, def_sym, def_roll)
-	_land_text(ch_sum, ch_sym, ch_roll)
+	_show_score(def_side, def_sym, def_roll, _duel_points(def_side))
+	_show_score(ch_side, ch_sym, ch_roll, _duel_points(ch_side))
 	duel_phase = DuelPhase.REVEAL
 
 
-## "+1 행운의 동전 +2 하이 롤러": every point of a score bonus with its source. Falls back to "+N" if a source is unknown.
-func _bonus_text(pid: String, total: int) -> String:
+## The points added to a side's card and die, from the notes the engine's own events left (relics, the boss), after the +3 cap.
+func _duel_points(side: String) -> int:
+	var plus := 0
+	var minus := 0
+	var boss := 0
+	for b in (duel_notes.get(str(_duel_ev.get("player" + side, "")), {}) as Dictionary).get("bonus", []):
+		if str(b[0]) == tr("보스 조작"):
+			boss += int(b[1])
+		elif int(b[1]) >= 0:
+			plus += int(b[1])
+		else:
+			minus += int(b[1])
+	return mini(plus, RelicManager.DUEL_RELIC_CAP) + minus + boss
+
+
+## Who takes a tie because of the Bribed Judge ("" = the plain rule: the challenger). Both or neither: the plain rule.
+func _tie_judge(a: String, b: String) -> String:
+	var ja: bool = state_relics.get(a, null) is Array and (state_relics[a] as Array).has("bribed_judge")
+	var jb: bool = state_relics.get(b, null) is Array and (state_relics[b] as Array).has("bribed_judge")
+	return "" if ja == jb else (a if ja else b)
+
+
+## The lowest face with which `side` still beats `score` (1 = any, 7 = none). Loaded dice count a 1 or 2 as their floor.
+func _roll_needed(side: String, score: int) -> int:
+	var pid := str(_duel_ev.get("player" + side, ""))
+	var other := str(_duel_ev.get("playerB" if side == "A" else "playerA", ""))
+	var judge := _tie_judge(pid, other)
+	var tie_wins: bool = judge == pid or (judge == "" and str(_duel_ev.get("challengerId", "")) == pid)
+	var loaded: bool = state_relics.get(pid, null) is Array and (state_relics[pid] as Array).has("loaded_dice")
+	for face in range(1, 7):
+		var f: int = RelicManager.LOADED_DICE_FLOOR if (loaded and face < 3) else face
+		var mine := int(_duel_ev.get("symbol" + side, 0)) + f + _duel_points(side)
+		if mine > score or (mine == score and tie_wins):
+			return face
+	return 7
+
+
+func _say_need(side: String, need: int) -> void:
+	var line := ""
+	var pid := str(_duel_ev.get("player" + side, ""))
+	var other := str(_duel_ev.get("playerB" if side == "A" else "playerA", ""))
+	if need > 1 and need <= 6:
+		line = (T.t("%s, %d 이상이면 승리") % [_nm(pid), need])
+	else:
+		line = (T.t("주사위와 상관없이 %s 승리") % _nm(pid if need <= 1 else other))
+	if _duel_tag != null and is_instance_valid(_duel_tag):
+		_duel_tag.add_theme_font_size_override("font_size", _fs(20))
+		_duel_tag.text = line
+
+
+## "눈 6 + 2 - 1 = 7": the same numbers the engine compared.
+func _show_score(side: String, sym: int, roll: int, bonus: int) -> void:
+	var lbl: Label = _sum_a if side == "A" else _sum_b
+	var src: Label = _src_a if side == "A" else _src_b
+	if lbl == null or not is_instance_valid(lbl):
+		return
+	lbl.text = T.t("눈 %d + %d") % [sym, roll] + ((" + %d" if bonus > 0 else " - %d") % absi(bonus) if bonus != 0 else "") + " = %d" % (sym + roll + bonus)
 	var parts: Array = []
-	var named := 0
-	var dn = duel_notes.get(pid, null)
-	if dn is Dictionary:
-		for b in dn.get("bonus", []):
-			parts.append("+%d %s" % [int(b[1]), str(b[0])])
-			named += int(b[1])
-	if named < total:
-		parts.append("+%d" % (total - named))
-	return " ".join(parts)
+	var dn: Dictionary = duel_notes.get(str(_duel_ev.get("player" + side, "")), {})
+	if (dn.get("die", []) as Array).size() == 3:
+		parts.append(T.t("주사위 %d→%d %s") % [int(dn["die"][0]), int(dn["die"][1]), str(dn["die"][2])])
+	var plus := 0
+	for b in dn.get("bonus", []):
+		parts.append(("%s +%d" if int(b[1]) >= 0 else "%s %d") % [str(b[0]), int(b[1])])
+		plus += int(b[1]) if (int(b[1]) > 0 and str(b[0]) != tr("보스 조작")) else 0
+	if plus > RelicManager.DUEL_RELIC_CAP:
+		parts.append(T.t("최대 +%d") % RelicManager.DUEL_RELIC_CAP)
+	src.text = " · ".join(parts) if not parts.is_empty() else " "
+
+
+## After a die lands: the running score, then each relic's point on its own beat, so it is clear which one did what.
+func _count_bonus(side: String, sym: int, roll: int, token: int) -> void:
+	var notes: Array = (duel_notes.get(str(_duel_ev.get("player" + side, "")), {}) as Dictionary).get("bonus", [])
+	var lbl: Label = _sum_a if side == "A" else _sum_b
+	if notes.is_empty() or _skip() or Settings.reduce_motion:
+		return
+	var total := sym + roll
+	var shown_plus := 0
+	for i in range(notes.size()):
+		await _pause(0.2)
+		if _skip() or token != _duel_token or lbl == null or not is_instance_valid(lbl):
+			return
+		var v := int(notes[i][1])
+		if v > 0 and str(notes[i][0]) != tr("보스 조작"):
+			v = mini(v, RelicManager.DUEL_RELIC_CAP - shown_plus)
+			shown_plus += v
+		total += v
+		lbl.text = "%d  (%s%d)" % [total, "+" if v >= 0 else "", v]
+		(_src_a if side == "A" else _src_b).text = str(notes[i][0])
+		Audio.play_combo("chip_clink", 3 + i * 2) if v >= 0 else Audio.play_pitched("chip_clink", 0.8)
+		lbl.scale = Vector2(1.18, 1.18)
+		lbl.create_tween().tween_property(lbl, "scale", Vector2.ONE, 0.14)
+	await _pause(0.2)
+	if token == _duel_token and lbl != null and is_instance_valid(lbl):
+		_show_score(side, sym, roll, _duel_points(side))
 
 
 func add_duel_note(pid: String, kind: String, a, b = null, name: String = "") -> void:
@@ -1430,8 +1536,8 @@ func _land_text(lbl: Label, sym: int, roll: int) -> void:
 	elif _sum_b != null and lbl == _sum_b:
 		side_pid = str(_duel_ev.get("playerB", ""))
 	var dn: Array = (duel_notes.get(side_pid, {}) as Dictionary).get("die", []) if duel_notes.get(side_pid, null) is Dictionary else []
-	if dn.size() == 3:
-		lbl.text += "  " + T.t("(주사위 %d→%d %s)") % [int(dn[0]), int(dn[1]), str(dn[2])]
+	if dn.size() == 3 and _src_a != null:
+		(_src_a if lbl == _sum_a else _src_b).text = T.t("주사위 %d→%d %s") % [int(dn[0]), int(dn[1]), str(dn[2])]
 	if Settings.reduce_motion or not lbl.is_inside_tree():
 		return
 	lbl.scale = Vector2(1.25, 1.25)
@@ -1454,8 +1560,8 @@ func finish_duel(ev: Dictionary) -> void:
 	var score_b := int(ev.get("scoreB", sym_b + roll_b))
 	var bonus_a := score_a - (sym_a + roll_a)
 	var bonus_b := score_b - (sym_b + roll_b)
-	_sum_a.text = (T.t("눈 %d + %d") % [sym_a, roll_a] + " (%s) = %d" % [_bonus_text(str(ev["playerA"]), bonus_a), score_a]) if bonus_a > 0 else (T.t("눈 %d + %d = %d") % [sym_a, roll_a, score_a])
-	_sum_b.text = (T.t("눈 %d + %d") % [sym_b, roll_b] + " (%s) = %d" % [_bonus_text(str(ev["playerB"]), bonus_b), score_b]) if bonus_b > 0 else (T.t("눈 %d + %d = %d") % [sym_b, roll_b, score_b])
+	_show_score("A", sym_a, roll_a, bonus_a)
+	_show_score("B", sym_b, roll_b, bonus_b)
 	_die_a.glow = ev["winnerId"] == ev["playerA"]
 	_die_b.glow = ev["winnerId"] == ev["playerB"]
 	_die_a.dim = not _die_a.glow
@@ -1492,6 +1598,7 @@ func finish_duel(ev: Dictionary) -> void:
 		lbl.add_theme_color_override("font_color", T.OK if won else T.DANGER)
 		lbl.text = T.t("▲ 승리" if won else "▼ 패배") + ("  $0" if (not won and _stake > 0) else "")
 	var who := _nm(ev["winnerId"]) + (_me_tag(ev["winnerId"]))
+	_duel_tag.add_theme_font_size_override("font_size", _fs(15))
 	_duel_banner.text = T.t("%s · 결투 승리!") % who.to_upper()
 	_duel_tag.text = T.t("역전승!  승률 %d%%였던 쪽이 이겼어요") % int(round(chance_w * 100.0)) if upset else (T.t("아슬아슬한 1점 차 극적 승부!") if photo_finish else (T.t("큰 판돈의 승부") if big_pot else " "))
 	if loser_id == human_id and chance_w <= 0.4:       # I had the better odds: the loss was the dice, not the decision

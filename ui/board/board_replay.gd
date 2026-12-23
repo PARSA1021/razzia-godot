@@ -21,6 +21,7 @@ const TIMINGS := {
 	"AWARD_NEGO": 0.60,            # 협상 타결 돈 지급 연출 (기존 유지)
 }
 
+var _headline_tax := 0            # v45: what the tax headline really took (its MONEY_PLACED); the board used to assume $10,000
 var _compact_duel: Control = null
 var _compact_duel_ev := {}
 var _chain: Array = []            # v44: what set off what this round, for me (see _chain_relic)
@@ -254,7 +255,7 @@ func _play_event(ev: Dictionary) -> void:
 			_set_felt("")
 			var taxed_pid: String = str(ev.get("taxedPlayerId", ""))
 			if taxed_pid != "" and disp["money"].has(taxed_pid):
-				_set_player_money(taxed_pid, maxi(0, int(disp["money"][taxed_pid]) - 10000), 0.3)
+				_set_player_money(taxed_pid, maxi(0, int(disp["money"][taxed_pid]) - _headline_tax), 0.3)
 			_update_relic_tray()
 			if not bot.is_valid() and not skip and is_inside_tree():
 				var HeadlineBanner = preload("res://ui/headline_banner.gd")
@@ -302,7 +303,9 @@ func _play_event(ev: Dictionary) -> void:
 			elif _is_me(mb_pid) and combo_meter != null and is_instance_valid(combo_meter):
 				combo_meter.set_momentum(0, 0)
 		"RELIC_TRIGGERED":
-			_chain_relic(ev)
+			var linked := _chain_relic(ev)
+			# v45: points and die faces of my own duel are read out after the dice land (nego_panel.set_rolls), not before
+			var in_my_duel: bool = nego != null and is_instance_valid(nego) and nego.visible and nego.duel_phase == nego.DuelPhase.INTRO
 			var rid: String = str(ev.get("relicId", ""))
 			var r_pid: String = str(ev.get("playerId", ""))
 			var r_amt: int = int(ev.get("amount", 0))
@@ -327,6 +330,8 @@ func _play_event(ev: Dictionary) -> void:
 			# duel score / die changes: the duel panel names them next to the numbers
 			if r_det in ["SCORE_BOOST", "HIGH_STAKES_BOOST", "BOSS_RIGGED"] and nego != null and is_instance_valid(nego):
 				nego.add_duel_note(r_pid, "bonus", r_amt, null, tr("보스 조작") if rid == "boss_rigged" else r_name)
+			elif r_det == "SMALL_POT_PENALTY" and nego != null and is_instance_valid(nego):
+				nego.add_duel_note(r_pid, "bonus", -1, null, r_name)
 			elif r_det == "DIE_UPGRADED" and nego != null and is_instance_valid(nego):
 				nego.add_duel_note(r_pid, "die", r_amt, RelicManager.LOADED_DICE_FLOOR, r_name)
 			var paired_cash := paired
@@ -340,7 +345,7 @@ func _play_event(ev: Dictionary) -> void:
 						_last_feed["label"] = nl
 					combo_meter.relabel(nl)
 				_last_award = {}
-			else:
+			elif linked <= 0.0 and not in_my_duel:
 				# not cash (a score point, a die face, a stack): it rings, it never counts as a combo step
 				Audio.play_combo("relic_chime", 0)
 			if rid != "":
@@ -360,7 +365,11 @@ func _play_event(ev: Dictionary) -> void:
 				_float_text("+" + T.money(r_amt), mc.get_global_transform_with_canvas() * moff, T.GOLD, 0.96)
 				_pop(mc)
 			# Note: ASSET_LIQUIDATION already emits MONEY_AWARDED — do NOT double-add to disp["money"]!
-			if r_det == "ASSET_LIQUIDATION" and _is_me(r_pid) and r_amt > 0:
+			if linked > 0.0:
+				await _wait(linked)               # my slip on the felt says it; a toast would say it twice
+			elif in_my_duel:
+				pass
+			elif r_det == "ASSET_LIQUIDATION" and _is_me(r_pid) and r_amt > 0:
 				_toast(tr("유물 자산 정산 +%s") % T.money(r_amt), 2.5, r_amt)
 			elif r_det == "BOSS_TAKEDOWN" and _is_me(r_pid) and r_amt > 0:
 				_toast(tr("보스 처단 현상금 +%s") % T.money(r_amt), 2.5, r_amt)
@@ -400,6 +409,7 @@ func _crowd_pace() -> float:
 
 func _ev_round_started(ev: Dictionary) -> void:
 	_chain.clear()
+	_sweep_slips()
 	_duel_winner.clear()
 	# v28: rounds in the game, from the deck before this round's deal
 	var deck_now := int(disp["deck"])
@@ -831,6 +841,7 @@ func _ev_bar_resolved(ev: Dictionary) -> void:
 
 
 func _ev_negotiation_started(ev: Dictionary) -> void:
+	_place_slips(false)              # the frame needs the table: my slips wait under it and come back with the round's momentum
 	_nego_claimants = ev.get("claimantIds", []).duplicate()
 	if human_id in ev.get("claimantIds", []):
 		_coach("nego", "협상", "눈이 가장 높은 사람이 돈을 나눠 제안해요. 나머지는 수락하거나 결투를 걸 수 있어요. 결투했을 때의 기대값보다 후하게 주면 잘 받아들여져요.", true)
@@ -847,9 +858,9 @@ func _ev_negotiation_started(ev: Dictionary) -> void:
 	nego.side_x1 = _land_x1
 	if not skip and Settings.dur(0.25) > 0.0:
 		await _wait(0.25)              # the venue is lit first; the panel follows (never both at once)
-	nego.state_relics = state.get("relics", {}) if (state.get("relics", null) is Dictionary) else {}
-	nego.state_blood_pact = state.get("bloodPactStacks", {}) if (state.get("bloodPactStacks", null) is Dictionary) else {}
-	nego.state_boss = state.get("boss", {}) if (state.get("boss", null) is Dictionary) else {}
+	nego.state_relics = _shown_dict("relics")
+	nego.state_blood_pact = _shown_dict("bloodPactStacks")
+	nego.state_boss = _shown_dict("boss")
 	nego.open(ev)
 	nego._queue_fit()
 	# bottom dock (portrait, or landscape with room): the table stays lit; side dock: dim the rest of the table
@@ -893,11 +904,11 @@ func _ev_duel_started(ev: Dictionary) -> void:
 		await _wait(0.3)
 		return
 
-	nego.state_relics = state.get("relics", {}) if (state.get("relics", null) is Dictionary) else {}
-	var active_hl = state.get("activeHeadline", null)
+	nego.state_relics = _shown_dict("relics")
+	var active_hl = shown_state().get("activeHeadline", null)
 	nego.state_headline_id = str(active_hl.get("id", "")) if (active_hl is Dictionary) else ""
-	nego.state_blood_pact = state.get("bloodPactStacks", {}) if (state.get("bloodPactStacks", null) is Dictionary) else {}
-	nego.state_boss = state.get("boss", {}) if (state.get("boss", null) is Dictionary) else {}
+	nego.state_blood_pact = _shown_dict("bloodPactStacks")
+	nego.state_boss = _shown_dict("boss")
 	nego.begin_duel(ev)
 	dim.color = Color(0.01, 0.03, 0.02, 0.78)          # the duel stage: the table steps back
 	dim.visible = true
@@ -933,8 +944,6 @@ func _ev_money_awarded(ev: Dictionary) -> void:
 			Audio.play("ching")
 		else:
 			Audio.play("cash_big")
-		if _is_me(pid) and amount >= JACKPOT_AT and not skip:
-			_fx_jackpot(amount)
 		if _is_me(pid) and combo_meter != null and is_instance_valid(combo_meter) and not _between_rounds:
 			var src: String = T.bar_name(id) if has_bar else ""
 			if _combo_tag != "":
@@ -953,7 +962,9 @@ func _ev_money_awarded(ev: Dictionary) -> void:
 			else:
 				_coach("combo", "콤보", "돈을 벌 때마다 콤보가 +1 쌓여요. 돈을 못 번 라운드, 결투 패배, 내 도박꾼이 단속에 걸리면 끊겨요. 숫자는 이번 라운드 수익이에요.")
 			# my money flies from the venue INTO the combo meter (one motion: payout -> combo step), then the HUD below it
-			_feed_combo(bv.global_center() if (bv != null and is_instance_valid(bv)) else Vector2.INF, amount, ("%s  +%s" % [src, T.money(amount)]) if src != "" else "+" + T.money(amount))
+			# (a big take is counted out in bills instead: one show per payout)
+			var billed: bool = amount >= BIG_TAKE and has_bar and not nego.visible
+			_feed_combo(bv.global_center() if (bv != null and is_instance_valid(bv) and not billed) else Vector2.INF, amount, ("%s  +%s" % [src, T.money(amount)]) if src != "" else "+" + T.money(amount))
 	if bv != null and is_instance_valid(bv):
 		# v25: from the pot plate, a short rise: it stays under the outcome stamp instead of crossing it
 		_float_text("+" + T.money(amount), bv.global_pot() - Vector2(0, 18.0 * u), T.OK if _is_me(pid) else T.GOLD, 1.0, 22.0)
@@ -984,12 +995,16 @@ func _ev_money_awarded(ev: Dictionary) -> void:
 	var pl_dur := 0.18 if is_solo else 0.50
 	if has_bar and disp.get("bar_money", {}).has(id):
 		_set_bar_money(id, maxi(0, int(disp["bar_money"][id]) - amount), bar_dur)
+	var rank_was := _my_shown_rank()
 	_set_player_money(pid, int(disp["money"][pid]) + amount, pl_dur)
+	var read_it := 0.0
+	if _is_me(pid) and has_bar and not _between_rounds:
+		read_it = _fx_big_take(amount, id, rank_was, str(_round_reason.get(id, "")) == "단속 보상", int(ev.get("seq", 0)))
 	_pop(chips.get(pid))
 	if bv != null:
 		_pop(bv)
 	var wait_dur: float = TIMINGS.AWARD_NEGO if negotiated else (TIMINGS.SOLO_AWARD if is_solo else TIMINGS.AWARD_NORMAL)
-	await _wait(wait_dur)
+	await _wait(maxf(wait_dur, read_it))
 
 
 const CasinoChip = preload("res://ui/fx/casino_chip.gd")
@@ -1037,67 +1052,6 @@ func _spawn_chip_cascade(from_global: Vector2, to_global: Vector2, count: int) -
 				chip.queue_redraw()
 		, 0.0, 1.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 		tw.tween_callback(chip.queue_free)
-
-
-## JACKPOT (my payout >= $100k): a gold rim glows round the table once and the word lands by my money. One beat, ~1.1 s,
-## never blocks input (the replay keeps going underneath). Reduced motion: the word only, no glow.
-func _fx_jackpot(amount: int) -> void:
-	if fx_layer == null or not is_instance_valid(fx_layer) or not is_inside_tree():
-		return
-	Audio.play_pitched("achieve", 1.06, 0.5)
-	var layer := Control.new()
-	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fx_layer.add_child(layer)
-	var glow := JackpotGlow.new()
-	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	glow.u = u
-	layer.add_child(glow)
-	var lbl := W.label(tr("잭팟!") + "  +" + T.money(amount), int(round(34.0 * u)), T.GOLD, "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
-	lbl.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.0, 0.95))
-	lbl.add_theme_constant_override("outline_size", int(round(6.0 * u)))
-	layer.add_child(lbl)
-	lbl.size = lbl.get_combined_minimum_size()
-	var anchor := Vector2(size.x * 0.5, size.y * 0.42)
-	if me_chip != null and is_instance_valid(me_chip) and landscape:
-		var mr: Rect2 = me_chip.get_global_rect()
-		anchor = Vector2(mr.position.x + mr.size.x * 0.5 + 220.0 * u, mr.position.y - 150.0 * u) - fx_layer.global_position
-	lbl.position = anchor - lbl.size * 0.5
-	lbl.pivot_offset = lbl.size * 0.5
-	var tw := create_tween().set_parallel(true)
-	if not Settings.reduce_motion:
-		lbl.scale = Vector2(1.8, 1.8)
-		lbl.modulate.a = 0.0
-		tw.tween_property(lbl, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_property(lbl, "modulate:a", 1.0, 0.1)
-		glow.k = 1.0
-		tw.tween_property(glow, "k", 0.0, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	else:
-		glow.visible = false
-	tw.chain().tween_interval(0.7)
-	tw.chain().tween_property(lbl, "modulate:a", 0.0, 0.25)
-	tw.chain().tween_callback(layer.queue_free)
-
-
-class JackpotGlow extends Control:
-	const T = preload("res://ui/tokens.gd")
-	var u := 1.0
-	var k := 0.0:
-		set(v):
-			k = v
-			queue_redraw()
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:
-		if k <= 0.001:
-			return
-		var w := size.x
-		var h := size.y
-		for i in range(6):
-			var d := float(i) * 9.0 * u
-			draw_rect(Rect2(d, d, w - 2.0 * d, h - 2.0 * d), Color(T.GOLD, 0.30 * k * (1.0 - float(i) / 6.0)), false, 10.0 * u)
 
 
 ## The meter is on screen next to my money (landscape) and the chips can fly to it.
@@ -1169,11 +1123,11 @@ func _ev_momentum(ev: Dictionary) -> void:
 		"FAIL":
 			note = (tr("%s · 기세 %d") % [kind, lv - was]) if was > 0 else ""
 	if combo_meter != null and is_instance_valid(combo_meter):
-		combo_meter.set_momentum(lv, RelicManager.momentum_pay(state, human_id, lv), note, why, skip)
-	if not _chain.is_empty() and lv > 0:
-		_chain.append(tr("기세 %d") % lv)
-	if _chain.size() >= 3:                 # cause -> relic -> relic or momentum: worth reading as one sentence
-		_fx_chain(_chain)
+		combo_meter.set_momentum(lv, RelicManager.momentum_pay(shown_state(), human_id, lv), note, why, skip)
+	_place_slips(true)
+	if not _chain.is_empty() and lv > was and not skip:
+		_lay_slip(null, tr("기세 %d") % lv, tr("챙기면 %s") % T.money_compact(RelicManager.momentum_pay(shown_state(), human_id, lv)) if lv >= 2 else "", "lay")
+	_sweep_slips(0.55)
 	_chain.clear()
 	if was != lv and not skip:
 		await _wait(0.35)
@@ -1184,14 +1138,24 @@ const CHAIN_CAUSE := {"RAID_SEIZURE_BONUS": "단속 성공", "SOLO_VENUE_BONUS":
 	"BRIBE_COLLECTED": "단속 허탕", "TRUCK_GETAWAY": "단속에 걸림", "LEADER_BOUNTY": "1위를 꺾음", "VENDETTA_BOUNTY": "복수 성공", "STACK_GAINED": "결투 승리",
 	"TIE_SETTLEMENT": "결투 동점"}
 
-func _chain_relic(ev: Dictionary) -> void:
+## How a relic's slip arrives: what it does, not how rare it is.
+const RELIC_GESTURE := {"DUEL": "slam", "SYNERGY": "slam", "ECONOMY": "slide", "INFO": "lay"}
+
+## Lays my relic's slip (and the cause before the first one). Returns how long the table should wait: each further link is quicker.
+func _chain_relic(ev: Dictionary) -> float:
 	var det := str(ev.get("detail", ""))
 	if not _is_me(str(ev.get("playerId", ""))) or _between_rounds or not CHAIN_CAUSE.has(det):
-		return
+		return 0.0
 	if _chain.is_empty():
 		_chain.append(tr(str(CHAIN_CAUSE[det])))
+		_lay_slip(null, str(_chain[0]), "", "lay")
 	var rid := str(ev.get("relicId", ""))
 	var amt := int(ev.get("amount", 0))
-	_chain.append("%s +%d" % [_relic_source_name(rid, human_id), amt] if det == "STACK_GAINED" else "%s +%s" % [_relic_source_name(rid, human_id), T.money(amt)])
-	if _chain.size() >= 3:
-		_fx_chain(_chain)
+	var nm := _relic_source_name(rid, human_id)
+	_chain.append("%s +%d" % [nm, amt] if det == "STACK_GAINED" else "%s +%s" % [nm, T.money(amt)])
+	var kind := str(RelicManager.get_definition(rid).get("type", "SYNERGY")).to_upper()
+	if rid in ["corrupt_chief", "dirty_cop"]:
+		kind = "SYNERGY"                    # police muscle: a fist on the table, whatever shelf it is sold on
+	var from: Vector2 = relic_tray.get_global_rect().get_center() if (relic_tray != null and is_instance_valid(relic_tray) and relic_tray.is_visible_in_tree()) else Vector2.INF
+	_lay_slip(T.relic_icon(rid), nm, ("+%d" % amt) if det == "STACK_GAINED" else "+" + T.money(amt), str(RELIC_GESTURE.get(kind, "slide")), from)
+	return maxf(0.14, 0.36 * pow(0.82, float(_chain.size() - 2)))

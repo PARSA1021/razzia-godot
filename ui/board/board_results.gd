@@ -574,6 +574,7 @@ func _open_black_market(_ev: Dictionary) -> void:
 		return
 	var BlackMarketPanel = preload("res://ui/board/black_market_panel.gd")
 	var shop = BlackMarketPanel.new()
+	var m_before: int = RelicManager.get_player_money(state, human_id) if human_id != "" else 0
 	modal_layer.add_child(shop)
 	shop.setup(state, human_id, u, landscape)
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -582,7 +583,10 @@ func _open_black_market(_ev: Dictionary) -> void:
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shop.queue_free()
 	if human_id != "":
-		_set_player_money(human_id, RelicManager.get_player_money(state, human_id), 0.0)
+		# v45: only what I did in the market. The live purse already holds next round's opening income (Golden Scale, Swiss
+		# account, a headline tax), and those events are still to come: copying it here showed that money twice.
+		_set_player_money(human_id, int(disp["money"].get(human_id, 0)) + RelicManager.get_player_money(state, human_id) - m_before, 0.0)
+		_shown_take_mine()
 		var v_now := Eng.get_public_view(state, human_id)
 		if v_now.has("hand") and v_now["hand"] is Array:
 			_set_hand(v_now["hand"], false)

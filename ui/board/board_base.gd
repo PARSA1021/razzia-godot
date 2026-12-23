@@ -398,6 +398,82 @@ func _rounds_total_from(round_n: int, deck_after_deal: int) -> int:
 	return round_n + int(ceil(float(maxi(0, deck_after_deal)) / float(per)))
 
 
+## v45: what the TABLE has shown so far. The engine is always ahead of the replay (it has already dealt the next round while this
+## one is still being turned over), so a HUD that reads the live state tells the ending early: rivals' new relics and momentum,
+## next round's headline, a feud nobody has seen yet. While events are replayed the HUD reads this copy, moved forward by the
+## events themselves (_shown_event); the rest of the time it is simply the live state.
+const SHOWN_KEYS := ["relics", "momentum", "vendettas", "bloodPactStacks", "activeHeadline", "boss", "act"]
+var _replaying := false
+var _shown := {}
+
+
+func _shown_dict(key: String) -> Dictionary:
+	var v = shown_state().get(key, null)
+	return v if v is Dictionary else {}
+
+
+func shown_state() -> Dictionary:
+	return _shown if (_replaying and not _shown.is_empty()) else state
+
+
+## Taken right before my answer goes to the engine: the table as I saw it when I decided.
+func _hold_shown() -> void:
+	_shown = state.duplicate(false)
+	for k in SHOWN_KEYS:
+		if _shown.has(k) and (_shown[k] is Dictionary or _shown[k] is Array):
+			_shown[k] = _shown[k].duplicate(true)
+	_shown["events"] = (state.get("events", []) as Array).slice(0)
+
+
+## One replayed event moves the shown table forward.
+func _shown_event(ev: Dictionary) -> void:
+	if _shown.is_empty():
+		return
+	(_shown["events"] as Array).append(ev)
+	var pid := str(ev.get("playerId", ""))
+	match str(ev["type"]):
+		"ROUND_STARTED":
+			for k in ["boss", "act", "bloodPactStacks", "vendettas"]:       # the round everybody is about to see
+				if state.has(k):
+					_shown[k] = state[k].duplicate(true) if (state[k] is Dictionary or state[k] is Array) else state[k]
+			_shown["activeHeadline"] = null
+		"HEADLINE_ANNOUNCED":
+			var hl = state.get("activeHeadline", null)
+			if hl is Dictionary:
+				_shown["activeHeadline"] = (hl as Dictionary).duplicate(true)
+		"RELIC_PURCHASED", "RELIC_SOLD":
+			if not _is_me(pid) and _shown.get("relics", null) is Dictionary:         # mine: taken from the market at once
+				var own: Array = _shown["relics"].get(pid, []) if _shown["relics"].get(pid, null) is Array else []
+				own.erase(str(ev.get("relicId", "")))
+				if str(ev["type"]) == "RELIC_PURCHASED":
+					own.append(str(ev.get("relicId", "")))
+				_shown["relics"][pid] = own
+		"MOMENTUM_CHANGED":
+			if RelicManager.momentum_on(_shown):
+				_shown["momentum"]["lv"][pid] = int(ev.get("level", 0))
+		"MOMENTUM_BANKED":
+			if RelicManager.momentum_on(_shown):
+				_shown["momentum"]["lv"][pid] = 0
+		"VENDETTA_SET":
+			if not (_shown.get("vendettas", null) is Dictionary):
+				_shown["vendettas"] = {}
+			_shown["vendettas"][str(ev.get("victimId", ""))] = {"target": str(ev.get("targetId", "")), "ttl": 2}
+		"RELIC_TRIGGERED":
+			if str(ev.get("detail", "")) == "VENDETTA_BOUNTY" and _shown.get("vendettas", null) is Dictionary:
+				_shown["vendettas"].erase(pid)
+
+
+## The market is played on the live table: what I bought, sold and cashed in there is mine from that moment.
+func _shown_take_mine() -> void:
+	if _shown.is_empty() or human_id == "":
+		return
+	for k in ["relics"]:
+		if state.get(k, null) is Dictionary and _shown.get(k, null) is Dictionary and state[k].has(human_id):
+			_shown[k][human_id] = state[k][human_id].duplicate(true)
+	if RelicManager.momentum_on(state) and RelicManager.momentum_on(_shown):
+		_shown["momentum"]["lv"][human_id] = RelicManager.momentum_level(state, human_id)
+
+
 ## v44: the meter shows my momentum as the engine holds it now (sitting down, resuming, leaving the market).
 func _sync_momentum() -> void:
 	if combo_meter == null or not is_instance_valid(combo_meter):
@@ -411,6 +487,7 @@ const MOMENTUM_KIND := {"SOLO": "독차지", "DEAL": "합의", "DUEL": "결투 �
 
 
 func _update_hud() -> void:
+	var vs := shown_state()
 	var rnd := int(disp["round"])
 	var tot := maxi(_total_rounds, rnd)
 	stat_round.value = ("%d / %d" % [rnd, tot]) if _total_rounds > 0 else "%d" % rnd
@@ -432,17 +509,17 @@ func _update_hud() -> void:
 	stat_round.short_title = tr("최종") if is_final else (tr("%d 남음") % (left + 1) if (_total_rounds > 0 and left + 1 <= 3) else "")
 	stat_round.accent = is_final or (_total_rounds > 0 and left + 1 <= 3)
 	final_badge.visible = false
-	var my_v_target: String = RelicManager.get_vendetta_target(state, human_id) if RelicManager.is_relic_mode(state) else ""
-	var run_boss_id: String = RelicManager.boss_id(state) if RelicManager.is_relic_mode(state) else ""
+	var my_v_target: String = RelicManager.get_vendetta_target(vs, human_id) if RelicManager.is_relic_mode(state) else ""
+	var run_boss_id: String = RelicManager.boss_id(vs) if RelicManager.is_relic_mode(state) else ""
 	for pid in chips:
 		var c = chips[pid]
 		c.dealer = pid == disp["croupier"]
 		c.is_ready = bool(disp["ready"].get(pid, false))
 		c.is_boss = (run_boss_id != "" and pid == run_boss_id)
 		if RelicManager.is_relic_mode(state):
-			var their_target: String = RelicManager.get_vendetta_target(state, pid)
+			var their_target: String = RelicManager.get_vendetta_target(vs, pid)
 			c.vendetta = (pid != human_id) and (their_target == human_id or my_v_target == pid)
-			var raw_rels: Array = state.get("relics", {}).get(pid, []) if (state.get("relics", null) is Dictionary and state["relics"].get(pid, null) is Array) else []
+			var raw_rels: Array = vs.get("relics", {}).get(pid, []) if (vs.get("relics", null) is Dictionary and vs["relics"].get(pid, null) is Array) else []
 			c.relic_ids = raw_rels
 			if pid != human_id:
 				var tip_lines: Array = []
@@ -451,10 +528,10 @@ func _update_hud() -> void:
 				tip_lines.append(("%s · %s" % [c.player_name, plbl]) if plbl != "" else c.player_name)
 				if tell != "":
 					tip_lines.append("%s: %s" % [tr("성향"), tell])
-				var heat_n := RelicManager.momentum_level(state, pid)
+				var heat_n := RelicManager.momentum_level(vs, pid)
 				c.heat = heat_n
 				if heat_n > 0:
-					tip_lines.append(tr("기세 %d") % heat_n + (" · " + tr("챙기면 %s") % T.money(RelicManager.momentum_pay(state, pid)) if RelicManager.momentum_pay(state, pid) > 0 else ""))
+					tip_lines.append(tr("기세 %d") % heat_n + (" · " + tr("챙기면 %s") % T.money(RelicManager.momentum_pay(vs, pid)) if RelicManager.momentum_pay(vs, pid) > 0 else ""))
 				if not raw_rels.is_empty():
 					var rnames: Array = []
 					for rid_v in raw_rels:
@@ -465,7 +542,7 @@ func _update_hud() -> void:
 			c.vendetta = false
 			c.relic_ids = []
 	if me_chip != null and is_instance_valid(me_chip):
-		var mine: Array = state.get("relics", {}).get(human_id, []) if (RelicManager.is_relic_mode(state) and state.get("relics", null) is Dictionary and state["relics"].get(human_id, null) is Array) else []
+		var mine: Array = vs.get("relics", {}).get(human_id, []) if (RelicManager.is_relic_mode(state) and vs.get("relics", null) is Dictionary and vs["relics"].get(human_id, null) is Array) else []
 		me_chip.relic_ids = mine
 		me_chip.tooltip_text = (tr("내 유물 보기") + " · " + str(mine.size())) if not mine.is_empty() else ""
 	_update_relic_tray()
@@ -502,6 +579,7 @@ func _close_relic_popup() -> void:
 
 
 func _update_relic_tray() -> void:
+	var vs := shown_state()
 	if relic_tray == null or not is_instance_valid(relic_tray):
 		return
 	_close_relic_popup()
@@ -510,10 +588,10 @@ func _update_relic_tray() -> void:
 	if not RelicManager.is_relic_mode(state):
 		relic_tray.visible = false
 		return
-	var relics: Array = RelicManager.get_player_relics(state, human_id)
-	var hl = state.get("activeHeadline", null)
+	var relics: Array = RelicManager.get_player_relics(vs, human_id)
+	var hl = vs.get("activeHeadline", null)
 	var has_hl: bool = hl is Dictionary and not hl.is_empty()
-	var has_boss: bool = RelicManager.has_boss(state)
+	var has_boss: bool = RelicManager.has_boss(vs)
 	var was_vis := relic_tray.visible
 	if relics.is_empty() and not has_hl and not has_boss:
 		relic_tray.visible = false
@@ -527,9 +605,9 @@ func _update_relic_tray() -> void:
 	# Build priority-sorted status chips: 0=Boss, 1=This Round Event, 2=Triggered Relics, 3=Other Relics
 	var specs: Array = []
 	if has_boss:
-		var act_n: int = clampi(int(state.get("act", RelicManager.act_for(state))), 1, 3)
+		var act_n: int = clampi(int(vs.get("act", RelicManager.act_for(vs))), 1, 3)
 		var asc_n: int = int(state.get("ascension", 0))
-		var b_info: Dictionary = state["boss"]
+		var b_info: Dictionary = vs["boss"]
 		var b_name: String = str(b_info.get("name", ""))
 		var trick_k: String = str(b_info.get("trick", "SHAKEDOWN"))
 		var t_def: Dictionary = RelicManager.BOSS_TRICKS.get(trick_k, {})
@@ -564,7 +642,7 @@ func _update_relic_tray() -> void:
 		var rid: String = str(r.get("id", ""))
 		var r_name: String = RelicManager.display_name(rid)
 		var r_desc: String = tr(str(r.get("desc_en" if Settings.language == "en" else "desc", "")))
-		var stats: Dictionary = RelicManager.get_relic_stats(state, human_id, rid)
+		var stats: Dictionary = RelicManager.get_relic_stats(vs, human_id, rid)
 		var trig_cnt: int = int(stats.get("triggers", 0))
 		var earned_amt: int = int(stats.get("amount", 0))
 		var stat_suffix := ""
@@ -580,7 +658,7 @@ func _update_relic_tray() -> void:
 			"border": T.GOLD if triggered_now else T.FRAME_MUTED,
 			"fg": T.GOLD if triggered_now else T.TEXT,
 			"on_click": func():
-				var s_now: Dictionary = RelicManager.get_relic_stats(state, human_id, rid)
+				var s_now: Dictionary = RelicManager.get_relic_stats(vs, human_id, rid)
 				var extra_txt := ""
 				if int(s_now.get("amount", 0)) >= 1000:
 					extra_txt = " · +" + T.money(int(s_now["amount"]))

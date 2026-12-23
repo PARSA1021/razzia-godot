@@ -367,3 +367,9 @@ T.update({
     "콤보는 보여주는 기록이에요. 돈 계산은 바뀌지 않아요. 신디케이트 런에서는 콤보 대신 기세를 쌓아요 (암시장 장).": "The combo is a record, not a bonus: money is unchanged. A Syndicate Run has Momentum instead (see the Black Market chapter).",
     "가진 유물은 게임이 끝나면 값의 50%로 정산돼요. 한도: 결투 보너스 합계 +3, 이자·배당·추격금 합계 라운드당 $5,000.": "Relics pay back 50% of their price at the end. Limits: duel bonuses +3 in all; interest, dividend and catch-up cash $5,000 a round in all.",
 })
+
+T.update({
+    "동점 시 %s 승리 · 매수한 판사": "Tie goes to %s · Bribed Judge", "%s, %d 이상이면 승리": "%s wins on %d or higher",
+    "주사위와 상관없이 %s 승리": "%s wins whatever the die says", "주사위 %d→%d %s": "Die %d→%d %s", "최대 +%d": "max +%d",
+    "%d위 → %d위": "#%d → #%d", "오늘 밤 가장 큰 수입": "Your biggest take tonight", "내 추가": "My extra",
+})

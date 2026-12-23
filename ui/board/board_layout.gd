@@ -225,7 +225,7 @@ func on_quality_changed(preset: String) -> void:
 func _default_felt_state() -> String:
 	if bool(disp.get("final", false)):
 		return "final"
-	var ahl = state.get("activeHeadline", null)
+	var ahl = shown_state().get("activeHeadline", null)
 	if ahl is Dictionary:
 		var hid: String = str(ahl.get("id", ""))
 		if hid == "BLACKOUT_REVERSE":
@@ -308,11 +308,11 @@ func _relayout() -> void:
 	for pl in state.get("players", []):
 		if not pl.get("isHuman", false) and pl.get("personality") != null:
 			nego.personalities[pl["id"]] = pl["personality"]
-	nego.state_relics = state.get("relics", {}) if (state.get("relics", null) is Dictionary) else {}
-	var active_hl = state.get("activeHeadline", null)
+	nego.state_relics = _shown_dict("relics")
+	var active_hl = shown_state().get("activeHeadline", null)
 	nego.state_headline_id = str(active_hl.get("id", "")) if (active_hl is Dictionary) else ""
-	nego.state_blood_pact = state.get("bloodPactStacks", {}) if (state.get("bloodPactStacks", null) is Dictionary) else {}
-	nego.state_boss = state.get("boss", {}) if (state.get("boss", null) is Dictionary) else {}
+	nego.state_blood_pact = _shown_dict("bloodPactStacks")
+	nego.state_boss = _shown_dict("boss")
 	nego.setup(names, human_id, u, minf(W_ - 2.0 * m, (560.0 if landscape else 720.0) * u))
 	nego.dock_limit_y = _grid_bottom + 8.0 * u
 	nego.landscape = landscape
@@ -645,11 +645,11 @@ func _apply_effective_symbol(cv: Control) -> void:
 	if not ("eff_symbol" in cv) or not (cv.card is Dictionary) or cv.card.is_empty() or not RelicManager.is_relic_mode(state):
 		return
 	var printed := int(cv.card.get("dieSymbol", 0))
-	var eff := RelicManager.effective_play_symbol(state, human_id, str(cv.card.get("type", "")), printed)
+	var eff := RelicManager.effective_play_symbol(shown_state(), human_id, str(cv.card.get("type", "")), printed)
 	if eff == printed:
 		cv.eff_symbol = 0
 		return
-	var blackout := RelicManager.active_headline_id(state) == "BLACKOUT_REVERSE"
+	var blackout := RelicManager.active_headline_id(shown_state()) == "BLACKOUT_REVERSE"
 	cv.eff_reason = tr("정전") if blackout else RelicManager.display_name("corrupt_chief")
 	cv.eff_symbol = eff
 

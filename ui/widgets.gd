@@ -615,11 +615,11 @@ class PlayerChip extends Control:
 		var ico_sz := clampf(h * (0.30 if is_me else 0.27), 11.0, 18.0 if is_me else 15.0)
 		var extra_n := maxi(0, relic_ids.size() - rel_cap)
 		# v44: with four or five relics the icons sat on top of the money: show as many as leave the figure readable, "+N" for the rest
-		var m_need := T.font("money", 800).get_string_size(T.money(money), HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(9, int(h * 0.24))).x + 6.0
-		while rel_n > 1 and float(rel_n) * (ico_sz + 3.0) + (24.0 if extra_n > 0 else 0.0) + m_need > content_w:
+		var m_need := T.font("money", 800).get_string_size(T.money(money), HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(9, int(h * (0.30 if is_me else 0.26)))).x + 10.0
+		while rel_n > 0 and float(rel_n) * (ico_sz + 3.0) + (24.0 if extra_n > 0 else 0.0) + m_need > content_w:
 			rel_n -= 1
 			extra_n += 1
-		var rel_w := (float(rel_n) * (ico_sz + 3.0) + (24.0 if extra_n > 0 else 0.0)) if rel_n > 0 else 0.0
+		var rel_w := (float(rel_n) * (ico_sz + 3.0) + (24.0 if extra_n > 0 else 0.0)) if (rel_n > 0 or extra_n > 0) else 0.0
 		var money_w := maxf(46.0, content_w - (rel_w + 4.0 if rel_w > 0.0 else 0.0))
 		var disp_m := int(round(shown / 1000.0)) * 1000 if (money % 1000 == 0 and absf(shown - float(money)) > 1.0) else int(round(shown))
 		var mstr := T.money(disp_m)
@@ -629,7 +629,7 @@ class PlayerChip extends Control:
 			mfs -= 1
 		T.note_text(self, mfs, mstr)
 		draw_string(mf, Vector2(x0, h * 0.84), mstr, HORIZONTAL_ALIGNMENT_LEFT, money_w, mfs, T.GOLD)
-		if rel_n > 0:
+		if rel_n > 0 or extra_n > 0:
 			var rx := content_end - rel_w
 			var ry := h * 0.84 - ico_sz * 0.84
 			for ri in range(rel_n):

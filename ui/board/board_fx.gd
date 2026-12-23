@@ -7,7 +7,10 @@ extends "res://ui/board/board_scenes.gd"
 func _ev_money_placed(ev: Dictionary) -> void:
 	var id: String = ev["barId"]
 	var amount := int(ev["value"])
-	disp["deck"] = int(disp["deck"]) - 1
+	if not (str(ev.get("cardId", "")).begins_with("HEADLINE_") or str(ev.get("cardId", "")).begins_with("BOSS_")):
+		disp["deck"] = maxi(0, int(disp["deck"]) - 1)          # v45: headline cash and the boss's stash are not money cards (the deck read "-8")
+	if str(ev.get("cardId", "")).begins_with("HEADLINE_TAX_"):
+		set("_headline_tax", amount)
 	var before := int(disp["bar_money"][id])
 	if not ev["extra"]:
 		# the regular cards: one per venue, face down from the deck. Each venue shows how much it just got.
@@ -114,7 +117,7 @@ func _show_held_extra(amount: int) -> void:
 	_drop_held_extra()
 	var cv := MoneyCard.new()
 	cv.amount = amount
-	cv.caption = "내 추가 머니카드"
+	cv.caption = "내 추가"
 	fx_layer.add_child(cv)
 	var csz := Vector2(92.0, 122.0) * u
 	cv.size = csz
@@ -201,7 +204,7 @@ func _ev_razzia(ev: Dictionary) -> void:
 	bar_views[id].z_index = 41            # the raided venue stays lit above the wash
 	_set_felt("razzia")
 	_now_live(func(): return tr("단속 · %s — 도박꾼은 쫓겨나요") % T.bar_name(id))
-	_coach("razzia", "단속", "경찰 카드가 나오면 그 술집 도박꾼은 모두 쫓겨나고, 경찰 카드를 낸 사람들이 돈을 나눠 가져요. 도박꾼이 없으면 단속은 허탕이고 돈은 술집에 남아요.", true)
+	_coach("razzia", "단속", "경찰 카드가 나오면 그 술집 도박꾼은 모두 쫓겨나고, 경찰 카드를 낸 사람들이 돈을 나눠 가져요. 도박꾼이 없으면 단속은 허탕이고 돈은 술집에 남아요.")
 	await _fx_razzia(ev)
 	for pid in ev["shutOut"]:
 		if _is_me(pid):
@@ -400,57 +403,98 @@ func _fx_boss_counter(winner_id: String, bar_id: String, boss_name: String, boun
 		call("_spawn_chip_cascade", from_pos, to_pos, 11)
 
 
-## v44: one ribbon that says what set off what, in firing order (the old "COMBO xN" badge was drawn by nobody). It grows in place
-## while the chain goes on and leaves 1.6 s after the last link. Reduced motion: it appears and goes, nothing moves.
-var _chain_box: PanelContainer = null
-var _chain_tw: Tween = null
+## v45: the slips of paper on the felt (ui/fx/felt_tickets.gd) that say what set off what. They use the empty centre of the table;
+## while the negotiation frame is up they keep to the free lane on its left.
+const FeltTickets = preload("res://ui/fx/felt_tickets.gd")
+const CashCount = preload("res://ui/fx/cash_count.gd")
+var _tickets: Control = null
 
-func _fx_chain(items: Array) -> void:
+
+func _felt_band(h: float = 0.0) -> Rect2:
+	var r: Rect2 = _table_rect if _table_rect.size.x >= 200.0 else Rect2(12.0 * u, _grid_bottom + 8.0 * u, size.x - 24.0 * u, 84.0 * u)
+	if nego != null and is_instance_valid(nego) and nego.visible and landscape:
+		var right: float = nego.get_global_rect().position.x - global_position.x - 10.0 * u
+		if right > r.position.x and right < r.end.x:
+			var left := _land_x0
+			r = Rect2(left, r.position.y, maxf(180.0 * u, right - left), r.size.y)
+	if landscape and pile != null and pile.visible and r.end.x > pile.position.x - 8.0 * u and r.position.x < pile.position.x:
+		r.size.x = pile.position.x - 8.0 * u - r.position.x              # never over the deck
+	return r if h <= 0.0 else Rect2(r.position.x, r.position.y + (r.size.y - h) * 0.5, r.size.x, h)
+
+
+func _my_seat() -> Vector2:
+	if me_chip != null and is_instance_valid(me_chip) and me_chip.is_visible_in_tree():
+		return me_chip.get_global_rect().get_center()
+	return global_position + Vector2(size.x * 0.5, size.y - 40.0 * u)
+
+
+func _lay_slip(icon: Texture2D, title: String, value: String, gesture: String, from: Vector2 = Vector2.INF) -> void:
 	if skip or fx_layer == null or not is_instance_valid(fx_layer) or not is_inside_tree():
 		return
-	var fresh := _chain_box == null or not is_instance_valid(_chain_box)
-	if fresh:
-		_chain_box = PanelContainer.new()
-		_chain_box.name = "ChainRibbon"
-		_chain_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_chain_box.z_index = 26
-		_chain_box.add_theme_stylebox_override("panel", W.sb(Color(T.WALNUT_DEEP, 0.96), T.GOLD, 2, 10, Vector4(14, 6, 14, 6)))
-		fx_layer.add_child(_chain_box)
-	for c in _chain_box.get_children():
-		_chain_box.remove_child(c)
-		c.queue_free()
-	var row := HFlowContainer.new()
-	row.alignment = FlowContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("h_separation", int(round(8.0 * u)))
-	_chain_box.add_child(row)
-	var px := int(round(maxf(T.MIN_SCREEN_PX, 15.0 * u)))
-	var need := 0.0
-	for i in range(items.size()):
-		if i > 0:
-			var ar := W.label("→", px, T.BRASS, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
-			row.add_child(ar)
-			need += ar.get_combined_minimum_size().x + 8.0 * u
-		var l := W.label(str(items[i]), px, T.IVORY if i == 0 else T.GOLD, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
-		row.add_child(l)
-		need += l.get_combined_minimum_size().x + 8.0 * u
-	var w := minf(need + 34.0 * u, size.x - 24.0 * u)
-	_chain_box.custom_minimum_size = Vector2(w, 0)
-	_chain_box.size = Vector2(w, 0)
-	var y := 84.0 * u
-	if relic_tray != null and is_instance_valid(relic_tray) and relic_tray.is_visible_in_tree():
-		y = relic_tray.get_global_rect().end.y - fx_layer.global_position.y + 8.0 * u
-	_chain_box.position = Vector2((size.x - w) * 0.5, y)
-	if _chain_tw != null and _chain_tw.is_valid():
-		_chain_tw.kill()
-	_chain_box.modulate.a = 1.0
-	_chain_tw = create_tween()
-	if not Settings.reduce_motion:
-		_chain_box.pivot_offset = Vector2(w * 0.5, 16.0 * u)
-		_chain_box.scale = Vector2(0.8, 0.8) if fresh else Vector2(1.06, 1.06)
-		_chain_tw.tween_property(_chain_box, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_chain_tw.tween_interval(1.6)
-	_chain_tw.tween_property(_chain_box, "modulate:a", 0.0, 0.25)
-	_chain_tw.tween_callback(_chain_box.queue_free)
+	if _tickets == null or not is_instance_valid(_tickets):
+		_tickets = FeltTickets.new()
+		_tickets.u = u
+		_tickets.z_index = 26
+		fx_layer.add_child(_tickets)
+	_place_slips(true)
+	_tickets.add_slip(icon, title, value, gesture, from, Settings.reduce_motion)
+
+
+func _place_slips(on: bool) -> void:
+	if _tickets == null or not is_instance_valid(_tickets):
+		return
+	_tickets.visible = on
+	var band := _felt_band()
+	_tickets.position = band.position + global_position - fx_layer.global_position
+	_tickets.size = band.size
+	_tickets.rearrange()
+
+
+func _sweep_slips(hold: float = 0.0) -> void:
+	if _tickets != null and is_instance_valid(_tickets):
+		_tickets.sweep(_my_seat(), skip or Settings.reduce_motion, 0.0 if skip else hold)
+	_tickets = null
+
+
+## A take of BIG_TAKE or more that no panel has already counted out: bundles on the felt. Returns how long to let it be read.
+const BIG_TAKE := 45000
+
+func _fx_big_take(amount: int, bar_id: String, rank_before: int, counted: bool, seq: int) -> float:
+	if skip or amount < BIG_TAKE or fx_layer == null or not is_inside_tree() or (nego != null and nego.visible):
+		return 0.0
+	_sweep_slips()
+	var earlier := 0
+	for e in shown_state().get("events", []):
+		if e["type"] == "MONEY_AWARDED" and _is_me(e["playerId"]) and str(e.get("barId", "")) != "" and int(e.get("seq", 0)) < int(seq):
+			earlier = maxi(earlier, int(e["amount"]))
+	var best := earlier > 0 and amount > earlier
+	var now_rank := _my_shown_rank()
+	var note := ""
+	if rank_before > now_rank and now_rank > 0:
+		note = tr("%d위 → %d위") % [rank_before, now_rank]
+	elif best:
+		note = tr("오늘 밤 가장 큰 수입")
+	var c := CashCount.new()
+	c.u = u
+	c.z_index = 27
+	var band := _felt_band()
+	fx_layer.add_child(c)
+	c.position = band.position + global_position - fx_layer.global_position
+	c.size = band.size
+	var from: Vector2 = bar_views[bar_id].global_pot() if bar_views.has(bar_id) else _my_seat()
+	c.play(amount, note, from, _my_seat(), counted, Settings.reduce_motion)
+	return CashCount.length(amount, counted)
+
+
+## My place by the money on the table right now (what the player can see, not the engine's next step).
+func _my_shown_rank() -> int:
+	if human_id == "" or not disp["money"].has(human_id):
+		return 0
+	var r := 1
+	for pid in disp["money"]:
+		if pid != human_id and int(disp["money"][pid]) > int(disp["money"][human_id]):
+			r += 1
+	return r
 
 
 class BossCounterStamp extends Control:
