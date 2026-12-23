@@ -366,6 +366,8 @@ static func create_game(config: Dictionary = {}) -> Dictionary:
 		RelicManager.init_game_relics(s, config["relics"], str(human_id) if human_id != null else "P1")
 		if not bool(config.get("noBoss", false)):          # v15: a first Syndicate Run meets the boss later (ui/records.gd)
 			RelicManager.init_boss(s, int(config.get("ascension", 0)))
+		if bool(config.get("momentum", false)):          # v44 (optional, kept in the state): docs/MOMENTUM_V44.md
+			RelicManager.init_momentum(s)
 	s["phase"] = "ROUND_START"
 	_advance(s)
 	return s
@@ -574,6 +576,10 @@ static func _resolve_bar(s: Dictionary, bar: Dictionary, cards: Array) -> String
 				var fee := mini(int(s["config"].get("houseFee", HOUSE_RAID_FEE)), int(bar["money"]))
 				if fee > 0:
 					award_money(s, c["playerId"], fee, bar["id"])
+					if RelicManager.is_relic_mode(s):
+						if not (s.get("raidFees", null) is Dictionary):
+							s["raidFees"] = {}
+						s["raidFees"][str(c["playerId"])] = fee
 		RelicManager.handle_failed_raid(s, bar, _ids(rs))
 		return "CONTINUE"
 	if zs.size() == 1 and rs.is_empty():    # RULE-011
@@ -806,7 +812,7 @@ static func _resolve_negotiation(s: Dictionary) -> void:
 		for pid in neg["claimantIds"]:
 			award_money(s, pid, int(neg["proposal"][pid]), bar["id"])
 		if RelicManager.is_relic_mode(s):
-			RelicManager.handle_deal_outcome(s, neg["claimantIds"], bar["id"])
+			RelicManager.handle_deal_outcome(s, neg["claimantIds"], bar["id"], neg["proposal"])
 	elif neg["claimantIds"].size() == 2:
 		outcome = "DUEL"
 		var w2 := _run_duel(s, proposer, rejecters[0], rejecters[0], bar["id"])
@@ -1087,6 +1093,8 @@ static func get_public_view(s: Dictionary, pid: String) -> Dictionary:
 			view["vendettas"] = Util.clone(s["vendettas"])
 		if s.get("bloodPactStacks", null) is Dictionary:
 			view["bloodPactStacks"] = Util.clone(s["bloodPactStacks"])
+		if RelicManager.momentum_on(s):
+			view["momentum"] = {"lv": Util.clone(s["momentum"]["lv"]), "last": Util.clone(s["momentum"]["last"])}
 		if s.get("boss", null) is Dictionary:
 			view["boss"] = Util.clone(s["boss"])
 		view["act"] = int(s.get("act", 1))

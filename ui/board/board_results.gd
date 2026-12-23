@@ -370,8 +370,9 @@ func _round_hero(ev: Dictionary, my_after: int, r_before: int, r_after: int, sc:
 	sub.add_theme_constant_override("separation", int(round(12.0 * sc)))
 	sub.add_child(W.label(tr("내 돈 %s") % T.money(my_after), int(round(maxf(13.0, 14.0 * sc))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700))
 	if combo_meter != null and is_instance_valid(combo_meter) and int(combo_meter.combo) >= 1:
-		var cb := W.label("COMBO ×%d" % int(combo_meter.combo), int(round(maxf(13.0, 14.0 * sc))), combo_meter.tier_color(), "title", HORIZONTAL_ALIGNMENT_LEFT, 800)
-		cb.tooltip_text = tr("%d라운드 유지") % int(combo_meter.streak)
+		var cb := W.label(combo_meter.title(), int(round(maxf(13.0, 14.0 * sc))), combo_meter.tier_color(), "title", HORIZONTAL_ALIGNMENT_LEFT, 800)
+		if not combo_meter.momentum:
+			cb.tooltip_text = tr("%d라운드 유지") % int(combo_meter.streak)
 		sub.add_child(cb)
 	mid.add_child(sub)
 	# my place: a brass plaque, with the way it moved in a word and an arrow
@@ -585,6 +586,7 @@ func _open_black_market(_ev: Dictionary) -> void:
 		var v_now := Eng.get_public_view(state, human_id)
 		if v_now.has("hand") and v_now["hand"] is Array:
 			_set_hand(v_now["hand"], false)
+	_sync_momentum()
 	_update_hud()
 	_update_relic_tray()
 
@@ -613,7 +615,7 @@ func _ev_game_ended(ev: Dictionary) -> void:
 	new_achievements = []
 	var meta_res: Dictionary = {}
 	if autosave_enabled:
-		meta_res = Records.record_game(state, human_id, combo_meter.game_best if (combo_meter != null and is_instance_valid(combo_meter)) else 0)
+		meta_res = Records.record_game(state, human_id, combo_meter.game_best if (combo_meter != null and is_instance_valid(combo_meter) and not combo_meter.momentum) else 0)
 		new_achievements = meta_res.get("new", [])
 		# v16: one anonymous, device-only line for the play log (ui/playlog.gd)
 		preload("res://ui/playlog.gd").record(state, human_id, int((Time.get_ticks_msec() - _session_ms) / 1000), _resumed_session)
@@ -654,7 +656,7 @@ func _ev_game_ended(ev: Dictionary) -> void:
 	# the game's best combo, and a record line when it beats every earlier game (classic and relic runs alike)
 	var g_best: int = combo_meter.game_best if (combo_meter != null and is_instance_valid(combo_meter)) else 0
 	if g_best >= 2:
-		sub_txt += "  ·  " + (tr("최고 콤보 ×%d") % g_best)
+		sub_txt += "  ·  " + ((tr("최고 기세 %d") if combo_meter.momentum else tr("최고 콤보 ×%d")) % g_best)
 		if bool(meta_res.get("combo_record", false)):
 			sub_txt += " " + tr("신기록!")
 			Audio.play_pitched("achieve", 1.12, 0.0)

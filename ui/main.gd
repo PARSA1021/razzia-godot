@@ -122,6 +122,7 @@ func _new_game() -> Control:
 		var RelicManager = preload("res://engine/relic_manager.gd")
 		if RelicManager.is_relic_mode(g.state):
 			cfg["relics"] = []
+			cfg["momentum"] = true          # also after an older save that was finished with the old rules
 			cfg["ascension"] = int(g.state.get("ascension", 0))
 			cfg.merge(preload("res://ui/records.gd").relic_intro_flags(preload("res://ui/settings.gd").relic_all_rules or int(cfg["ascension"]) > 0), true)
 		_start_new(cfg))

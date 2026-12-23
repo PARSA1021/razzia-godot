@@ -61,6 +61,7 @@ var _quiet := 0.0            # seconds since the last hover / focus line
 
 
 func _ready() -> void:
+	preload("res://engine/relic_manager.gd").use_rule_text({})          # the collection always shows today's rules
 	Audio.cue("menu")
 	Audio.start_music()
 	Settings.load_settings()
@@ -925,6 +926,7 @@ func _config() -> Dictionary:
 	if game_mode == "RELIC":
 		cfg["relics"] = []
 		cfg["ascension"] = ascension
+		cfg["momentum"] = true          # v44: the Syndicate Run plays with 기세 (docs/MOMENTUM_V44.md)
 		cfg.merge(Rec.relic_intro_flags(Settings.relic_all_rules or ascension > 0), true)
 	return cfg
 
@@ -947,6 +949,7 @@ func _on_daily_start() -> void:
 		"slot": save_slot,
 		"relics": [],
 		"ascension": 0,
+		"momentum": true,
 		"houseRules": true,          # everyone plays the same night
 	}
 	if SaveStore.slot_info(save_slot)["exists"]:

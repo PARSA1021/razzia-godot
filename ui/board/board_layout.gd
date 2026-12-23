@@ -180,6 +180,7 @@ func _build_ui() -> void:
 	combo_meter.name = "ComboMeter"     # my round take: payouts and relic procs chain into a combo (ui/combo_meter.gd)
 	combo_meter.z_index = 50          # above the dim wash (40) and the negotiation / duel panel (45), under modals (60)
 	add_child(combo_meter)
+	_sync_momentum()
 	toast_label = W.label("", 18, Color("fff8e8"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
 	toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	toast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

@@ -36,6 +36,17 @@ const PROTECTION_MIN := 3000
 const PROTECTION_MAX := 12000
 const HOT_HAND_STEP := 2000
 const HOT_HAND_CAP := 8000
+## ---- v44 momentum (기세). On only when create_game got "momentum": true (kept in the state), so classic games, older saves and
+## every earlier test keep their rules to the letter. See docs/MOMENTUM_V44.md.
+const MOMENTUM_MAX := 5
+const MOMENTUM_PAY := [0, 0, 4000, 10000, 18000, 30000]     # cashing in at this level; 0 and 1 cannot be cashed
+const MOMENTUM_FAIL := 2                                     # a failed round takes this many levels
+const MOMENTUM_KINDS := ["SOLO", "DEAL", "DUEL", "RAID"]     # the four ways to succeed
+const MOMENTUM_HOT_HAND_MULT := 1.5
+const MOMENTUM_AI_BANK := {"CONSERVATIVE": 3, "OPPORTUNIST": 4, "AGGRESSIVE": 5}
+const TRUCK_RATE := 0.25                                     # Bootleg Truck (momentum rules): share of the pot it gets away with
+const TRUCK_CAP := 15000
+const IDLE_CAP := 5000                 # momentum rules, house limit: what relics pay for just sitting there (interest, dividend, catch-up), per round
 const CHIEF_RAID_PIPS := 1             # v12: Phantom Badge merged into Corrupt Chief
 const LEGENDARY_FROM_ROUND := 4        # Legendary relics reach the shelf from Act II
 const RARITY_WEIGHT := {"COMMON": 4, "UNCOMMON": 3, "RARE": 2, "LEGENDARY": 1}
@@ -76,7 +87,48 @@ const CONTRABAND_SERVICES := {
 const CONTRABAND_ORDER := ["forge_pip", "forge_raid"]          # v14: Back-Alley Swap retired (same job as the engraving)
 
 
-const RELICS := {
+## RELIC_DEFS holds the texts of the original rules. RELICS is what the game reads: use_rule_text() lays the momentum texts over it.
+static var RELICS: Dictionary = _with_momentum_text(true)
+
+
+static func _with_momentum_text(on: bool) -> Dictionary:
+	var out: Dictionary = RELIC_DEFS.duplicate(true)
+	if on:
+		for id in MOMENTUM_TEXT:
+			out[id].merge(MOMENTUM_TEXT[id], true)
+	return out
+
+
+## The board calls this for the game it shows (an older save keeps the old rules, so it must keep the old texts too).
+static func use_rule_text(s: Dictionary) -> void:
+	RELICS = _with_momentum_text(momentum_on(s) or not is_relic_mode(s))
+
+
+const MOMENTUM_TEXT := {
+	"hot_hand": {
+		"desc": "같은 방식으로 이어서 성공해도 기세가 올라요. 기세를 챙길 때 정산금 +50%.",
+		"desc_en": "Repeating the same kind of success also raises Momentum. Cashing in pays +50%.",
+	},
+	"dirty_cop": {
+		"desc": "내 경찰이 허탕이어도 그 판돈의 25%를 챙겨요 (최대 $20,000). 단속 성공으로 쳐서 기세도 올라요.",
+		"desc_en": "Your empty raids still take 25% of the pot (max $20,000) and count as a raid success for Momentum.",
+	},
+	"bootleg_truck": {
+		"desc": "내 도박꾼이 단속에 걸려도 판돈의 25%를 싣고 빠져나와요 (최대 $15,000). 기세도 지켜요.",
+		"desc_en": "When your gambler is busted, the truck gets away with 25% of the pot (max $15,000) and your Momentum holds.",
+	},
+	"black_ledger": {
+		"desc": "내가 낀 협상이 합의로 끝나면 +$10,000. 피의 맹세가 있으면 합의도 맹세로 쌓여요.",
+		"desc_en": "Every deal you are part of pays +$10,000. With Blood Pact, deals stack the pact too.",
+	},
+	"blood_pact": {
+		"desc": "결투에서 이길 때마다 결투 점수 +1 (최대 +3). 합의하면 사라져요. 검은 장부가 있으면 결투에서 질 때만 사라져요.",
+		"desc_en": "Each duel win: +1 duel score (max +3). A deal wipes it; with Black Ledger only a lost duel does.",
+	},
+
+}
+
+const RELIC_DEFS := {
 	"lucky_coin": {
 		"id": "lucky_coin",
 		"icon": "lucky_coin",
@@ -671,6 +723,8 @@ static func _bar_display_name(bar_id: String) -> String:
 static func display_name(relic_id: String, lang: String = "") -> String:
 	var rdef: Dictionary = get_definition(relic_id)
 	var use_en: bool = (lang == "en") if lang != "" else (preload("res://ui/settings.gd").language == "en")
+	if relic_id == "momentum":
+		return "Momentum" if use_en else "기세"
 	if relic_id == "comeback":
 		return "Comeback" if use_en else "재기의 한 방"
 	if relic_id == "consolation":
@@ -726,27 +780,34 @@ static func get_player_money(s: Dictionary, pid: String) -> int:
 	return 0
 
 
-## Pairwise build synergies (drives Black Market "Synergy!" recommendations & AI synergy buying)
-const RELIC_SYNERGIES := {
-	"lucky_coin": ["blood_pact", "loaded_dice", "high_roller", "poker_face"],
-	"loaded_dice": ["lucky_coin", "bribed_judge", "double_down", "high_roller"],
-	"bribed_judge": ["loaded_dice", "poker_face", "double_down"],
-	"high_roller": ["double_down", "loaded_dice", "lucky_coin"],
-	"double_down": ["high_roller", "loaded_dice", "blood_pact", "bribed_judge"],
-	"blood_pact": ["lucky_coin", "double_down", "vendetta_contract"],
-	"poker_face": ["black_ledger", "bribed_judge", "lucky_coin"],
-	"vendetta_contract": ["blood_pact", "corrupt_chief", "golden_scale"],
-	"corrupt_chief": ["dirty_cop", "vendetta_contract", "informant"],
-	"dirty_cop": ["corrupt_chief", "informant", "bootleg_truck"],
-	"black_ledger": ["poker_face", "protection_racket", "hot_hand"],
-	"protection_racket": ["informant", "hot_hand", "black_ledger"],
-	"swiss_account": ["syndicate_crest", "bootleg_truck", "protection_racket"],
-	"hot_hand": ["protection_racket", "black_ledger", "informant"],
-	"bootleg_truck": ["swiss_account", "dirty_cop", "golden_scale"],
-	"informant": ["protection_racket", "corrupt_chief", "dirty_cop", "hot_hand"],
-	"syndicate_crest": ["swiss_account", "golden_scale"],
-	"golden_scale": ["syndicate_crest", "vendetta_contract", "bootleg_truck"],
+## v44: a link is written down only when one relic's effect is what the other one waits for or uses. Same type is no reason, and
+## neither is "both add duel score". Left out on purpose: Corrupt Chief + Dirty Cop (one raid can only
+## set off one of them) and Poker Face + Double Down (rivals fold instead of duelling, so the jackpot comes up less often).
+## tests/momentum_test.gd plays every pair out and fails when a link does nothing.
+##   pair -> [ko, en] : the sentence the market shows.  rules: "" both · "momentum" only with 기세
+const RELIC_LINKS := {
+	"black_ledger+blood_pact": {"ko": "합의할 때도 맹세가 쌓여요", "en": "Deals stack the pact too", "rules": "momentum"},
+	"hot_hand+dirty_cop": {"ko": "허탕만 이어져도 기세가 올라요", "en": "Even empty raids in a row raise Momentum", "rules": "momentum"},
+	"hot_hand+bootleg_truck": {"ko": "단속에 걸려도 지킨 기세를 50% 더 받아요", "en": "The truck saves Momentum that pays +50%", "rules": "momentum"},
+	"corrupt_chief+vendetta_contract": {"ko": "1위를 덮치면 한 번에 둘 다 터져요", "en": "Raid the leader and both pay at once", "rules": ""},
+	"high_roller+double_down": {"ko": "큰 판에서 +2로 이기고 50%를 더 받아요", "en": "+2 on the big pots that pay 50% more", "rules": ""},
+	"blood_pact+double_down": {"ko": "이길수록 다음 결투가 유리해져 배당이 이어져요", "en": "Each win makes the next jackpot likelier", "rules": ""},
+	"golden_scale+protection_racket": {"ko": "뒤질 때 보호세 +30%", "en": "Behind: protection money +30%", "rules": ""},
+	"golden_scale+black_ledger": {"ko": "뒤질 때 합의 보상 +30%", "en": "Behind: ledger cash +30%", "rules": ""},
+	"golden_scale+corrupt_chief": {"ko": "뒤질 때 단속 보상 +30%", "en": "Behind: raid bonus +30%", "rules": ""},
+	"golden_scale+double_down": {"ko": "뒤질 때 결투 배당 +30%", "en": "Behind: duel jackpot +30%", "rules": ""},
+	"golden_scale+vendetta_contract": {"ko": "1위를 잡으면 현상금 +30%", "en": "Take the leader: bounty +30%", "rules": ""},
+	"informant+protection_racket": {"ko": "행선지를 알고 빈 술집을 골라요", "en": "Know where they go, pick the empty venue", "rules": ""},
+	"informant+corrupt_chief": {"ko": "행선지를 알고 덮쳐요", "en": "Know where they go, then raid it", "rules": ""},
 }
+
+
+static func link_between(s: Dictionary, a: String, b: String) -> Dictionary:
+	for key in ["%s+%s" % [a, b], "%s+%s" % [b, a]]:
+		if RELIC_LINKS.has(key):
+			var l: Dictionary = RELIC_LINKS[key]
+			return l if str(l["rules"]) == "" or momentum_on(s) else {}
+	return {}
 
 ## Signature relic build priorities per rival character so AI rivals build readable, counterable archetypes
 const AI_RELIC_ARCHETYPES := {
@@ -762,11 +823,10 @@ const AI_RELIC_ARCHETYPES := {
 
 ## Returns owned relic IDs that directly synergize with `candidate_id`.
 static func synergy_partners_owned(s: Dictionary, pid: String, candidate_id: String) -> Array:
-	var partners: Array = RELIC_SYNERGIES.get(candidate_id, [])
 	var out: Array = []
-	for p_rid in partners:
-		if has_relic(s, pid, str(p_rid)):
-			out.append(str(p_rid))
+	for r in get_player_relics(s, pid):
+		if not link_between(s, candidate_id, str(r["id"])).is_empty():
+			out.append(str(r["id"]))
 	return out
 
 
@@ -1088,9 +1148,17 @@ static func _grant_bonus_cash(s: Dictionary, pid: String, amount: int, bar_id: S
 	if p.is_empty():
 		return {}
 	var final_amt := amount
+	var idle: bool = momentum_on(s) and detail in ["INTEREST_AWARDED", "DIVIDEND_AWARDED", "SCALE_CATCH_UP"]
 	if apply_scale and RELICS.has(relic_id) and has_relic(s, pid, "golden_scale"):    # relic income only (not headlines or bounties)
 		var mult := golden_scale_mult(s, pid)
 		final_amt = maxi(amount, int(round(float(amount) * mult / 1000.0)) * 1000)
+	if idle:
+		var idle_paid: Dictionary = s["momentum"].get("idle", {})
+		final_amt = mini(final_amt, IDLE_CAP - int(idle_paid.get(pid, 0)))
+		if final_amt <= 0:
+			return {}
+		idle_paid[pid] = int(idle_paid.get(pid, 0)) + final_amt
+		s["momentum"]["idle"] = idle_paid
 	p["money"] = int(p.get("money", 0)) + final_amt
 	s["totalMoney"] = int(s.get("totalMoney", 0)) + final_amt
 	_emit_raw(s, "MONEY_AWARDED", {"playerId": pid, "amount": final_amt, "barId": bar_id})
@@ -1156,6 +1224,12 @@ static func handle_raid_success(s: Dictionary, bar: Dictionary, razzia_pids: Arr
 		return
 	var bar_id: String = str(bar.get("id", ""))
 	var is_crackdown: bool = active_headline_id(s) == "PROHIBITION_CRACKDOWN"
+	if momentum_on(s):
+		for sp in shut_out_pids:
+			momentum_note(s, str(sp), "BUST")
+			_truck_getaway(s, str(sp), bar)
+		for rp in razzia_pids:
+			momentum_note(s, str(rp), "RAID")
 	for rpid_v in razzia_pids:
 		var rpid := str(rpid_v)
 		for pc in s.get("playedCards", []):
@@ -1184,13 +1258,21 @@ static func handle_raid_success(s: Dictionary, bar: Dictionary, razzia_pids: Arr
 			register_vendetta(s, spid, str(razzia_pids[0]))
 
 
-static func handle_deal_outcome(s: Dictionary, claimant_ids: Array, bar_id: String) -> void:
+static func handle_deal_outcome(s: Dictionary, claimant_ids: Array, bar_id: String, shares: Dictionary = {}) -> void:
 	if not is_relic_mode(s):
 		return
 	for pid_v in claimant_ids:
 		var pid := str(pid_v)
 		if has_relic(s, pid, "black_ledger"):
 			_grant_bonus_cash(s, pid, LEDGER_CASH, bar_id, "black_ledger", "DEAL_KICKBACK")
+		var on_v44 := momentum_on(s)
+		var worth := int(shares.get(pid, 1)) > 0          # signing away your whole share is not a success
+		if on_v44 and worth:
+			momentum_note(s, pid, "DEAL")
+		if on_v44 and has_relic(s, pid, "black_ledger") and has_relic(s, pid, "blood_pact"):
+			if worth:
+				_stack_pact(s, pid, bar_id)          # the ledger writes the deal into the pact
+			continue
 		# Blood Pact resets stacks if you accept a peaceful deal
 		if has_relic(s, pid, "blood_pact") and s.has("bloodPactStacks") and s["bloodPactStacks"] is Dictionary:
 			if int(s["bloodPactStacks"].get(pid, 0)) > 0:
@@ -1198,15 +1280,25 @@ static func handle_deal_outcome(s: Dictionary, claimant_ids: Array, bar_id: Stri
 				_emit_relic(s, pid, "blood_pact", "STACKS_RESET", 0, bar_id)
 
 
+static func _stack_pact(s: Dictionary, pid: String, bar_id: String) -> void:
+	if not (s.get("bloodPactStacks", null) is Dictionary):
+		s["bloodPactStacks"] = {}
+	var cur := mini(3, int(s["bloodPactStacks"].get(pid, 0)) + 1)
+	s["bloodPactStacks"][pid] = cur
+	_emit_relic(s, pid, "blood_pact", "STACK_GAINED", cur, bar_id)
+
+
 static func handle_duel_outcome(s: Dictionary, winner_id: String, loser_id: String, bar_id: String, _winner_roll: int, pot_val: int = 0) -> void:
 	if not is_relic_mode(s):
 		return
 	if has_relic(s, winner_id, "blood_pact"):
-		if not s.has("bloodPactStacks") or not (s["bloodPactStacks"] is Dictionary):
-			s["bloodPactStacks"] = {}
-		var cur := mini(3, int(s["bloodPactStacks"].get(winner_id, 0)) + 1)
-		s["bloodPactStacks"][winner_id] = cur
-		_emit_relic(s, winner_id, "blood_pact", "STACK_GAINED", cur, bar_id)
+		_stack_pact(s, winner_id, bar_id)
+	if momentum_on(s):
+		momentum_note(s, winner_id, "DUEL")
+		momentum_note(s, loser_id, "LOST")
+		if has_relic(s, loser_id, "blood_pact") and has_relic(s, loser_id, "black_ledger") and get_blood_pact_stacks(s, loser_id) > 0:
+			s["bloodPactStacks"][loser_id] = 0          # the price of a pact that deals can feed: one lost duel ends it
+			_emit_relic(s, loser_id, "blood_pact", "STACKS_RESET", 0, bar_id)
 	_check_leader_contract(s, winner_id, loser_id, bar_id)
 	if has_relic(s, winner_id, "double_down") and pot_val > 0:
 		var dd_bonus: int = mini(DOUBLE_DOWN_CAP, int(round(float(pot_val) * DOUBLE_DOWN_RATE / 1000.0)) * 1000)
@@ -1228,8 +1320,8 @@ static func handle_duel_outcome(s: Dictionary, winner_id: String, loser_id: Stri
 ## Simulated full-game value of each relic in thousands; only HARD rivals shop by raw strength.
 const RELIC_POWER := {
 	# v12: (single-relic win share - no-relic win share) x 5, from tools/relic_sim.gd (5 players, 400 paired games each)
-	"lucky_coin": 31, "loaded_dice": 24, "bribed_judge": 20, "protection_racket": 23, "bootleg_truck": 13,
-	"informant": 9, "swiss_account": 26, "black_ledger": 13, "dirty_cop": 19, "corrupt_chief": 24, "hot_hand": 24,
+	"lucky_coin": 31, "loaded_dice": 24, "bribed_judge": 20, "protection_racket": 23, "bootleg_truck": 19,
+	"informant": 9, "swiss_account": 26, "black_ledger": 13, "dirty_cop": 19, "corrupt_chief": 24, "hot_hand": 12,          # hot_hand and bootleg_truck: v44 (momentum rules)
 	"high_roller": 35, "double_down": 20, "blood_pact": 26, "poker_face": 25, "vendetta_contract": 15,
 	"syndicate_crest": 15, "golden_scale": 12,
 }
@@ -1668,7 +1760,7 @@ static func get_relic_stats(s: Dictionary, pid: String, relic_id: String) -> Dic
 				continue
 			triggers += 1
 			# Score boosts and stack counts are points, not dollars.
-			if not (detail in ["SCORE_BOOST", "HIGH_STAKES_BOOST", "STACK_GAINED"]):
+			if not (detail in ["SCORE_BOOST", "HIGH_STAKES_BOOST", "STACK_GAINED", "SMALL_POT_PENALTY", "DUEL_CAP", "DIE_UPGRADED"]):
 				amount += int(ev.get("amount", 0))
 	return {"triggers": triggers, "amount": amount}
 
@@ -1694,6 +1786,7 @@ static func handle_failed_raid(s: Dictionary, bar: Dictionary, razzia_pids: Arra
 			candidates.append(sp)
 
 	for pid in candidates:
+		momentum_note(s, str(pid), "RAID" if has_relic(s, str(pid), "dirty_cop") else "EMPTY")
 		if has_relic(s, str(pid), "dirty_cop"):
 			var cur_money: int = int(bar.get("money", 0))
 			if cur_money <= 0:
@@ -1716,6 +1809,8 @@ static func protection_cut(prize: int) -> int:
 
 static func handle_solo_bar_bonus(s: Dictionary, pid: String, bar_id: String, prize: int = 0) -> int:
 	var total_bonus := 0
+	if momentum_on(s) and not (s["momentum"]["hit"] as Dictionary).has(pid):          # a lone raider was already noted as RAID
+		momentum_note(s, pid, "SOLO")
 	if has_relic(s, pid, "protection_racket"):
 		var cut := protection_cut(prize)
 		_grant_bonus_cash(s, pid, cut, bar_id, "protection_racket", "SOLO_VENUE_BONUS")
@@ -1730,6 +1825,11 @@ static func handle_solo_bar_bonus(s: Dictionary, pid: String, bar_id: String, pr
 static func handle_round_cleanup(s: Dictionary) -> Array:
 	var events: Array = []
 	var start_map: Dictionary = s.get("roundStartMoney", {}) if (s.get("roundStartMoney", null) is Dictionary) else {}
+	var on_v44 := momentum_on(s)
+	var fees: Dictionary = s.get("raidFees", {}) if (s.get("raidFees", null) is Dictionary) else {}
+	s.erase("raidFees")
+	if on_v44:
+		momentum_round_end(s, start_map)
 	for p in s.get("players", []):
 		var pid: String = p["id"]
 		# Comeback: after 2+ empty-handed rounds, the next score pays extra (everyone, human and AI alike).
@@ -1751,15 +1851,15 @@ static func handle_round_cleanup(s: Dictionary) -> Array:
 		var hs_prev: int = int(s["hotStreak"].get(pid, 0))
 		var hs: int = hs_prev + 1 if earned > 0 else 0
 		s["hotStreak"][pid] = hs
-		if has_relic(s, pid, "hot_hand"):
+		if has_relic(s, pid, "hot_hand") and not on_v44:
 			if hs > 0:
 				var ev_h := _grant_bonus_cash(s, pid, mini(HOT_HAND_CAP, hs * HOT_HAND_STEP), "", "hot_hand", "HOT_STREAK")
 				if not ev_h.is_empty():
 					events.append(ev_h)
 			elif hs_prev >= 2:
 				_emit_relic(s, pid, "hot_hand", "STREAK_RESET", 0)
-		if has_relic(s, pid, "bootleg_truck"):
-			var gained_so_far: int = earned
+		if has_relic(s, pid, "bootleg_truck") and not on_v44:
+			var gained_so_far: int = earned - int(fees.get(pid, 0))          # v44: the squad's $5,000 fee is not a take (HOUSE-002)
 			if gained_so_far <= 0:
 				var ev_b := _grant_bonus_cash(s, pid, BOOTLEG_CASH, "", "bootleg_truck", "BOOTLEG_CONSOLATION")
 				if not ev_b.is_empty():
@@ -1776,6 +1876,9 @@ static func handle_round_cleanup(s: Dictionary) -> Array:
 				var ev_s := _grant_bonus_cash(s, pid, interest, "", "swiss_account", "INTEREST_AWARDED")
 				if not ev_s.is_empty():
 					events.append(ev_s)
+	if on_v44 and bool(s.get("finalRound", false)):
+		for p in s.get("players", []):          # nothing is lost for forgetting: the last round settles by itself
+			bank_momentum(s, str(p["id"]), true)
 	return events
 
 
@@ -1793,6 +1896,9 @@ static func handle_round_start(s: Dictionary) -> Array:
 					expired.append(vid)
 		for vid in expired:
 			s["vendettas"].erase(vid)
+	_ai_bank_momentum(s)
+	if momentum_on(s):
+		s["momentum"]["idle"] = {}
 	# AI rivals also shop at the Black Market on rounds 3, 6, 9
 	_ai_buy_relics(s)
 	# Roll Chicago Extra Headline on even rounds (2, 4, 6, 8, ...; or every round at Heat 7+)
@@ -1829,7 +1935,7 @@ static func _emit_relic(s: Dictionary, pid: String, relic_id: String, detail: St
 		"playerId": pid,
 		"detail": detail,
 	}
-	if amount > 0:
+	if amount != 0:          # v44: a loss is written down too (Double Down's -$10,000 never reached the board before)
 		ev["amount"] = amount
 	if bar_id != "":
 		ev["barId"] = bar_id
@@ -1973,3 +2079,122 @@ static func use_contraband(s: Dictionary, pid: String, service_id: String) -> Di
 	var used_arr: Array = used_map[ukey]
 	used_arr.append(service_id)
 	return {"ok": true, "price": price, "note": note, "remainingMoney": int(p["money"])}
+
+
+## --------------------------------------------------------------------- v44 Momentum (기세)
+## A state of its own: {"lv": {pid: 0..5}, "last": {pid: kind}, "hit": {pid: this round's result}}. One step per round at most:
+##   a success of another kind than your last one +1 · the same kind again: stays · a failed round -2 · nothing happened: stays.
+## Between rounds you cash it in (MOMENTUM_PAY, back to 0) or carry it. The payout is never relic income, never this round's
+## take and never a success itself, so nothing can feed on it.
+
+static func momentum_on(s: Dictionary) -> bool:
+	return s.get("momentum", null) is Dictionary
+
+
+static func init_momentum(s: Dictionary) -> void:
+	s["momentum"] = {"lv": {}, "last": {}, "hit": {}}
+	s["config"]["momentum"] = true
+
+
+static func momentum_level(s: Dictionary, pid: String) -> int:
+	return int((s["momentum"]["lv"] as Dictionary).get(pid, 0)) if momentum_on(s) else 0
+
+
+static func momentum_last(s: Dictionary, pid: String) -> String:
+	return str((s["momentum"]["last"] as Dictionary).get(pid, "")) if momentum_on(s) else ""
+
+
+## What cashing in pays at `level` (default: the level held now).
+static func momentum_pay(s: Dictionary, pid: String, level: int = -1) -> int:
+	var l := clampi(momentum_level(s, pid) if level < 0 else level, 0, MOMENTUM_MAX)
+	var pay: int = MOMENTUM_PAY[l]
+	if has_relic(s, pid, "hot_hand"):
+		pay = int(floor(float(pay) * MOMENTUM_HOT_HAND_MULT / 1000.0)) * 1000
+	return pay
+
+
+## This round's result for `pid`. The last word counts (a raid that then loses its duel is a lost duel).
+static func momentum_note(s: Dictionary, pid: String, kind: String) -> void:
+	if momentum_on(s):
+		s["momentum"]["hit"][pid] = kind
+
+
+static func momentum_round_end(s: Dictionary, start_map: Dictionary) -> void:
+	var m: Dictionary = s["momentum"]
+	for p in s.get("players", []):
+		var pid := str(p["id"])
+		var kind := str(m["hit"].get(pid, ""))
+		if kind == "" and int(p.get("money", 0)) > int(start_map.get(pid, p.get("money", 0))):
+			kind = "DEAL"          # took a share while the others went on to duel
+		if kind == "":
+			continue
+		var was := momentum_level(s, pid)
+		var now := was
+		var why := ""
+		if kind in MOMENTUM_KINDS:
+			if kind != momentum_last(s, pid):
+				why = "NEW"
+			elif has_relic(s, pid, "hot_hand"):
+				why = "HOT_HAND"
+			else:
+				why = "SAME"
+			if why != "SAME":
+				now = mini(MOMENTUM_MAX, was + 1)
+			m["last"][pid] = kind
+		elif kind == "BUST" and has_relic(s, pid, "bootleg_truck"):
+			why = "TRUCK"
+		else:
+			why = "FAIL"
+			now = maxi(0, was - MOMENTUM_FAIL)
+		m["lv"][pid] = now
+		_emit_raw(s, "MOMENTUM_CHANGED", {"playerId": pid, "from": was, "level": now, "kind": kind, "why": why})
+	m["hit"] = {}
+
+
+## Cash in: only between rounds (the market) or at the very end. Returns {"ok", "amount", "level"}.
+static func bank_momentum(s: Dictionary, pid: String, at_end: bool = false) -> Dictionary:
+	if not momentum_on(s):
+		return {"ok": false, "reason": "UNAVAILABLE"}
+	var p := _pd(s, pid)
+	var l := momentum_level(s, pid)
+	var pay := momentum_pay(s, pid)
+	if p.is_empty() or pay <= 0:
+		return {"ok": false, "reason": "UNAVAILABLE"}
+	if not at_end and str(s.get("phase", "")) not in ["ROUND_START", "MONEY_DISTRIBUTION", "CARD_SELECTION"]:
+		return {"ok": false, "reason": "UNAVAILABLE"}
+	p["money"] = int(p["money"]) + pay
+	s["totalMoney"] = int(s.get("totalMoney", 0)) + pay
+	if not at_end and s.get("roundStartMoney", null) is Dictionary and s["roundStartMoney"].has(pid):
+		s["roundStartMoney"][pid] = int(s["roundStartMoney"][pid]) + pay          # market money, not this round's take
+	s["momentum"]["lv"][pid] = 0
+	s["momentum"]["last"][pid] = ""
+	if at_end:
+		_emit_raw(s, "MONEY_AWARDED", {"playerId": pid, "amount": pay, "barId": ""})
+		_emit_relic(s, pid, "momentum", "MOMENTUM_FINAL", pay)
+	_emit_raw(s, "MOMENTUM_BANKED", {"playerId": pid, "from": l, "amount": pay, "final": at_end})
+	return {"ok": true, "amount": pay, "level": l}
+
+
+static func _ai_bank_momentum(s: Dictionary) -> void:
+	if not momentum_on(s):
+		return
+	for p in s.get("players", []):
+		if bool(p.get("isHuman", false)):
+			continue
+		var at := int(p.get("bankAt", MOMENTUM_AI_BANK.get(str(p.get("personality", "")), 4)))
+		if momentum_level(s, str(p["id"])) >= at:
+			bank_momentum(s, str(p["id"]))
+
+
+## Bootleg Truck (momentum rules): a busted gambler's cut leaves by the back door before the police count the pot.
+static func _truck_getaway(s: Dictionary, pid: String, bar: Dictionary) -> void:
+	if not has_relic(s, pid, "bootleg_truck"):
+		return
+	var cut := mini(TRUCK_CAP, int(round(float(bar.get("money", 0)) * TRUCK_RATE / BAR_MONEY_STEP)) * BAR_MONEY_STEP)
+	if cut <= 0 or cut >= int(bar.get("money", 0)):
+		return
+	bar["money"] = int(bar["money"]) - cut
+	var p := _pd(s, pid)
+	p["money"] = int(p["money"]) + cut
+	_emit_raw(s, "MONEY_AWARDED", {"playerId": pid, "amount": cut, "barId": str(bar["id"])})
+	_emit_relic(s, pid, "bootleg_truck", "TRUCK_GETAWAY", cut, str(bar["id"]))

@@ -400,41 +400,57 @@ func _fx_boss_counter(winner_id: String, bar_id: String, boss_name: String, boun
 		call("_spawn_chip_cascade", from_pos, to_pos, 11)
 
 
-## Snappy Balatro-style floating combo counter beside the relic tray whenever 2+ relics chain in the same round.
-func _fx_relic_combo_badge(combo: int) -> void:
-	if combo < 2 or skip or Settings.reduce_motion or fx_layer == null or not is_instance_valid(fx_layer) or not is_inside_tree():
-		return
-	var pill := PanelContainer.new()
-	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pill.z_index = 26
-	var hot: Color = Color("ff8c42") if combo >= 4 else T.GOLD
-	pill.add_theme_stylebox_override("panel", W.sb(Color(T.WALNUT, 0.95), hot, 2, 10, Vector4(12, 4, 12, 4)))
-	var lbl := W.label("COMBO ×%d" % combo, int(round(maxf(13.0, 15.0 * u))), hot, "title", HORIZONTAL_ALIGNMENT_CENTER, 800)
-	pill.add_child(lbl)
-	fx_layer.add_child(pill)
+## v44: one ribbon that says what set off what, in firing order (the old "COMBO xN" badge was drawn by nobody). It grows in place
+## while the chain goes on and leaves 1.6 s after the last link. Reduced motion: it appears and goes, nothing moves.
+var _chain_box: PanelContainer = null
+var _chain_tw: Tween = null
 
-	var anchor := Vector2(size.x * 0.5, 84.0 * u)
+func _fx_chain(items: Array) -> void:
+	if skip or fx_layer == null or not is_instance_valid(fx_layer) or not is_inside_tree():
+		return
+	var fresh := _chain_box == null or not is_instance_valid(_chain_box)
+	if fresh:
+		_chain_box = PanelContainer.new()
+		_chain_box.name = "ChainRibbon"
+		_chain_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_chain_box.z_index = 26
+		_chain_box.add_theme_stylebox_override("panel", W.sb(Color(T.WALNUT_DEEP, 0.96), T.GOLD, 2, 10, Vector4(14, 6, 14, 6)))
+		fx_layer.add_child(_chain_box)
+	for c in _chain_box.get_children():
+		_chain_box.remove_child(c)
+		c.queue_free()
+	var row := HFlowContainer.new()
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("h_separation", int(round(8.0 * u)))
+	_chain_box.add_child(row)
+	var px := int(round(maxf(T.MIN_SCREEN_PX, 15.0 * u)))
+	var need := 0.0
+	for i in range(items.size()):
+		if i > 0:
+			var ar := W.label("→", px, T.BRASS, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+			row.add_child(ar)
+			need += ar.get_combined_minimum_size().x + 8.0 * u
+		var l := W.label(str(items[i]), px, T.IVORY if i == 0 else T.GOLD, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+		row.add_child(l)
+		need += l.get_combined_minimum_size().x + 8.0 * u
+	var w := minf(need + 34.0 * u, size.x - 24.0 * u)
+	_chain_box.custom_minimum_size = Vector2(w, 0)
+	_chain_box.size = Vector2(w, 0)
+	var y := 84.0 * u
 	if relic_tray != null and is_instance_valid(relic_tray) and relic_tray.is_visible_in_tree():
-		var rr := relic_tray.get_global_rect()
-		anchor = Vector2(clampf(rr.end.x + 12.0 * u, 24.0, size.x - 160.0 * u), rr.position.y + rr.size.y * 0.5) - fx_layer.global_position
-	var pmin := pill.get_combined_minimum_size()
-	pill.size = pmin
-	pill.position = anchor - Vector2(0.0, pmin.y * 0.5)
-	pill.pivot_offset = pmin * 0.5
-	var peak := 1.0 + minf(float(combo - 1) * 0.055, 0.30)
-	pill.scale = Vector2(0.55, 0.55)
-	pill.modulate.a = 0.0
-	var tw := create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(pill, "modulate:a", 1.0, 0.10)
-	tw.tween_property(pill, "scale", Vector2(peak, peak), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.chain().tween_property(pill, "scale", Vector2.ONE, 0.12)
-	tw.tween_interval(0.55)
-	tw.tween_property(pill, "position:y", pill.position.y - 24.0 * u, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(pill, "modulate:a", 0.0, 0.32)
-	tw.tween_callback(func():
-		if is_instance_valid(pill):
-			pill.queue_free())
+		y = relic_tray.get_global_rect().end.y - fx_layer.global_position.y + 8.0 * u
+	_chain_box.position = Vector2((size.x - w) * 0.5, y)
+	if _chain_tw != null and _chain_tw.is_valid():
+		_chain_tw.kill()
+	_chain_box.modulate.a = 1.0
+	_chain_tw = create_tween()
+	if not Settings.reduce_motion:
+		_chain_box.pivot_offset = Vector2(w * 0.5, 16.0 * u)
+		_chain_box.scale = Vector2(0.8, 0.8) if fresh else Vector2(1.06, 1.06)
+		_chain_tw.tween_property(_chain_box, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_chain_tw.tween_interval(1.6)
+	_chain_tw.tween_property(_chain_box, "modulate:a", 0.0, 0.25)
+	_chain_tw.tween_callback(_chain_box.queue_free)
 
 
 class BossCounterStamp extends Control:

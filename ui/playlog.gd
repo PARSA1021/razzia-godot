@@ -33,6 +33,7 @@ static func clear() -> bool:
 static func entry_for(state: Dictionary, human_id: String, session_secs: int, resumed: bool) -> Dictionary:
 	var cfg: Dictionary = state.get("config", {})
 	var is_relic: bool = state.get("relics", null) is Dictionary
+	var mom := {"ups": 0, "falls": 0, "choices": 0, "banked": [], "cash": 0}          # v44: how the 기세 choice was really used
 	var c := {"proposals": 0, "offersToMe": 0, "accepted": 0, "duelCalls": 0, "duels": 0, "duelWins": 0, "raids": 0,
 		"shutOut": 0, "soloWins": 0, "rivalAccepts": 0, "rivalDuels": 0, "relicsBought": 0, "relicsSold": 0, "rerolls": 0,
 		"bossCounters": 0}
@@ -84,6 +85,16 @@ static func entry_for(state: Dictionary, human_id: String, session_secs: int, re
 			"BOSS_COUNTERED":
 				if str(e.get("winnerId", "")) == human_id:
 					c["bossCounters"] += 1
+			"MOMENTUM_CHANGED":
+				if str(e.get("playerId", "")) == human_id:
+					mom["ups"] += 1 if int(e["level"]) > int(e["from"]) else 0
+					mom["falls"] += 1 if int(e["level"]) < int(e["from"]) else 0
+					mom["choices"] += 1 if int(e["level"]) >= 2 else 0          # rounds that ended with something to cash in
+			"MOMENTUM_BANKED":
+				if str(e.get("playerId", "")) == human_id:
+					mom["cash"] += int(e["amount"])
+					if not bool(e.get("final", false)):
+						mom["banked"].append(int(e["from"]))
 			"GAME_ENDED":
 				winners = e.get("winnerIds", [])
 	var contraband := {}
@@ -120,6 +131,7 @@ static func entry_for(state: Dictionary, human_id: String, session_secs: int, re
 		"counts": c,
 		"relics": relics_bought,
 		"contraband": contraband,
+		"momentum": mom if state.get("momentum", null) is Dictionary else {},
 	}
 
 

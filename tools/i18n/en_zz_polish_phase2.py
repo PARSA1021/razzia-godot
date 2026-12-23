@@ -334,3 +334,36 @@ T.update({
     "게임 배우기": "Learn to play", "Sal의 수첩 먼저": "Sal's notebook first",
     "%s 계속": "%s to go on", "%s 닫기": "%s to close", "%s 내기": "%s to play it", "%s 카드 고르기": "%s to pick the card", "십자키로 고르고 %s": "D-pad to choose, then %s",
 })
+
+
+# ---- v44: momentum (기세), true links, the chain ribbon
+T.update({
+    "같은 방식으로 이어서 성공해도 기세가 올라요. 기세를 챙길 때 정산금 +50%.": "Repeating the same kind of success also raises Momentum. Cashing in pays +50%.",
+    "내 경찰이 허탕이어도 그 판돈의 25%를 챙겨요 (최대 $20,000). 단속 성공으로 쳐서 기세도 올라요.": "Your empty raids still take 25% of the pot (max $20,000) and count as a raid success for Momentum.",
+    "내 도박꾼이 단속에 걸려도 판돈의 25%를 싣고 빠져나와요 (최대 $15,000). 기세도 지켜요.": "When your gambler is busted, the truck gets away with 25% of the pot (max $15,000) and your Momentum holds.",
+    "내가 낀 협상이 합의로 끝나면 +$10,000. 피의 맹세가 있으면 합의도 맹세로 쌓여요.": "Every deal you are part of pays +$10,000. With Blood Pact, deals stack the pact too.",
+    "결투에서 이길 때마다 결투 점수 +1 (최대 +3). 합의하면 사라져요. 검은 장부가 있으면 결투에서 질 때만 사라져요.": "Each duel win: +1 duel score (max +3). A deal wipes it; with Black Ledger only a lost duel does.",
+    "기세": "Momentum", "기세 %d": "Momentum %d", "최고 기세 %d": "Best Momentum %d", "%d부터 챙김": "cash in from %d", "챙기면 %s": "worth %s", "기세 정산": "Momentum cashed",
+    "합의할 때도 맹세가 쌓여요": "Deals stack the pact too", "허탕만 이어져도 기세가 올라요": "Even empty raids in a row raise Momentum",
+    "단속에 걸려도 지킨 기세를 50% 더 받아요": "The truck saves Momentum that pays +50%", "단속이 맞아도 비어도 돈이 돼요": "Raids pay whether they hit or miss",
+    "1위를 덮치면 한 번에 둘 다 터져요": "Raid the leader and both pay at once", "큰 판에서 +2로 이기고 50%를 더 받아요": "+2 on the big pots that pay 50% more",
+    "이길수록 다음 결투가 유리해져 배당이 이어져요": "Each win makes the next jackpot likelier", "상대가 건 결투를 +2로 받아 50%를 더 받아요": "Duels called on you come with +2 and pay 50% more",
+    "뒤질 때 보호세 +30%": "Behind: protection money +30%", "뒤질 때 합의 보상 +30%": "Behind: ledger cash +30%", "뒤질 때 단속 보상 +30%": "Behind: raid bonus +30%",
+    "뒤질 때 결투 배당 +30%": "Behind: duel jackpot +30%", "1위를 잡으면 현상금 +30%": "Take the leader: bounty +30%",
+    "행선지를 알고 빈 술집을 골라요": "Know where they go, pick the empty venue", "행선지를 알고 덮쳐요": "Know where they go, then raid it",
+    "내 유물과 연결": "LINKED", " (외 %d)": " (+%d more)", "독차지": "Solo",
+    "%s 챙겼어요. 다음 성공부터 새로 쌓여요.": "%s cashed in. The next success starts a new run.",
+    "직전과 다른 방식으로 성공하면 +1, 실패하면 -2. 2부터 돈으로 챙길 수 있어요.": "Succeed in a different way than last time: +1. Fail: -2. From 2 you can cash it in.",
+    "%s 중 하나를 해내면 기세 %d · %s": "Pull off one of %s: Momentum %d · %s",
+    "최고예요. 더 들고 있어도 커지지 않아요.": "That's the top. Holding it longer adds nothing.",
+    "실패하면 기세 %d (%s) · 그냥 나가면 그대로 이어져요": "A failed round leaves Momentum %d (%s) · just leave to carry it on",
+    "챙기기 +%s": "Cash in +%s", "%s · 기세 %d 정산 +%s": "%s · cashed in Momentum %d +%s",
+    "직전과 다른 방식으로 성공할 때마다 기세가 +1 올라요. 실패하면 -2. 암시장에서 돈으로 챙기거나 더 키울 수 있어요.": "Each success of a different kind than your last raises Momentum by 1. A failed round takes 2. Cash it in at the Black Market, or carry it on.",
+    "%s · 기세 +1": "%s · Momentum +1", "%s · 기세는 이미 최고": "%s · Momentum already at the top", "%s 또 한 번 · 기세 그대로": "%s again · Momentum holds",
+    "%s · 트럭이 기세를 지켰어요": "%s · the truck saved your Momentum", "%s · 기세 %d": "%s · Momentum %d",
+    "1위를 꺾음": "Leader taken", "복수 성공": "Payback", "결투 동점": "Duel tie",
+    "라이벌마다 성격과 버릇이 달라요.": "Every rival has a temper and habits of their own.",
+    "기세: 직전과 다른 방식(독차지·합의·결투 승리·단속 성공)으로 성공하면 +1, 실패하면 -2. 암시장에서 2부터 돈으로 챙겨요: $4,000 · $10,000 · $18,000 · $30,000.": "Momentum: a success of a different kind than your last (solo, deal, duel won, raid) is +1, a failed round -2. Cash it in at the Black Market from level 2: $4,000 · $10,000 · $18,000 · $30,000.",
+    "콤보는 보여주는 기록이에요. 돈 계산은 바뀌지 않아요. 신디케이트 런에서는 콤보 대신 기세를 쌓아요 (암시장 장).": "The combo is a record, not a bonus: money is unchanged. A Syndicate Run has Momentum instead (see the Black Market chapter).",
+    "가진 유물은 게임이 끝나면 값의 50%로 정산돼요. 한도: 결투 보너스 합계 +3, 이자·배당·추격금 합계 라운드당 $5,000.": "Relics pay back 50% of their price at the end. Limits: duel bonuses +3 in all; interest, dividend and catch-up cash $5,000 a round in all.",
+})

@@ -48,7 +48,7 @@ func _initialize() -> void:
 			bad_text.append(id)
 	_ok("descriptions short (<= 70 chars), 해요체/명사형, English present", bad_text.is_empty(), str(bad_text))
 	_ok("every relic has its own icon", RM.RELICS.keys().all(func(id): return ResourceLoader.exists(str(preload("res://ui/tokens.gd").RELIC_ICONS.get(id, "")))))
-	_ok("synergy table and AI shopping lists name only real relics", RM.RELIC_SYNERGIES.keys().all(func(k): return RM.RELICS.has(k))
+	_ok("synergy table and AI shopping lists name only real relics", RM.RELIC_LINKS.keys().all(func(k): return Array(k.split("+")).all(func(i): return RM.RELICS.has(i)))
 		and RM.AI_RELIC_ARCHETYPES.values().all(func(l): return l.all(func(k): return RM.RELICS.has(k))) and RM.RELIC_POWER.size() == 18)
 
 	# ---- house duel cap: relic bonuses add to at most +3; the die always matters

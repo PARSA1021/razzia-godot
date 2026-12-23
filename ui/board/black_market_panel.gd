@@ -39,6 +39,9 @@ var _owned_icons: HBoxContainer
 var _owned_flow: HFlowContainer = null
 var _owned_confirm_lbl: Label = null
 var _pending_sell_id: String = ""
+var _mom_box: PanelContainer = null
+var _mom_btn: Button = null
+var _mom_cashed := 0
 var _owned_expanded: bool = true
 var _buy_btns: Array = []
 var _close_btn: Button = null
@@ -112,6 +115,11 @@ func _build_ui() -> void:
 		tip.add_child(tl)
 		body_box.add_child(tip)
 
+	if RelicManager.momentum_on(state):          # v44: the first thing to settle here: cash the streak in, or carry it on
+		_mom_box = PanelContainer.new()
+		_mom_box.name = "MomentumBox"
+		body_box.add_child(_mom_box)
+
 	# --- Section 1: Relics header + Secondary Reroll button ---
 	var rel_hdr := HBoxContainer.new()
 	rel_hdr.add_theme_constant_override("separation", 10)
@@ -172,7 +180,7 @@ func _build_ui() -> void:
 
 	# --- Footer: Info note (left) + Secondary Skip button & single Primary CTA button (right) ---
 	var hint_lbl := W.label(
-		KoreanWrap.wrap_text(tr("가진 유물은 게임이 끝나면 값의 50%가 자산으로 정산돼요. 유물 결투 보너스는 합쳐서 최대 +3이에요.")),
+		KoreanWrap.wrap_text(tr("가진 유물은 게임이 끝나면 값의 50%로 정산돼요. 한도: 결투 보너스 합계 +3, 이자·배당·추격금 합계 라운드당 $5,000.") if RelicManager.momentum_on(state) else tr("가진 유물은 게임이 끝나면 값의 50%가 자산으로 정산돼요. 유물 결투 보너스는 합쳐서 최대 +3이에요.")),
 		int(round(maxf(12.0, 13.0 * u))), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_LEFT, 500
 	)
 	hint_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -214,6 +222,7 @@ func _on_resized() -> void:
 func _rebuild_all_sections() -> void:
 	_on_resized()
 	_rebuild_cards()
+	_rebuild_momentum()
 	_rebuild_contraband()
 	_rebuild_owned_strip()
 	_update_reroll_button()
@@ -287,7 +296,7 @@ func _build_relic_card(item: Dictionary) -> Control:
 	elif completes_set:
 		badge_row.add_child(UIBadge.make_status(tr("2세트 완성!"), "cat_synergy", T.WALNUT_HI, T.GOLD, T.GOLD, u * 0.86))
 	elif is_syn:
-		badge_row.add_child(UIBadge.make_status(tr("시너지 추천"), "cat_synergy", Color("1e1428"), Color("b88cff"), T.GOLD_LIGHT, u * 0.86))
+		badge_row.add_child(UIBadge.make_status(tr("내 유물과 연결"), "cat_synergy", Color("1e1428"), Color("b88cff"), T.GOLD_LIGHT, u * 0.86))
 	cv.add_child(badge_row)
 
 	# Icon + Name
@@ -308,12 +317,13 @@ func _build_relic_card(item: Dictionary) -> Control:
 
 	# Synergy partner hint line (shows WHICH owned relic this combos with)
 	if is_syn:
-		var partner_names: Array = []
-		for prid in syn_with.slice(0, 2):
-			partner_names.append(RelicManager.display_name(str(prid)))
+		# v44: the partner AND what the two do together (RelicManager.RELIC_LINKS); no real link, no badge
 		var syn_line := ""
-		if not partner_names.is_empty():
-			syn_line = tr("연계: %s") % ", ".join(partner_names)
+		if not syn_with.is_empty():
+			var mate := str(syn_with[0])
+			syn_line = "%s: %s" % [RelicManager.display_name(mate), str(RelicManager.link_between(state, rid, mate).get("en" if Settings.language == "en" else "ko", ""))]
+			if syn_with.size() > 1:
+				syn_line += tr(" (외 %d)") % (syn_with.size() - 1)
 		if syn_line != "":
 			var sl := W.label(KoreanWrap.wrap_text(syn_line), int(round(maxf(12.0, 12.0 * u))), T.GOLD_LIGHT if not completes_set else T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
 			sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -372,6 +382,86 @@ func _build_relic_card(item: Dictionary) -> Control:
 	_buy_btns.append(btn)
 	cv.add_child(btn)
 	return p
+
+
+## 기세: what I hold, what it pays now, what one more step would pay and what a failed round would leave.
+func _rebuild_momentum() -> void:
+	if _mom_box == null or not is_instance_valid(_mom_box):
+		return
+	for c in _mom_box.get_children():
+		_mom_box.remove_child(c)
+		c.queue_free()
+	_mom_btn = null
+	var lv := RelicManager.momentum_level(state, human_id)
+	var pay := RelicManager.momentum_pay(state, human_id)
+	_mom_box.add_theme_stylebox_override("panel", W.sb(T.WALNUT_HI if pay > 0 else T.BG_PANEL, T.GOLD if pay > 0 else T.FRAME_MUTED, 2 if pay > 0 else 1, 8, Vector4(14, 8, 14, 8)))
+	var row: BoxContainer = HBoxContainer.new() if landscape else VBoxContainer.new()
+	row.add_theme_constant_override("separation", int(round(16.0 * u)) if landscape else 6)
+	_mom_box.add_child(row)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 4)
+	left.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	left.add_child(W.label(tr("기세 %d") % lv, int(round(maxf(18.0, 20.0 * u))), T.GOLD if lv > 0 else T.TEXT_DIM, "title", HORIZONTAL_ALIGNMENT_LEFT, 800))
+	var pips := MomentumPips.new()
+	pips.level = lv
+	pips.custom_minimum_size = Vector2(110.0 * u, 9.0 * u)
+	left.add_child(pips)
+	row.add_child(left)
+	var lines: Array = []
+	if _mom_cashed > 0:
+		lines.append(tr("%s 챙겼어요. 다음 성공부터 새로 쌓여요.") % T.money(_mom_cashed))
+	elif lv <= 0:
+		lines.append(tr("직전과 다른 방식으로 성공하면 +1, 실패하면 -2. 2부터 돈으로 챙길 수 있어요."))
+	else:
+		var last := RelicManager.momentum_last(state, human_id)
+		var kinds := {"SOLO": "독차지", "DEAL": "합의", "DUEL": "결투 승리", "RAID": "단속 성공"}
+		var others: Array = []
+		for k in kinds:
+			if k != last or RelicManager.has_relic(state, human_id, "hot_hand"):
+				others.append(tr(kinds[k]))
+		if lv < RelicManager.MOMENTUM_MAX:
+			lines.append(tr("%s 중 하나를 해내면 기세 %d · %s") % [" · ".join(others), lv + 1, T.money(RelicManager.momentum_pay(state, human_id, lv + 1))])
+		else:
+			lines.append(tr("최고예요. 더 들고 있어도 커지지 않아요."))
+		var drop := maxi(0, lv - RelicManager.MOMENTUM_FAIL)
+		lines.append(tr("실패하면 기세 %d (%s) · 그냥 나가면 그대로 이어져요") % [drop, T.money(RelicManager.momentum_pay(state, human_id, drop))])
+	var txt := W.label(KoreanWrap.wrap_text("\n".join(lines)), int(round(maxf(13.0, 14.0 * u))), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
+	txt.name = "MomentumText"
+	txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	txt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(txt)
+	if pay > 0:
+		_mom_btn = W.button(tr("챙기기 +%s") % T.money(pay), "secondary", int(round(maxf(14.0, 15.0 * u))), Vector2(170.0 * u, 46.0))
+		_mom_btn.name = "MomentumBank"
+		_mom_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_mom_btn.pressed.connect(_on_bank_pressed)
+		row.add_child(_mom_btn)
+
+
+func _on_bank_pressed() -> void:
+	var m0: int = RelicManager.get_player_money(state, human_id)
+	var res: Dictionary = RelicManager.bank_momentum(state, human_id)
+	if not res.get("ok", false):
+		return
+	_mom_cashed = int(res["amount"])
+	Audio.play("cash_big" if int(res["level"]) >= 4 else "ching")
+	_refresh_views()
+	if _close_btn != null and is_instance_valid(_close_btn):
+		(func():
+			if is_instance_valid(_close_btn):
+				_close_btn.grab_focus()).call_deferred()          # stay at the top of the page: the shelf is the next thing to read
+	_money_fx(m0)
+
+
+class MomentumPips extends Control:
+	var level := 0
+
+	func _draw() -> void:
+		var gap := 4.0
+		var w := (size.x - gap * 4.0) / 5.0
+		for i in range(5):
+			draw_rect(Rect2(float(i) * (w + gap), 0, w, size.y), Color("e88a3a").lerp(Color("fff0cc"), float(i) / 6.0) if i < level else Color(1, 1, 1, 0.14))
 
 
 func _rebuild_contraband() -> void:
@@ -659,8 +749,14 @@ func _wire_focus_neighbors() -> void:
 		cur.focus_neighbor_right = cur.get_path_to(nxt)
 		if _reroll_btn != null and is_instance_valid(_reroll_btn) and not _reroll_btn.disabled:
 			cur.focus_neighbor_top = cur.get_path_to(_reroll_btn)
+		elif _mom_btn != null and is_instance_valid(_mom_btn):
+			cur.focus_neighbor_top = cur.get_path_to(_mom_btn)
 		if _close_btn != null and is_instance_valid(_close_btn):
 			cur.focus_neighbor_bottom = cur.get_path_to(_close_btn)
+	if _mom_btn != null and is_instance_valid(_mom_btn):          # the pad reaches the cash-in button from the shelf and the footer
+		var below: Button = _reroll_btn if (_reroll_btn != null and is_instance_valid(_reroll_btn) and not _reroll_btn.disabled) else (active_buys[0] if not active_buys.is_empty() else _close_btn)
+		_mom_btn.focus_neighbor_bottom = _mom_btn.get_path_to(below)
+		below.focus_neighbor_top = below.get_path_to(_mom_btn)
 	if _close_btn != null and is_instance_valid(_close_btn) and not active_buys.is_empty():
 		_close_btn.focus_neighbor_top = _close_btn.get_path_to(active_buys[0])
 

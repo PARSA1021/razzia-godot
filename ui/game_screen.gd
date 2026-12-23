@@ -88,6 +88,7 @@ func begin(new_state: Dictionary, resume: bool = false, ai_rng_state = null, act
 		autosave_enabled = false          # a tutorial is never the game you Continue
 	if ai_rng_state != null:
 		ctl.ai_rng["rngState"] = int(ai_rng_state)
+	RelicManager.use_rule_text(state)          # v44: an older save keeps the old rules and so the old words
 	names = {}
 	for p in state["players"]:
 		names[p["id"]] = p["name"]

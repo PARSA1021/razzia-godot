@@ -421,6 +421,7 @@ class PlayerChip extends Control:
 	var vendetta := false: set = _set_vendetta
 	var is_boss := false: set = _set_boss
 	var relic_ids: Array = []: set = _set_relic_ids
+	var heat := 0: set = _set_heat       # v44: a rival's momentum (기세), five pips along the chip's foot
 	var hand_size := 5
 	var personality := ""        # AI characters get their portrait instead of the initial
 	var rank := 0: set = _set_rank       # v22: my place at the table (shown on my own chip only)
@@ -450,6 +451,11 @@ class PlayerChip extends Control:
 	func _set_relic_ids(v: Array) -> void:
 		relic_ids = v
 		queue_redraw()
+
+	func _set_heat(v: int) -> void:
+		if v != heat:
+			heat = v
+			queue_redraw()
 
 	func _set_rank(v: int) -> void:
 		if v != rank:
@@ -608,7 +614,12 @@ class PlayerChip extends Control:
 		var rel_n := mini(relic_ids.size(), rel_cap)
 		var ico_sz := clampf(h * (0.30 if is_me else 0.27), 11.0, 18.0 if is_me else 15.0)
 		var extra_n := maxi(0, relic_ids.size() - rel_cap)
-		var rel_w := (float(rel_n) * (ico_sz + 3.0) + (16.0 if extra_n > 0 else 0.0)) if rel_n > 0 else 0.0
+		# v44: with four or five relics the icons sat on top of the money: show as many as leave the figure readable, "+N" for the rest
+		var m_need := T.font("money", 800).get_string_size(T.money(money), HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(9, int(h * 0.24))).x + 6.0
+		while rel_n > 1 and float(rel_n) * (ico_sz + 3.0) + (24.0 if extra_n > 0 else 0.0) + m_need > content_w:
+			rel_n -= 1
+			extra_n += 1
+		var rel_w := (float(rel_n) * (ico_sz + 3.0) + (24.0 if extra_n > 0 else 0.0)) if rel_n > 0 else 0.0
 		var money_w := maxf(46.0, content_w - (rel_w + 4.0 if rel_w > 0.0 else 0.0))
 		var disp_m := int(round(shown / 1000.0)) * 1000 if (money % 1000 == 0 and absf(shown - float(money)) > 1.0) else int(round(shown))
 		var mstr := T.money(disp_m)
@@ -628,7 +639,7 @@ class PlayerChip extends Control:
 				rx += ico_sz + 3.0
 			if extra_n > 0:
 				var ef := T.font("ui", 800)
-				draw_string(ef, Vector2(rx, h * 0.83), "+%d" % extra_n, HORIZONTAL_ALIGNMENT_LEFT, 16.0, maxi(9, int(ico_sz * 0.78)), T.GOLD)
+				draw_string(ef, Vector2(rx, h * 0.83), "+%d" % extra_n, HORIZONTAL_ALIGNMENT_LEFT, 24.0, maxi(9, int(ico_sz * 0.78)), T.GOLD)
 
 		if dealer_on_avatar:
 			var bc := Vector2(h * 0.24, h * 0.24)
@@ -646,6 +657,10 @@ class PlayerChip extends Control:
 			var cs := minf(h * 0.15, status_col_w * 0.26)
 			draw_line(Vector2(cx - cs, cy), Vector2(cx - cs * 0.2, cy + cs), T.OK, 2.2, true)
 			draw_line(Vector2(cx - cs * 0.2, cy + cs), Vector2(cx + cs * 1.15, cy - cs), T.OK, 2.2, true)
+		if heat > 0:
+			var pw := clampf(h * 0.12, 5.0, 9.0)
+			for i in range(5):
+				draw_rect(Rect2(x0 + float(i) * (pw + 2.5), h - 5.0, pw, 3.0), Color("e88a3a") if i < heat else Color(1, 1, 1, 0.14))
 		_draw_shift()
 
 

@@ -27,6 +27,13 @@ const TIERS := [
 	{"at": 6, "ko": "잭팟 러시!", "col": Color("fff0cc")},
 ]
 
+## v44: in a Syndicate Run the meter shows 기세 (engine/relic_manager.gd momentum) instead of the combo: `combo` then IS the level
+## (0..5, set only by the engine's MOMENTUM events), the pips are its five steps and the word beside it is what cashing in pays.
+## The round's take under it works as before. Classic games and older saves keep the combo.
+var momentum := false
+var pay := 0
+var _step := 0                      # chips landed this round (the rising note only)
+
 var u := 1.0
 var combo := 0
 var best := 0
@@ -57,6 +64,8 @@ func _init() -> void:
 
 func tier_index(c: int = -1) -> int:
 	var n := combo if c < 0 else c
+	if momentum:
+		return clampi(n - 1, 0, TIERS.size() - 1)
 	var idx := 0
 	for i in range(TIERS.size()):
 		if n >= int(TIERS[i]["at"]):
@@ -69,8 +78,49 @@ func tier_color() -> Color:
 
 
 func tier_word() -> String:
+	if momentum:
+		return T.money(pay) if pay > 0 else T.t("%d부터 챙김") % 2
 	var w: String = TIERS[tier_index()]["ko"]
 	return T.t(w) if w != "" else ""
+
+
+func title() -> String:
+	return T.t("기세 %d") % combo if momentum else "COMBO ×%d" % combo
+
+
+## v44: the engine moved my momentum. why: NEW / HOT_HAND (+1), SAME / TRUCK (held), FAIL (-2), "" = just show the state.
+func set_momentum(level: int, new_pay: int, note := "", why := "", quiet := true) -> void:
+	var was := combo
+	combo = clampi(level, 0, 5)
+	best = maxi(best, combo)
+	game_best = maxi(game_best, combo)
+	pay = new_pay
+	if note != "":
+		last_label = note
+	if combo <= 0 and total <= 0 and was <= 0:
+		visible = false
+		return
+	visible = true
+	_hide_at = 0.0
+	broken = 0.0
+	if _tw != null and _tw.is_valid():
+		_tw.kill()
+	modulate.a = 1.0
+	shown_total = float(total)
+	if not quiet:
+		if combo > was:
+			Audio.play_combo("relic_chime", combo + 1)
+			if combo >= 3:
+				Audio.play_pitched("cash_big" if combo >= 5 else "achieve", 0.98 + 0.05 * float(combo), 0.5)
+		elif combo < was:
+			Audio.play_pitched("denied", 0.85, 0.0)
+		if combo != was and not Settings.reduce_motion:
+			_punch = 1.0 + 0.07 * float(maxi(combo, 1))
+			if combo > was:
+				_ring = 1.0
+				_burst(6 + combo * 3)
+	set_process(true)
+	queue_redraw()
 
 
 ## One more hit for me this round. amount may be 0 (a relic that bends a rule instead of paying).
@@ -84,9 +134,11 @@ func credit(amount: int) -> void:
 
 func add(amount: int, label: String, quiet := false, do_credit := true) -> void:
 	var prev_tier := tier_index()
-	combo += 1
-	best = maxi(best, combo)
-	game_best = maxi(game_best, combo)
+	_step += 1
+	if not momentum:
+		combo += 1
+		best = maxi(best, combo)
+		game_best = maxi(game_best, combo)
 	if do_credit:
 		credit(amount)
 	last_label = label
@@ -95,9 +147,10 @@ func add(amount: int, label: String, quiet := false, do_credit := true) -> void:
 	broken = 0.0
 	var motion := not Settings.reduce_motion and not quiet
 	if not quiet:
-		Audio.play_combo("chip_clink", combo - 1)
-		if combo >= 2:
-			Audio.play_combo("relic_chime", mini(combo + 2, 12))
+		var note := _step if momentum else combo
+		Audio.play_combo("chip_clink", note - 1)
+		if note >= 2:
+			Audio.play_combo("relic_chime", mini(note + 2, 12))
 	var tier_up := tier_index() > prev_tier and combo >= 2
 	if tier_up and not quiet:
 		Audio.play_pitched("cash_big" if tier_index() >= 3 else "achieve", 1.0 + 0.05 * float(tier_index()), 0.5)
@@ -129,6 +182,13 @@ func relabel(label: String) -> void:
 ## lands on it exactly. Income keeps the streak alive (and counts a round; 3 / 5 / 7 rounds ring a milestone),
 ## a dry round breaks it.
 func end_round(gained: int = -1) -> void:
+	if momentum:
+		if gained >= 0:
+			total = gained
+			shown_total = float(gained)
+			queue_redraw()
+		_round_had_income = false
+		return
 	if gained >= 0:
 		if gained > 0:
 			_round_had_income = true
@@ -168,8 +228,14 @@ func end_round(gained: int = -1) -> void:
 func reset_round() -> void:
 	_round_had_income = false
 	total = 0
+	_step = 0
 	shown_total = 0.0
 	milestone = ""
+	if momentum:
+		last_label = ""
+		visible = combo > 0
+		queue_redraw()
+		return
 	if combo > 0:
 		last_label = T.t("새 라운드 · 콤보 유지 중")
 	queue_redraw()
@@ -188,7 +254,7 @@ func show_broken_static(from: int, reason: String) -> void:
 
 ## The streak ends: a clear, short "broken" beat (crack, grey, falling note), then the meter slides away.
 func break_combo(reason: String, quiet := false) -> void:
-	if combo <= 0:
+	if combo <= 0 or momentum:
 		return
 	_broken_from = combo
 	_broken_reason = reason
@@ -261,7 +327,7 @@ func _draw() -> void:
 	if broken > 0.0:
 		_draw_broken()
 		return
-	if combo <= 0:
+	if combo <= 0 and not (momentum and total > 0):
 		return
 	# v22: before anything is earned this round the meter only says "the combo is alive" - no "+$0", no
 	# "새 라운드 · 콤보 유지 중" line. A plate half the height, sitting on the player's own chip below it.
@@ -288,13 +354,13 @@ func _draw() -> void:
 	# title: COMBO xN + tier word (+ streak flame)
 	var tf := T.font("title", 800)
 	var tp := int(round(22.0 * u))
-	var title := "COMBO ×%d" % combo
-	draw_string(tf, Vector2(x0, r.position.y + 10.0 * u + tp * 0.82), title, HORIZONTAL_ALIGNMENT_LEFT, -1, tp, col)
-	var tx := x0 + tf.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, tp).x + 8.0 * u
+	var head := title()
+	draw_string(tf, Vector2(x0, r.position.y + 10.0 * u + tp * 0.82), head, HORIZONTAL_ALIGNMENT_LEFT, -1, tp, col)
+	var tx := x0 + tf.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, tp).x + 8.0 * u
 	var word := tier_word()
 	var wf := T.font("ui", 800)
 	var wp := int(round(13.0 * u))
-	if word != "" and combo >= 2:
+	if word != "" and (combo >= 2 or (momentum and combo == 1)):
 		draw_string(wf, Vector2(tx, r.position.y + 10.0 * u + tp * 0.78), word, HORIZONTAL_ALIGNMENT_LEFT, r.end.x - tx - 8.0 * u, wp, T.IVORY)
 	# running total for the round
 	var mf := T.font("money", 800)
@@ -353,10 +419,10 @@ func _draw_slim(quiet: bool) -> void:
 	var x0 := r.position.x + 12.0 * u
 	var tf := T.font("title", 800)
 	var tp := int(round(17.0 * u))
-	var title := "COMBO ×%d" % combo
+	var head := title()
 	var ty := r.position.y + 8.0 * u + tp * 0.82
-	draw_string(tf, Vector2(x0, ty), title, HORIZONTAL_ALIGNMENT_LEFT, -1, tp, col)
-	var tx := x0 + tf.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, tp).x + 8.0 * u
+	draw_string(tf, Vector2(x0, ty), head, HORIZONTAL_ALIGNMENT_LEFT, -1, tp, col)
+	var tx := x0 + tf.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, tp).x + 8.0 * u
 	var wf := T.font("ui", 800)
 	var wp := int(round(12.0 * u))
 	var right_txt := (T.t("%d라운드 유지") % streak) if streak >= 2 else (tier_word() if combo >= 2 else "")

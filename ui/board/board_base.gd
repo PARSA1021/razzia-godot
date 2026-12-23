@@ -398,6 +398,18 @@ func _rounds_total_from(round_n: int, deck_after_deal: int) -> int:
 	return round_n + int(ceil(float(maxi(0, deck_after_deal)) / float(per)))
 
 
+## v44: the meter shows my momentum as the engine holds it now (sitting down, resuming, leaving the market).
+func _sync_momentum() -> void:
+	if combo_meter == null or not is_instance_valid(combo_meter):
+		return
+	combo_meter.momentum = RelicManager.momentum_on(state)
+	if combo_meter.momentum and human_id != "":
+		combo_meter.set_momentum(RelicManager.momentum_level(state, human_id), RelicManager.momentum_pay(state, human_id))
+
+
+const MOMENTUM_KIND := {"SOLO": "독차지", "DEAL": "합의", "DUEL": "결투 승리", "RAID": "단속 성공", "BUST": "단속에 걸림", "EMPTY": "단속 허탕", "LOST": "결투 패배"}
+
+
 func _update_hud() -> void:
 	var rnd := int(disp["round"])
 	var tot := maxi(_total_rounds, rnd)
@@ -439,6 +451,10 @@ func _update_hud() -> void:
 				tip_lines.append(("%s · %s" % [c.player_name, plbl]) if plbl != "" else c.player_name)
 				if tell != "":
 					tip_lines.append("%s: %s" % [tr("성향"), tell])
+				var heat_n := RelicManager.momentum_level(state, pid)
+				c.heat = heat_n
+				if heat_n > 0:
+					tip_lines.append(tr("기세 %d") % heat_n + (" · " + tr("챙기면 %s") % T.money(RelicManager.momentum_pay(state, pid)) if RelicManager.momentum_pay(state, pid) > 0 else ""))
 				if not raw_rels.is_empty():
 					var rnames: Array = []
 					for rid_v in raw_rels:

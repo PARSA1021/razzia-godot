@@ -143,7 +143,7 @@ static func compute(events: Array, players: Array) -> Dictionary:
 					st[wid]["duel_wins"] = int(st[wid]["duel_wins"]) + 1
 			"RELIC_TRIGGERED":
 				var r_pid: String = str(e.get("playerId", ""))
-				if st.has(r_pid):
+				if st.has(r_pid) and str(e.get("relicId", "")) != "momentum":
 					st[r_pid]["relic_triggers"] = int(st[r_pid]["relic_triggers"]) + 1
 					st[r_pid]["relic_earned"] = int(st[r_pid]["relic_earned"]) + int(e.get("amount", 0))
 			"HEADLINE_ANNOUNCED":

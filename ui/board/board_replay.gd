@@ -23,7 +23,7 @@ const TIMINGS := {
 
 var _compact_duel: Control = null
 var _compact_duel_ev := {}
-var _relic_combo := 0
+var _chain: Array = []            # v44: what set off what this round, for me (see _chain_relic)
 const JACKPOT_AT := 100000      # a payout this big to me gets the jackpot treatment
 var _combo_tag := ""
 ## A relic's bonus cash arrives as MONEY_AWARDED + RELIC_TRIGGERED (same player, same amount, next seq): it is shown ONCE,
@@ -290,8 +290,19 @@ func _play_event(ev: Dictionary) -> void:
 				var rdef: Dictionary = RelicManager.get_definition(str(ev.get("relicId", "")))
 				var rtitle: String = str(rdef.get("name" if Settings.language == "en" else "name_ko", str(ev.get("relicId", ""))))
 				_toast(tr("[암시장] %s · [%s] 입수!") % [_nm(b_pid), rtitle], 2.2)
+		"MOMENTUM_CHANGED":
+			await _ev_momentum(ev)
+		"MOMENTUM_BANKED":
+			var mb_pid := str(ev.get("playerId", ""))
+			if not bool(ev.get("final", false)) and not _is_me(mb_pid):
+				if disp["money"].has(mb_pid):
+					_set_player_money(mb_pid, int(disp["money"][mb_pid]) + int(ev["amount"]), 0.25)
+				_update_hud()
+				_toast(tr("%s · 기세 %d 정산 +%s") % [_nm(mb_pid), int(ev["from"]), T.money(int(ev["amount"]))], 1.8)
+			elif _is_me(mb_pid) and combo_meter != null and is_instance_valid(combo_meter):
+				combo_meter.set_momentum(0, 0)
 		"RELIC_TRIGGERED":
-			_relic_combo += 1
+			_chain_relic(ev)
 			var rid: String = str(ev.get("relicId", ""))
 			var r_pid: String = str(ev.get("playerId", ""))
 			var r_amt: int = int(ev.get("amount", 0))
@@ -388,7 +399,7 @@ func _crowd_pace() -> float:
 
 
 func _ev_round_started(ev: Dictionary) -> void:
-	_relic_combo = 0
+	_chain.clear()
 	_duel_winner.clear()
 	# v28: rounds in the game, from the deck before this round's deal
 	var deck_now := int(disp["deck"])
@@ -937,7 +948,10 @@ func _ev_money_awarded(ev: Dictionary) -> void:
 			elif has_bar and str(_round_reason.get(id, "")) == "단속 허탕":
 				src = tr("수고비")
 			_combo_tag = ""
-			_coach("combo", "콤보", "돈을 벌 때마다 콤보가 +1 쌓여요. 돈을 못 번 라운드, 결투 패배, 내 도박꾼이 단속에 걸리면 끊겨요. 숫자는 이번 라운드 수익이에요.")
+			if combo_meter.momentum:
+				_coach("momentum", "기세", "직전과 다른 방식으로 성공할 때마다 기세가 +1 올라요. 실패하면 -2. 암시장에서 돈으로 챙기거나 더 키울 수 있어요.")
+			else:
+				_coach("combo", "콤보", "돈을 벌 때마다 콤보가 +1 쌓여요. 돈을 못 번 라운드, 결투 패배, 내 도박꾼이 단속에 걸리면 끊겨요. 숫자는 이번 라운드 수익이에요.")
 			# my money flies from the venue INTO the combo meter (one motion: payout -> combo step), then the HUD below it
 			_feed_combo(bv.global_center() if (bv != null and is_instance_valid(bv)) else Vector2.INF, amount, ("%s  +%s" % [src, T.money(amount)]) if src != "" else "+" + T.money(amount))
 	if bv != null and is_instance_valid(bv):
@@ -1127,4 +1141,57 @@ func _relic_source_name(rid: String, pid: String) -> String:
 			return tr("보스 현상금")
 		"boss":
 			return tr("보스 판돈")
+		"momentum":
+			return tr("기세 정산")
+		"comeback", "contraband":
+			return RelicManager.display_name(rid)
 	return tr("유물")
+
+
+## ===================================================================== v44: momentum and the chain ribbon
+
+func _ev_momentum(ev: Dictionary) -> void:
+	var pid := str(ev.get("playerId", ""))
+	if not _is_me(pid):
+		return                       # rivals: five pips on their chip (_update_hud), never a stop
+	var why := str(ev.get("why", ""))
+	var lv := int(ev.get("level", 0))
+	var was := int(ev.get("from", 0))
+	var kind := tr(str(MOMENTUM_KIND.get(str(ev.get("kind", "")), "")))
+	var note := ""
+	match why:
+		"NEW", "HOT_HAND":
+			note = tr("%s · 기세 +1") % kind if lv > was else tr("%s · 기세는 이미 최고") % kind
+		"SAME":
+			note = tr("%s 또 한 번 · 기세 그대로") % kind
+		"TRUCK":
+			note = tr("%s · 트럭이 기세를 지켰어요") % kind
+		"FAIL":
+			note = (tr("%s · 기세 %d") % [kind, lv - was]) if was > 0 else ""
+	if combo_meter != null and is_instance_valid(combo_meter):
+		combo_meter.set_momentum(lv, RelicManager.momentum_pay(state, human_id, lv), note, why, skip)
+	if not _chain.is_empty() and lv > 0:
+		_chain.append(tr("기세 %d") % lv)
+	if _chain.size() >= 3:                 # cause -> relic -> relic or momentum: worth reading as one sentence
+		_fx_chain(_chain)
+	_chain.clear()
+	if was != lv and not skip:
+		await _wait(0.35)
+
+
+## My relics that answer the same event, in the order the engine fired them: "단속 성공 → 부패 서장 +$15,000 → 기세 3".
+const CHAIN_CAUSE := {"RAID_SEIZURE_BONUS": "단속 성공", "SOLO_VENUE_BONUS": "독차지", "DEAL_KICKBACK": "합의", "DOUBLE_DOWN_JACKPOT": "결투 승리",
+	"BRIBE_COLLECTED": "단속 허탕", "TRUCK_GETAWAY": "단속에 걸림", "LEADER_BOUNTY": "1위를 꺾음", "VENDETTA_BOUNTY": "복수 성공", "STACK_GAINED": "결투 승리",
+	"TIE_SETTLEMENT": "결투 동점"}
+
+func _chain_relic(ev: Dictionary) -> void:
+	var det := str(ev.get("detail", ""))
+	if not _is_me(str(ev.get("playerId", ""))) or _between_rounds or not CHAIN_CAUSE.has(det):
+		return
+	if _chain.is_empty():
+		_chain.append(tr(str(CHAIN_CAUSE[det])))
+	var rid := str(ev.get("relicId", ""))
+	var amt := int(ev.get("amount", 0))
+	_chain.append("%s +%d" % [_relic_source_name(rid, human_id), amt] if det == "STACK_GAINED" else "%s +%s" % [_relic_source_name(rid, human_id), T.money(amt)])
+	if _chain.size() >= 3:
+		_fx_chain(_chain)
