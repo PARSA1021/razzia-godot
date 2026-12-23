@@ -18,7 +18,7 @@ SKIP_KEYS = {"한국어", "언어 · Language", "가", "힣"}   # language names
 
 def code_keys():
     files = sorted(glob.glob(os.path.join(ROOT, "ui", "**", "*.gd"), recursive=True)      # v39: every folder (components, menu, cards were skipped)
-                   
+                   + [os.path.join(ROOT, "platform", "input_bindings.gd")]
                    + [os.path.join(ROOT, "platform", "input_mode_manager.gd"), os.path.join(ROOT, "engine", "relic_manager.gd"),
                       os.path.join(ROOT, "ai", "nego_model.gd")])  # v16: nego_model's tier labels are shown in the UI
     lit = re.compile(r'"((?:[^"\\]|\\.)*)"')

@@ -4,7 +4,7 @@ extends RefCounted
 ##   게임   language (pause), animation speed (menu), reduce motion, dialogue scenes, first-game tips (menu)
 ##   소리   mix presets, master (with mute) / music / effects / buttons, mute in background
 ##   화면   performance preset and window mode (only where the platform manager runs)
-##   조작   (pause) the buttons of the device in use + the rules screen
+##   조작   every action with its key and pad button, changeable (ui/controls_panel.gd)
 ## Every change is saved at once, as before.
 
 const T = preload("res://ui/tokens.gd")
@@ -103,6 +103,8 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 		var on: bool = int(i) == 0
 		Settings.beginner_hints = on
 		Settings.coach_on = on
+		if on:
+			preload("res://ui/learning.gd").replay_tips()      # switched on by hand = show me the explanations again
 		Settings.save_settings(), int(15 * u))))
 
 	# ③ 편안한 화면 (모션 줄이기 + 화면 흔들림 통합)
@@ -195,6 +197,10 @@ static func build(u: float, ctx: Dictionary) -> VBoxContainer:
 		d.add_child(dh)
 		labels.append("화면")
 		pages.append(d)
+
+	# --- 조작 (v42): the buttons of every action, changeable
+	labels.append("조작")
+	pages.append(preload("res://ui/controls_panel.gd").make(u, 2 if menu and float(ctx.get("max_size", Vector2.ZERO).x) > 860.0 else 1))
 
 	# --- 저장 관리 (Save Management)
 	var sm := _page(u)

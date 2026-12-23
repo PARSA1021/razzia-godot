@@ -232,7 +232,7 @@ func _run() -> void:
 			var mb := []
 			for b in game.modal_layer.find_children("*", "Button", true, false):
 				mb.append(b.text)
-			print("  [hb] f=%d mode=%s text=%s disp_round=%s state_round=%s sel=%s bar=%s nego=%s modal=%s halted=%s" % [frames, tut.mode, tut._text.text.substr(0, 30), str(game.disp.get("round")), str(game.state.get("round")), game._awaiting_select, game._awaiting_bar, game.nego.visible, str(mb), game._tutorial_halted])
+			print("  [hb] f=%d mode=%s text=%s disp_round=%s state_round=%s sel=%s bar=%s nego=%s modal=%s halted=%s" % [frames, tut.mode, KoreanWrap.strip(tut._text.text).substr(0, 30), str(game.disp.get("round")), str(game.state.get("round")), game._awaiting_select, game._awaiting_bar, game.nego.visible, str(mb), game._tutorial_halted])
 		if tut.mode == "choice":
 			await _frames(20)
 			await _snap("09_finale")
@@ -242,8 +242,8 @@ func _run() -> void:
 			await _frames(60)
 			break
 		if tut.mode == "talk":
-			if tut._text.text != last_text:
-				last_text = tut._text.text
+			if KoreanWrap.strip(tut._text.text) != last_text:
+				last_text = KoreanWrap.strip(tut._text.text)
 				stats["talk"] += 1
 				await _frames(30)
 				if stats["talk"] == 1:
@@ -271,8 +271,8 @@ func _run() -> void:
 			continue
 		if tut.mode == "do":
 			stuck += 1
-			if tut._text.text != last_text:
-				last_text = tut._text.text
+			if KoreanWrap.strip(tut._text.text) != last_text:
+				last_text = KoreanWrap.strip(tut._text.text)
 				stats["do"] += 1
 				stuck = 0
 				await _frames(25)
@@ -286,7 +286,7 @@ func _run() -> void:
 					await _click(_btn(bi, "닫기"))
 				await _frames(10)
 				continue
-			if game._awaiting_select and ("눌러 봐" in tut._text.text or tut._text.text.begins_with("Tap ")):     # the venue-card beat (Korean or English)
+			if game._awaiting_select and ("눌러 봐" in KoreanWrap.strip(tut._text.text) or KoreanWrap.strip(tut._text.text).begins_with("Tap ")):     # the venue-card beat (Korean or English)
 				await _snap("03a_open_info")
 				if pad:
 					await _pad(JOY_BUTTON_Y)
@@ -355,7 +355,7 @@ func _run() -> void:
 				await _frames(10)
 				continue
 			if stuck > 600:
-				_ok("a 'do' step can always be answered", false, tut._text.text)
+				_ok("a 'do' step can always be answered", false, KoreanWrap.strip(tut._text.text))
 				break
 			continue
 		# no beat: the table plays on (cutscene-free); keep going

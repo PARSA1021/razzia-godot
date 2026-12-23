@@ -34,7 +34,9 @@ func _input(event: InputEvent) -> void:
 			Audio.play("panel_close")
 			get_viewport().set_input_as_handled()
 			return
-		if (is_pause or not (_awaiting_select and selected_view != null)) and not _overlay_open():
+		# v42: an open negotiation can be paused too (Start / Esc; the pad's B still belongs to the negotiation)
+		var nego_only: bool = nego != null and nego.visible and not _other_overlay_open() and (is_pause or event is InputEventKey)
+		if (is_pause or not (_awaiting_select and selected_view != null)) and (nego_only or not _overlay_open()):
 			_on_exit_pressed()
 			get_viewport().set_input_as_handled()
 			return
@@ -162,9 +164,10 @@ func _gui_input(event: InputEvent) -> void:
 func _coach(key: String, title: String, body: String, at_top: bool = false) -> void:
 	if not Settings.coach_on or _coach_shown.has(key) or human_id == "" or bot.is_valid() or skip or not _alive or tutorial != null:
 		return
-	if Settings.tutorial_done and key in ["card", "extra", "extra_ai"]:
-		return                          # Sal already taught these, by doing them
+	if not Learning.wants_tip(key):
+		return                          # v42: already explained once, or already done by hand (Sal's table, the notebook, a game)
 	_coach_shown[key] = true
+	Learning.tip_shown(key)
 	_coach_hide()
 	var panel := PanelContainer.new()
 	panel.name = "Coach"
@@ -392,10 +395,18 @@ func _on_bar_chosen(bar_id: String) -> void:
 		_human_action.emit({"type": "PLACE_EXTRA_MONEY", "playerId": human_id, "barId": bar_id})
 
 
+## v42: the controller in use went away (flat battery, cable out): stop the game where it is, whatever is on screen.
+func _on_active_pad_lost(_device: int) -> void:
+	if not _alive or get_tree().paused or not is_visible_in_tree() or human_id == "" or bot.is_valid():
+		return
+	_on_exit_pressed(tr("컨트롤러 연결이 끊겨서 멈췄어요. 다시 연결하거나 다른 장치로 계속하세요."))
+
+
 ## Sound settings inside the in-game menu (the ⎋ button): on/off + volume for music and effects. Changes apply at once and are saved.
-func _on_exit_pressed() -> void:
+func _on_exit_pressed(reason := "") -> void:
 	if modal_layer.has_node("ExitConfirm"):
 		return
+	var back_to: Control = get_viewport().gui_get_focus_owner()
 	var panel := PanelContainer.new()
 	panel.name = "ExitConfirm"
 	panel.add_to_group("focus_scope")         # v20: the D-pad stays inside the pause panel (InputModeManager guard)
@@ -407,7 +418,11 @@ func _on_exit_pressed() -> void:
 	vb.add_theme_constant_override("separation", int(10 * u))
 	panel.add_child(vb)
 	vb.add_child(W.label("잠시 멈춤", int(26 * u), T.GOLD, "title", HORIZONTAL_ALIGNMENT_CENTER, 800))
-	var save_note := tr("튜토리얼은 저장되지 않아요.") if not autosave_enabled else (tr("슬롯 %d에 자동 저장 중 · 카드를 고를 때마다 저장돼요.") % SaveStore.slot)
+	if reason != "":
+		var rl := W.label(reason, int(16 * u), T.GOLD_LIGHT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
+		rl.name = "PauseReason"
+		vb.add_child(rl)
+	var save_note := tr("끝낸 판까지 기억해요. 나중에 이어서 배울 수 있어요.") if not autosave_enabled else (tr("슬롯 %d에 자동 저장 중 · 카드를 고를 때마다 저장돼요.") % SaveStore.slot)
 	var sl := W.label(save_note, int(14 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
 	sl.name = "SaveNote"
 	vb.add_child(sl)
@@ -416,19 +431,15 @@ func _on_exit_pressed() -> void:
 	top_btns.add_theme_constant_override("separation", int(14 * u))
 	vb.add_child(top_btns)
 	vb.add_child(W.rule(u, 1))
-	# Phase 29: the settings are tabs that each fit on the screen (no scrolling); the controls and the rules are a tab too
-	var ctl := VBoxContainer.new()
-	ctl.add_theme_constant_override("separation", int(12 * u))
-	var keys_l := W.label(tr("%s 계속 · %s 확인 · %s 고른 카드의 술집 정보 · %s 연출 건너뛰기 · %s 음소거") % [
-		IMM.prompt_for(get_tree(), "pause"), IMM.prompt_for(get_tree(), "accept"), IMM.prompt_for(get_tree(), "venue_info"),
-		IMM.prompt_for(get_tree(), "skip_anim"), IMM.prompt_for(get_tree(), "mute")], int(15 * u), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
-	keys_l.autowrap_mode = TextServer.AUTOWRAP_WORD
-	keys_l.custom_minimum_size = Vector2(380.0 * u, 0)
-	ctl.add_child(keys_l)
-	var how := W.button("게임 방법 보기", "secondary", int(16 * u), Vector2(0, 46.0 * u))
-	# while paused only modal_layer runs: the help screen must live there, or it could not be read or closed
-	how.pressed.connect(func(): modal_layer.add_child(HelpScreen.new()))
-	ctl.add_child(how)
+	# Phase 29: the settings are tabs that each fit on the screen (no scrolling)
+	# v42: Sal's notebook sits next to 계속하기, not inside a settings tab
+	var how := W.button("Sal의 수첩", "secondary", int(17 * u), Vector2(150.0 * u, 52.0 * u))
+	how.name = "NotebookButton"
+	# while paused only modal_layer runs: the notebook must live there, or it could not be read or closed
+	how.pressed.connect(func():
+		var nb := Notebook.new()
+		nb.in_game = true
+		modal_layer.add_child(nb))
 	var view := get_viewport_rect().size
 	var tabs := SettingsPanel.build(u, {
 		"menu": false, "tree": get_tree(),
@@ -437,22 +448,22 @@ func _on_exit_pressed() -> void:
 			(func():
 				_close_pause()
 				_on_exit_pressed()).call_deferred(),
-		"extra": [["조작", ctl]],
 		"max_size": Vector2(view.x * 0.94 - 70.0 * u, view.y * 0.92 - 250.0 * u),
 	})
 	vb.add_child(tabs)
 	var stay := W.button("계속하기", "primary", int(19 * u), Vector2(176.0 * u, 52.0 * u))
 	var leave := W.button("나가기", "danger", int(19 * u), Vector2(176.0 * u, 52.0 * u))
 	top_btns.add_child(stay)
+	top_btns.add_child(how)
 	top_btns.add_child(leave)
 	modal_layer.add_child(panel)
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_PASS
 	_set_paused(true)
-	stay.pressed.connect(_close_pause)
+	stay.pressed.connect(func():
+		_close_pause()
+		if back_to != null and is_instance_valid(back_to) and back_to.is_visible_in_tree():
+			back_to.grab_focus())
 	leave.pressed.connect(func():
-		if tutorial_mode and not Settings.tutorial_done:
-			Settings.tutorial_done = true
-			Settings.save_settings()
 		_set_paused(false)
 		exit_requested.emit())
 	stay.grab_focus()

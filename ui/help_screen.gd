@@ -59,6 +59,9 @@ const KEY_LINE := {
 	11: "유물로 규칙을 비틀고, 3막 보스를 넘어서요.",
 	12: "돈을 벌 때마다 콤보 +1, 못 벌면 끊겨요.",
 }
+# duel-call share measured by tools/cast_sim.gd (the real cast, 6 players, all NORMAL, 400 games, house rules, v40; the old 51/69/86 predated the v13 negotiation model): how often each archetype answers an offer with DUEL
+const DUEL_SHARE := {"CONSERVATIVE": 28, "OPPORTUNIST": 35, "AGGRESSIVE": 56}
+var start_page := 0             # v42: Sal's notebook opens the guide at a chapter (an id of ORDER, 0 = the first page)
 var _titles: Array = []         # in reading order (tests and the counter read this)
 var _cat_btns: Array[Button] = []
 
@@ -116,7 +119,7 @@ func _ready() -> void:
 			_go(_page + 1))
 	_frame.footer_right.add_child(_next)
 
-	_go(0)
+	_go(maxi(0, ORDER.find(start_page)))
 	_next.focus_neighbor_top = _next.get_path_to(_frame.close_btn)      # v40: the pad reaches the close button from "다음" (B closes too)
 	_frame.close_btn.focus_neighbor_bottom = _frame.close_btn.get_path_to(_next)
 	_next.grab_focus.call_deferred()
@@ -146,7 +149,7 @@ func _step_category(delta: int) -> void:
 
 func _input(event: InputEvent) -> void:
 	# the overlay owns the keyboard while it is open (the game screen would otherwise move its card focus)
-	if event.is_action_pressed("ui_cancel") or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B):
+	if event.is_action_pressed("ui_cancel"):
 		close()
 	elif event.is_action_pressed("ui_left"):
 		_back()
@@ -190,10 +193,10 @@ func _go(i: int, _last_part: bool = false) -> void:
 			cat_name = T.t(str(CATEGORIES[ci]["name"]))
 			chap = ci + 1
 			break
-	_frame.configure(T.t(_titles[_page]), T.t("게임 방법 · %d장 %s") % [chap, cat_name])
+	_frame.configure(T.t(_titles[_page]), T.t("규칙 · %d장 %s") % [chap, cat_name])
 	_counter.text = "%d / %d" % [_page + 1, _titles.size()]
 	_prev.disabled = _page == 0
-	_next.text = T.t("시작하기") if _page == _titles.size() - 1 else T.t("다음  ▶")
+	_next.text = T.t("닫기") if _page == _titles.size() - 1 else T.t("다음  ▶")
 	(_dots as Dots).set_state(_titles.size(), _page)
 	_key_line(T.t(str(KEY_LINE.get(pid, ""))))
 	call("_page_%d" % pid)
@@ -270,7 +273,7 @@ func _build_cat_bar() -> Control:
 
 func _update_nav() -> void:
 	_prev.disabled = _page == 0
-	_next.text = T.t("시작하기") if _page >= _titles.size() - 1 else T.t("다음  ▶")
+	_next.text = T.t("닫기") if _page >= _titles.size() - 1 else T.t("다음  ▶")
 	_counter.text = "%d / %d" % [_page + 1, _titles.size()]
 	for i in range(CATEGORIES.size()):
 		if i < _cat_btns.size():
@@ -560,8 +563,7 @@ func _spacer(w: float) -> Control:
 
 func _page_10() -> void:
 	_lead("라이벌들은 저마다 다른 스타일과 성향을 지니고 있어요. 협상 중 대사와 반응을 통해 상대의 성향을 파악해 보세요.")
-	# duel-call share measured by tools/cast_sim.gd (the real cast, 6 players, all NORMAL, 400 games, house rules, v40; the old 51/69/86 predated the v13 negotiation model): how often each archetype answers an offer with DUEL
-	var stat := {"CONSERVATIVE": 28, "OPPORTUNIST": 35, "AGGRESSIVE": 56}
+	var stat := DUEL_SHARE
 	var tiles: Array = []
 	var cols := {"CONSERVATIVE": PlayerColor.RIVAL_COLORS[0], "OPPORTUNIST": T.GOLD, "AGGRESSIVE": T.DANGER}
 	for k in ["CONSERVATIVE", "OPPORTUNIST", "AGGRESSIVE"]:

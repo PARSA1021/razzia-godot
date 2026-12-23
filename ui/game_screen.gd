@@ -24,6 +24,7 @@ func _ready() -> void:
 	var imm: Node = get_tree().root.get_node_or_null("InputModeManager") if get_tree() != null else null
 	if imm != null and imm.has_signal("input_mode_changed"):
 		imm.input_mode_changed.connect(_on_input_mode_changed)
+		imm.active_pad_lost.connect(_on_active_pad_lost)
 	if not (get_parent() is Control):
 		_fit_viewport()
 		get_viewport().size_changed.connect(_fit_viewport)
@@ -56,8 +57,16 @@ func _exit_tree() -> void:
 
 
 ## Sal's tutorial on its fixed table (ui/tutorial_plan.gd)
-func begin_tutorial() -> void:
+## v42: `from_round` 2 or 3 sits down at the same table with the earlier rounds already played (resume, or one lesson again)
+func begin_tutorial(from_round := 1) -> void:
 	tutorial_mode = true
+	tutorial_from = clampi(from_round, 1, TutorialPlan.ROUNDS)
+	if tutorial_from > 1:
+		var st := TutorialPlan.state_at(tutorial_from)
+		if not st.is_empty():
+			begin(st, true)
+			return
+		tutorial_from = 1
 	begin(Eng.create_game(TutorialPlan.config()))
 
 
@@ -195,6 +204,8 @@ func _play_events(events: Array) -> void:
 		_track_cards(ev)
 		await _play_event(ev)
 		event_played.emit(ev)
+		if tutorial == null and not bot.is_valid():
+			Learning.note_event(ev, human_id, combo_meter.combo if combo_meter != null and is_instance_valid(combo_meter) else 0)
 		if tutorial != null and _alive:
 			skip = false                   # Sal never talks over a skipped animation: the next one plays again
 			await tutorial.after_event(ev)

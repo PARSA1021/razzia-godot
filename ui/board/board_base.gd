@@ -7,7 +7,8 @@ const T = preload("res://ui/tokens.gd")
 const W = preload("res://ui/widgets.gd")
 const Settings = preload("res://ui/settings.gd")
 const SaveStore = preload("res://ui/save_store.gd")
-const HelpScreen = preload("res://ui/help_screen.gd")
+const Notebook = preload("res://ui/learn/notebook.gd")
+const Learning = preload("res://ui/learning.gd")
 const Records = preload("res://ui/records.gd")
 const DialogueScene = preload("res://ui/dialogue_scene.gd")
 const Characters = preload("res://ui/characters.gd")
@@ -180,6 +181,7 @@ func _overlay_open() -> bool:
 
 ## `actions`: human actions recorded after the checkpoint (SaveStore); they are re-applied so nothing already decided is asked again.
 var tutorial_mode := false
+var tutorial_from := 1            # the round Sal's lesson starts at
 
 
 var _tutorial_halted := false
@@ -221,8 +223,10 @@ func _is_fast_forward_held() -> bool:
 		return true
 	if Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_ENTER):
 		return true
+	if Input.is_action_pressed("tab_next"):
+		return true
 	for pad in Input.get_connected_joypads():
-		if Input.is_joy_button_pressed(pad, JOY_BUTTON_A) or Input.is_joy_button_pressed(pad, JOY_BUTTON_X) or Input.is_joy_button_pressed(pad, JOY_BUTTON_RIGHT_SHOULDER) or Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT) > 0.5:
+		if Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT) > 0.5:
 			return true
 	return false
 

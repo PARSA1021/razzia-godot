@@ -256,7 +256,7 @@ func _menu_screens() -> void:
 		await audit("menu_table_setup", main.current)
 		await _pad(JOY_BUTTON_B)
 		await _frames(20)
-	for spec in [["menu_help", ["HelpButton", "게임 방법"]], ["menu_records", ["RecordsButton", "기록"]], ["menu_settings", ["SettingsButton", "환경 설정", "설정"]]]:
+	for spec in [["menu_help", ["LearnButton", "게임 배우기"]], ["menu_records", ["RecordsButton", "기록"]], ["menu_settings", ["SettingsButton", "환경 설정", "설정"]]]:
 		var b := _btn(main.current, spec[1])
 		if b == null:
 			print("FOCUS %-26s (button not found)" % spec[0])
@@ -266,7 +266,12 @@ func _menu_screens() -> void:
 		await _frames(25)
 		await audit(spec[0], main.current)
 		if spec[0] == "menu_help":
+			main.current._help._open_rules()          # v42: the rules guide opens from the notebook
+			await _frames(25)
+			await audit("menu_rules", main.current)
 			await _help_tabs()
+			await _pad(JOY_BUTTON_B)
+			await _frames(25)
 		await _pad(JOY_BUTTON_B)
 		await _frames(25)
 		var back := _focus()

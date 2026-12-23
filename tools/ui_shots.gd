@@ -88,13 +88,19 @@ func _run() -> void:
 	main.current._toggle_help()
 	await _frames(6)
 	var help: Node = main.current._help
-	for i in range(30):
-		await _shot("help_%02d" % i)
-		var nx := _btn(help, "다음  ▶")
-		if nx == null:
-			break
-		nx.pressed.emit()
+	for id in load("res://ui/learning.gd").ids():
+		help._open(id)
+		await _frames(5)
+		await _shot("learn_" + id)
+	help._open_rules()
+	await _frames(6)
+	var rules: Node = help.get_parent().get_child(-1)
+	for i in range(rules._titles.size()):
+		rules._go(i)
 		await _frames(3)
+		await _shot("help_%02d" % i)
+	rules.close()
+	await _frames(4)
 	main.current._toggle_help()
 	await _frames(4)
 	var rb := main.current.find_child("RecordsButton", true, false) as Button

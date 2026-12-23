@@ -377,9 +377,7 @@ func _input(event: InputEvent) -> void:
 		_leave(true)
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_RIGHT, KEY_DOWN]:
 		_advance()
-	elif event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A:
-		_advance()
-	elif event is InputEventAction and event.is_action_pressed("ui_accept"):
+	elif not event is InputEventKey and event.is_action_pressed("ui_accept"):
 		_advance()              # a remapped / injected accept (Steam Input actions, accessibility tools)
 	else:
 		return

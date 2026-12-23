@@ -58,8 +58,10 @@ func show_menu() -> void:
 
 
 ## Sal's tutorial (fixed table), then - if the player wants - a real game with the menu's settings.
-func _start_tutorial(config: Dictionary) -> void:
+func _start_tutorial(config: Dictionary, from_round := 1) -> void:
 	var g := _new_game()
+	Settings.tutorial_done = true         # sat down with Sal: the invitation at the door is not repeated (what was learned is kept apart)
+	Settings.save_settings()
 	g.tutorial_finished.connect(func(choice):
 		if choice == "play":
 			var cfg := config.duplicate()
@@ -67,7 +69,7 @@ func _start_tutorial(config: Dictionary) -> void:
 			_start_new(cfg)
 		else:
 			show_menu())
-	g.begin_tutorial()
+	g.begin_tutorial(from_round)
 
 
 func _start_new(config: Dictionary) -> void:

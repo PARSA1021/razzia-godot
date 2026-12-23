@@ -43,7 +43,7 @@ func _down_to(needle: String, n: int = 30) -> bool:
 			target = b
 		elif needle == "NEW GAME" and (b.name == "NewGameButton" or b.name == "PlayButton" or "QUICK START" in b.text or "빠른 시작" in b.text):
 			target = b
-		elif needle == "HOW TO PLAY" and (b.name == "HowToPlayButton" or "게임 방법" in b.text):
+		elif needle == "HOW TO PLAY" and b.name == "LearnButton":
 			target = b
 		elif needle == "RECORDS" and (b.name == "RecordsButton" or "기록" in b.text):
 			target = b
@@ -103,14 +103,14 @@ func _run() -> void:
 	_ok("d-pad reaches HOW TO PLAY", await _down_to("HOW TO PLAY"), _ftext())
 	await _pad(JOY_BUTTON_A)
 	await _frames(20)
-	var help := menu.find_children("*", "", true, false).filter(func(n): return n.get_script() != null and str(n.get_script().resource_path).ends_with("help_screen.gd"))
+	var help := menu.find_children("*", "", true, false).filter(func(n): return n.get_script() != null and str(n.get_script().resource_path).ends_with("learn/notebook.gd"))
 	_ok("A opens how-to-play", not help.is_empty())
 	await _pad(JOY_BUTTON_DPAD_RIGHT)
 	await _pad(JOY_BUTTON_B)
 	await _frames(20)
-	help = menu.find_children("*", "", true, false).filter(func(n): return n.get_script() != null and str(n.get_script().resource_path).ends_with("help_screen.gd") and not n.is_queued_for_deletion())
+	help = menu.find_children("*", "", true, false).filter(func(n): return n.get_script() != null and str(n.get_script().resource_path).ends_with("learn/notebook.gd") and not n.is_queued_for_deletion())
 	_ok("B closes how-to-play", help.is_empty())
-	_ok("focus returns to HOW TO PLAY", "HOW TO PLAY" in _ftext() or "게임 방법" in _ftext(), _ftext())
+	_ok("focus returns to HOW TO PLAY", "게임 배우기" in _ftext(), _ftext())
 	# records
 	_ok("d-pad reaches RECORDS", await _down_to("RECORDS"), _ftext())
 	await _pad(JOY_BUTTON_A)

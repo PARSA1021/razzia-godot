@@ -28,7 +28,7 @@ func _btn(from: Node, needle: String) -> Button:
 		return null
 	var aliases := {
 		"NEW GAME": ["NEW GAME", "빠른 시작", "QUICK START", "새 게임"],
-		"HOW TO PLAY": ["HOW TO PLAY", "게임 방법"],
+		"HOW TO PLAY": ["HOW TO PLAY", "게임 배우기", "Learn to play"],
 		"RECORDS": ["RECORDS", "기록"],
 		"나가기": ["나가기", "Leave", "Exit"],
 		"닫기": ["닫기", "Close"],
@@ -43,7 +43,7 @@ func _btn(from: Node, needle: String) -> Button:
 			continue
 		if needle == "NEW GAME" and b.name == "NewGameButton":
 			return b
-		if needle == "HOW TO PLAY" and b.name == "HowToPlayButton":
+		if needle == "HOW TO PLAY" and b.name == "LearnButton":
 			return b
 		for t in terms:
 			if t in b.text:

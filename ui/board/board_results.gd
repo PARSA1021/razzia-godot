@@ -593,10 +593,6 @@ func _open_black_market(_ev: Dictionary) -> void:
 func _ev_game_ended(ev: Dictionary) -> void:
 	Audio.cue("menu")
 	_coach_hide()
-	if Settings.coach_on and human_id != "" and not bot.is_valid():
-		Settings.coach_on = false
-		Settings.save_settings()
-
 	# Sync HUD money with the SINGLE final-asset calculator so Result Modal == HUD == Chart == Summary!
 	var unified_ranking: Array = []
 	for p in state["players"]:

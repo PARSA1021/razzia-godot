@@ -200,10 +200,7 @@ static func _link_row(btns: Array) -> void:
 ## v19: the old check read only joypad device 0, so only the first pad counted. A pad that connects as device 1 (a second
 ## controller, a Steam Deck with a pad plugged in, Steam Input's virtual pad after a reconnect) could not fast-forward.
 func _any_pad_a() -> bool:
-	for pad in Input.get_connected_joypads():
-		if Input.is_joy_button_pressed(pad, JOY_BUTTON_A):
-			return true
-	return false
+	return preload("res://platform/input_mode_manager.gd").accept_held()                 # v42: the action, whatever button the player gave it
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -219,21 +216,26 @@ func _unhandled_input(event: InputEvent) -> void:
 			_proposal_adjust.call(Eng.MONEY_STEP)
 			get_viewport().set_input_as_handled()
 			return
-		if event is InputEventJoypadButton and event.pressed:
-			match event.button_index:
-				JOY_BUTTON_DPAD_UP:
+		if event is InputEventJoypadButton or event is InputEventJoypadMotion:       # v42: D-pad and stick alike
+			var step := ""
+			for pair in [["ui_up", "up"], ["ui_down", "down"], ["ui_cancel", "cancel"]]:
+				# a stick sends an event for every small movement: only the moment it crosses counts
+				if event.is_action_pressed(pair[0]) and (event is InputEventJoypadButton or Input.is_action_just_pressed(pair[0])):
+					step = pair[1]
+			match step:
+				"up":
 					if not _proposal_presets.is_empty():
 						_proposal_preset_idx = (_proposal_preset_idx - 1 + _proposal_presets.size()) % _proposal_presets.size()
 						if _proposal_apply_preset.is_valid():
 							_proposal_apply_preset.call(_proposal_preset_idx)
 						get_viewport().set_input_as_handled()
-				JOY_BUTTON_DPAD_DOWN:
+				"down":
 					if not _proposal_presets.is_empty():
 						_proposal_preset_idx = (_proposal_preset_idx + 1) % _proposal_presets.size()
 						if _proposal_apply_preset.is_valid():
 							_proposal_apply_preset.call(_proposal_preset_idx)
 						get_viewport().set_input_as_handled()
-				JOY_BUTTON_B:
+				"cancel":
 					if _proposal_warn.is_valid():
 						_proposal_warn.call()
 						get_viewport().set_input_as_handled()

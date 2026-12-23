@@ -54,7 +54,7 @@ func _btn(from: Node, needle: String) -> Button:
 			return b
 		if needle == "환경 설정" and (b.name == "SettingsButton" or "SETTINGS" in b.text or "설정" in b.text):
 			return b
-		if needle == "HOW TO PLAY" and (b.name == "HowToPlayButton" or "게임 방법" in b.text):
+		if needle == "HOW TO PLAY" and b.name == "LearnButton":
 			return b
 	return null
 
@@ -141,16 +141,30 @@ func _run() -> void:
 	await _frames(6)
 	var help: Node = main.current._help
 	var help_left: Array = []
-	for i in range(14):
-		help_left.append_array(_korean("help page %d" % i))
-		var nx := _btn(help, "다음  ▶")
-		if nx == null:
-			break
-		await _press(nx)
-		await _frames(4)
+	for id in load("res://ui/learning.gd").ids():       # v42: every chapter, before and after each pick
+		help._open(id)
+		await _frames(5)
+		help_left.append_array(_korean("notebook %s" % id))
+		for b in help.exercise.picks.duplicate():
+			if not b.disabled:
+				b.pressed.emit()
+				await _frames(2)
+				help_left.append_array(_korean("notebook %s / %s" % [id, b.name]))
+	help._open_rules()
+	await _frames(6)
+	var rules: Node = help.get_parent().get_child(-1)
+	for i in range(rules._titles.size()):
+		rules._go(i)
+		await _frames(3)
+		help_left.append_array(_korean("rules page %d" % i))
+	rules.close()
+	await _frames(4)
 	_ok("C every help page: no Korean", help_left.is_empty(), str(help_left.slice(0, 4)))
 	if is_instance_valid(help):
 		main.current._toggle_help()
+	var L = load("res://ui/learning.gd")          # the walk above solved every chapter: a graduate is not met at the door
+	L.practiced = {}
+	L.save()
 	await _frames(4)
 	# records (empty and with a finished game on file)
 	var Rec = load("res://ui/records.gd")

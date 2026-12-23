@@ -15,7 +15,8 @@ const SettingsPanel = preload("res://ui/settings_panel.gd")
 const RecordsScreen = preload("res://ui/records_screen.gd")
 const Rec = preload("res://ui/records.gd")
 const RelicManager = preload("res://engine/relic_manager.gd")
-const HelpScreen = preload("res://ui/help_screen.gd")
+const Notebook = preload("res://ui/learn/notebook.gd")
+const Learning = preload("res://ui/learning.gd")
 const I18n = preload("res://ui/i18n.gd")
 const BackRoom = preload("res://ui/menu/back_room.gd")
 
@@ -24,7 +25,7 @@ const BackRoom = preload("res://ui/menu/back_room.gd")
 const HOVER_LINES := {
 	"ContinueButton": ["Lola", "어머, 다시 왔네? 하던 판 마저 할래?"],
 	"DailyChallengeButton": ["Dutch", "오늘의 시드일세. 모두가 같은 패로 시작하지."],
-	"TutorialButton": ["Mack", "처음이면 튜토리얼부터. 손해 볼 일 없어."],
+	"LearnButton": ["Mack", "처음이면 Sal의 수첩부터. 손해 볼 일 없어."],
 	"HowToPlayButton": ["Mack", "규칙은 간단해. 살아남는 게 어렵지."],
 	"RecordsButton": ["Dutch", "장부는 거짓말을 안 하네, 자네."],
 	"SettingsButton": ["Lola", "분위기 좀 바꿔 볼까?"],
@@ -38,7 +39,7 @@ const IDLE_LINES := [
 
 signal start_requested(config)        # config["slot"] = the save slot the new game lives in
 signal continue_requested(slot)
-signal tutorial_requested(config)     # Sal's tutorial, then a real game with this config
+signal tutorial_requested(config, from_round)     # Sal's tutorial, then a real game with this config
 
 var player_count := 4
 var difficulty := "ADAPTIVE"
@@ -280,11 +281,10 @@ func _build_left() -> Control:
 		daily.pressed.connect(_on_daily_start)
 		v.add_child(daily)
 
-	var tut := _menu_item(T.t("튜토리얼") + ("  ·  " + T.t("처음이라면 여기부터") if first_time else ""))
-	tut.name = "TutorialButton"
-	tut.pressed.connect(func():
-		Audio.play("card_snap")
-		tutorial_requested.emit(_config()))
+	# v42: one way in for learning: Sal's notebook (his live lesson, the exercises and the rules)
+	var tut := _menu_item(T.t("게임 배우기") + ("  ·  " + T.t("처음이라면 여기부터") if first_time and Learning.count() == 0 else "  ·  %d / %d" % [Learning.count(), Learning.total()]))
+	tut.name = "LearnButton"
+	tut.pressed.connect(_toggle_help)
 	v.add_child(tut)
 
 	var gap3 := Control.new()
@@ -296,7 +296,7 @@ func _build_left() -> Control:
 	var util := HBoxContainer.new()
 	util.alignment = BoxContainer.ALIGNMENT_CENTER
 	util.add_theme_constant_override("separation", 4)
-	var utils := [["HowToPlayButton", T.t("게임 방법"), _toggle_help], ["RecordsButton", T.t("기록"), func(): add_child(RecordsScreen.new())], ["SettingsButton", T.t("설정"), _show_settings]]
+	var utils := [["RecordsButton", T.t("기록"), func(): add_child(RecordsScreen.new())], ["SettingsButton", T.t("설정"), _show_settings]]
 	if OS.get_name() in ["macOS", "Windows", "Linux", "FreeBSD"] and not OS.has_feature("mobile"):
 		utils.append(["QuitButton", T.t("게임 종료"), func(): get_tree().quit()])
 	for k in range(utils.size()):
@@ -622,6 +622,10 @@ func _name_row() -> Control:
 			Settings.save_settings()
 		if name_edit.text != clean and not name_edit.has_focus():
 			name_edit.text = clean
+	name_edit.focus_entered.connect(func():
+		var imm: Node = get_node_or_null("/root/InputModeManager")
+		if imm != null and imm.mode == imm.Mode.GAMEPAD:
+			imm.open_text_keyboard(get_tree(), name_edit))
 	name_edit.text_changed.connect(commit)
 	name_edit.text_submitted.connect(func(t):
 		commit.call(t)
@@ -824,7 +828,7 @@ func _on_setup_start() -> void:
 	if m != null:
 		remove_child(m)            # gone at once (its buttons must not be found while it waits to be freed)
 		m.queue_free()
-	if not Settings.tutorial_done:      # a first-time player is met at the door (once; "바로 앉기" never asks again)
+	if not Settings.tutorial_done and Learning.count() < 3:      # a first-time player is met at the door (once; "바로 앉기" never asks again)
 		_ask_tutorial()
 		return
 	_on_start()
@@ -960,7 +964,7 @@ func _on_start() -> void:
 
 
 func _go_start() -> void:
-	if not Settings.tutorial_done:
+	if not Settings.tutorial_done and Learning.count() < 3:
 		_ask_tutorial()
 		return
 	start_requested.emit(_config())
@@ -1232,7 +1236,7 @@ func _ask_tutorial() -> void:
 			pb.grab_focus.call_deferred()
 
 	mf.close_requested.connect(do_cancel)
-	var rules := W.button(T.t("게임 방법 먼저"), "ghost", 15, Vector2(0, 48))
+	var rules := W.button(T.t("Sal의 수첩 먼저"), "ghost", 15, Vector2(0, 48))
 	rules.pressed.connect(func():
 		do_cancel.call()
 		_toggle_help())
@@ -1246,7 +1250,7 @@ func _ask_tutorial() -> void:
 		if shade != null:
 			remove_child(shade)
 			shade.queue_free()
-		tutorial_requested.emit(cfg))
+		tutorial_requested.emit(cfg, 1))
 	skip.pressed.connect(do_skip)
 	mf.refresh_layout()
 	go.grab_focus.call_deferred()
@@ -1257,9 +1261,18 @@ func _toggle_help() -> void:
 		_help.queue_free()
 		_help = null
 		return
-	_help = HelpScreen.new()
+	_help = Notebook.new()
 	_help.closed.connect(func():
-		_help = null)
+		_help = null
+		var lb := find_child("LearnButton", true, false) as Button
+		if lb != null:
+			lb.text = T.t("게임 배우기") + "  ·  %d / %d" % [Learning.count(), Learning.total()])
+	_help.lesson_requested.connect(func(from_round: int):
+		tutorial_requested.emit(_config(), from_round))
+	_help.play_requested.connect(func():
+		_help.queue_free()
+		_help = null
+		_show_table_setup.call_deferred())
 	add_child(_help)
 
 

@@ -128,6 +128,9 @@ func _ready() -> void:
 	_track.visible = false
 	top.add_child(_track)
 	top.move_child(_track, 1)
+	for i in range(int(game.get("tutorial_from")) - 1):
+		_track.stamp(i, true)
+		_track.visible = true
 
 
 func _u() -> float:
@@ -224,7 +227,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if InputMap.has_action("toggle_mute") and event.is_action_pressed("toggle_mute"):
 		return
-	var adv: bool = event.is_action_pressed("ui_accept") or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A) \
+	var adv: bool = event.is_action_pressed("ui_accept") \
 		or (event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER])
 	if mode == "choice":
 		var fo := get_viewport().gui_get_focus_owner()
@@ -367,7 +370,7 @@ func _set_guide_width(w: float) -> void:
 	var tw := maxf(160.0, w - (92.0 + 16.0 + 46.0) * _u())
 	if not is_equal_approx(_text.custom_minimum_size.x, tw):
 		_text.custom_minimum_size = Vector2(tw, 0)
-		_hint.custom_minimum_size = Vector2(maxf(60.0, tw - 130.0 * _u()), 0)
+		_hint.custom_minimum_size = Vector2(maxf(60.0, tw - 160.0 * _u()), 0)
 	guide.custom_minimum_size = Vector2(w, 0)
 
 
@@ -393,7 +396,7 @@ func _show(text: String, step_round: int) -> void:
 	guide.visible = true
 	_step_round = step_round
 	_step.text = STEPS.get(step_round, "")
-	_text.text = text
+	_text.text = KoreanWrap.wrap_text(T.t(text))
 	_choice_row.visible = false
 	_foot.visible = true
 	if Settings.reduce_motion:
@@ -427,7 +430,7 @@ func _continue_hint() -> String:
 	if imm != null:
 		mode_name = imm.mode_name()
 	if mode_name == "GAMEPAD":
-		return "▶  A 버튼으로 계속"
+		return "▶  " + T.t("%s 계속") % InputPrompt.glyph_for("accept", get_tree())
 	if mode_name == "TOUCH":
 		return "▶  화면을 눌러 계속"
 	return "▶  클릭 · Enter · Space로 계속"
@@ -680,11 +683,11 @@ func _r1_select(cid: String, x: String) -> void:
 	_block_table_accept = true
 	await do(T.t("%s를 눌러 봐. 이 술집 카드가 얼마나 남았는지 보여 주지.") % T.bar_name(x), func(): return _bar(x),
 		func(): return game.modal_layer.has_node("BarInfo") or not prompt_open.has("SELECT_CARD"),
-		func(): return (T.t("▶  %s 버튼") % _p("venue_info")) if _pad() else "▶  술집을 누르세요")
+		func(): return ("▶  " + InputPrompt.glyph_for("venue_info", get_tree())) if _pad() else "▶  술집을 누르세요")
 	await do("나온 카드, 네 손, 아직 안 나온 카드. 남은 눈이 낮을수록 네 카드가 유리해.",
 		func(): return _r(game.modal_layer.get_node_or_null("BarInfo")),
 		func(): return not game.modal_layer.has_node("BarInfo") or not prompt_open.has("SELECT_CARD"),
-		func(): return "▶  %s" % T.t("B 버튼으로 닫기" if _pad() else "닫기"), -1, "side")
+		func(): return "▶  " + T.t("%s 닫기") % InputPrompt.glyph_for("cancel", get_tree()) if _pad() else "▶  %s" % T.t("닫기"), -1, "side")
 	_block_table_accept = false
 	if not prompt_open.has("SELECT_CARD"):
 		return
@@ -700,8 +703,8 @@ func _play_card_beat(cid: String, text: String) -> void:
 	var hint := func():
 		var v := _hand_view(cid)
 		if game.selected_view != null and game.selected_view == v:
-			return "▶  %s" % T.t("A 버튼으로 내기" if _pad() else "PLAY 버튼으로 내기")
-		return "▶  %s" % T.t("A 버튼으로 카드 고르기" if _pad() else "빛나는 카드를 고르세요")
+			return "▶  " + (T.t("%s 내기") % InputPrompt.glyph_for("accept", get_tree()) if _pad() else T.t("PLAY 버튼으로 내기"))
+		return "▶  " + (T.t("%s 카드 고르기") % InputPrompt.glyph_for("accept", get_tree()) if _pad() else T.t("빛나는 카드를 고르세요"))
 	var k := await do(text, card_rect, func(): return not prompt_open.has("SELECT_CARD"), hint)
 	clear_beat(k)
 
@@ -709,14 +712,14 @@ func _play_card_beat(cid: String, text: String) -> void:
 func _extra_beat() -> void:
 	var k := await do("노릴 곳에 얹으면 네 몫이 커지지. 아무 데나 골라 봐. 금액이 미리 보여.", _all_bars,
 		func(): return not prompt_open.has("PLACE_EXTRA_MONEY"),
-		func(): return "▶  %s" % T.t("십자키로 고르고 A" if _pad() else "술집을 고르세요"))
+		func(): return "▶  " + (T.t("십자키로 고르고 %s") % InputPrompt.glyph_for("accept", get_tree()) if _pad() else T.t("술집을 고르세요")))
 	clear_beat(k)
 
 
 func _offer_beat() -> void:
 	var k := await do("몫을 정해서 제안해. 너무 짜면 거절당하고, 너무 후하면 손해지.", func(): return _r(game.nego),
 		func(): return not prompt_open.has("MAKE_PROPOSAL"),
-		func(): return "▶  %s" % T.t("십자키로 고르고 A" if _pad() else "MAKE OFFER를 누르세요"), -1, "side")
+		func(): return "▶  " + (T.t("십자키로 고르고 %s") % InputPrompt.glyph_for("accept", get_tree()) if _pad() else T.t("MAKE OFFER를 누르세요")), -1, "side")
 	clear_beat(k)
 
 
@@ -747,6 +750,7 @@ func _watch() -> void:
 	if nxt != null and not done.has("board%d" % r):
 		done["board%d" % r] = true
 		if r >= 1 and r <= Plan.ROUNDS:
+			preload("res://ui/learning.gd").finish_lesson(r)      # v42: remembered at once; leaving now resumes at the next round
 			_track.stamp(r - 1)          # the lesson of this round is done: badge stamps "수료" with a bell
 		var lines := {1: "라운드가 끝나면 장부가 정리돼. 누가 어디서 얼마 벌었는지 여기서 봐.", 2: "결투로 판돈을 통째로 챙겼군. 다음 라운드.", 3: "마지막 장부야. 넘기면 마무리하자."}
 		_run_btn_beat(nxt, str(lines.get(r, "다음 라운드로.")), "NEXT ROUND")
@@ -771,7 +775,7 @@ func _run_btn_beat(btn: Button, text: String, label: String, where: String = "au
 				var o = instance_from_id(pid)
 				return _r(o) if o != null and is_instance_valid(o) else null
 	var k := await do(text, func(): return _r(alive.call()), func(): return alive.call() == null,
-		func(): return "▶  %s" % T.t("A 버튼" if _pad() else label), -1, where, avoid)
+		func(): return "▶  %s" % (InputPrompt.glyph_for("accept", get_tree()) if _pad() else T.t(label)), -1, where, avoid)
 	clear_beat(k)
 
 
@@ -936,7 +940,7 @@ class EntranceCard extends Control:
 			_finish()
 
 	func _input(e: InputEvent) -> void:
-		if e.is_action_pressed("ui_accept") or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_A):
+		if e.is_action_pressed("ui_accept"):
 			get_viewport().set_input_as_handled()
 			_finish()
 

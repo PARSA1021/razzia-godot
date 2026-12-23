@@ -14,6 +14,7 @@ enum PadFamily { XBOX, PLAYSTATION, STEAM_DECK, GENERIC }
 signal input_mode_changed(mode: int, device: int)
 signal gamepad_connected(device: int, pad_name: String)
 signal gamepad_disconnected(device: int)
+signal active_pad_lost(device: int)      # v42: the pad being played with went away and no other is there (the game pauses)
 
 const STICK_DEADZONE := 0.5        # 이 값을 넘는 스틱 입력만 "게임패드를 쓰는 중"으로 봅니다 (중앙 복귀·잡음 무시)
 const TRIGGER_DEADZONE := 0.5
@@ -21,18 +22,8 @@ const SCROLL_DEADZONE := 0.25      # 오른쪽 스틱 스크롤
 const SCROLL_SPEED := 900.0        # px/s (스틱 끝까지 밀었을 때)
 const MOUSE_SWITCH_PX := 12.0      # 마우스가 이만큼 움직여야 키보드·마우스 모드로 돌아갑니다 (책상 위 미세 떨림 무시)
 
-## 게임 고유 액션. 기본 ui_* 액션은 이름을 바꾸지 않고 게임패드 버튼만 보강합니다.
-## [액션, 키보드 키(0=없음), 게임패드 버튼(-1=없음)]
-const EXTRA_ACTIONS := [
-	["pause", 0, JOY_BUTTON_START],               # 일시정지 (키보드는 기존 Esc = ui_cancel)
-	["toggle_mute", KEY_M, JOY_BUTTON_BACK],      # 음소거 (Steam Deck의 "보기" 버튼)
-	["venue_info", KEY_I, JOY_BUTTON_Y],          # 고른 카드의 술집 정보 (마우스 없이 술집 카드를 여는 방법)
-	["skip_anim", KEY_S, JOY_BUTTON_X],           # 진행 중인 연출 건너뛰기 (탭과 같은 동작)
-	# v19: 화면마다 따로 KEY_Q / JOY_BUTTON_LEFT_SHOULDER 를 검사하던 것을 액션 하나로 모았습니다.
-	["tab_prev", KEY_Q, JOY_BUTTON_LEFT_SHOULDER],  # 이전 탭·분류 / 협상 금액 내리기
-	["tab_next", KEY_E, JOY_BUTTON_RIGHT_SHOULDER], # 다음 탭·분류 / 협상 금액 올리기
-	["peek", KEY_TAB, -1],                        # 누르고 있는 동안 정산판을 걷어 테이블 보기 (패드: 왼쪽 트리거, 아래 PEEK_AXIS)
-]
+## v42: the actions and their buttons live in platform/input_bindings.gd
+const Bindings = preload("res://platform/input_bindings.gd")
 const PEEK_AXIS := JOY_AXIS_TRIGGER_LEFT
 
 ## USB vendor ids (fixed by the USB-IF; Godot reports them in Input.get_joy_info on Linux and Windows SDL-mapped pads)
@@ -65,16 +56,7 @@ func _ready() -> void:
 ## Godot 4.3 기본 맵은 ui_accept / ui_cancel 에 게임패드 버튼이 없습니다(실행해서 확인한 사실). 그대로 두면
 ## 컨트롤러로 메뉴에서 "확인"을 누를 방법이 없습니다.
 static func ensure_bindings() -> void:
-	_add_joy("ui_accept", JOY_BUTTON_A)
-	_add_joy("ui_cancel", JOY_BUTTON_B)
-	for spec in EXTRA_ACTIONS:
-		var action: String = spec[0]
-		if not InputMap.has_action(action):
-			InputMap.add_action(action, 0.5)
-		if int(spec[1]) != 0:
-			_add_key(action, int(spec[1]))
-		if int(spec[2]) >= 0:
-			_add_joy(action, int(spec[2]))
+	Bindings.apply()                       # v42: the player's own buttons (or the defaults)
 	_add_axis("peek", PEEK_AXIS)
 
 
@@ -87,27 +69,6 @@ static func _add_axis(action: String, axis: int) -> void:
 	jm.axis_value = 1.0
 	jm.device = -1
 	InputMap.action_add_event(action, jm)
-
-
-static func _add_joy(action: String, button: int) -> void:
-	if not InputMap.has_action(action):
-		InputMap.add_action(action, 0.5)
-	for e in InputMap.action_get_events(action):
-		if e is InputEventJoypadButton and (e as InputEventJoypadButton).button_index == button:
-			return
-	var jb := InputEventJoypadButton.new()
-	jb.button_index = button as JoyButton
-	jb.device = -1                     # 모든 패드
-	InputMap.action_add_event(action, jb)
-
-
-static func _add_key(action: String, key: int) -> void:
-	for e in InputMap.action_get_events(action):
-		if e is InputEventKey and ((e as InputEventKey).keycode == key or (e as InputEventKey).physical_keycode == key):
-			return
-	var k := InputEventKey.new()
-	k.keycode = key as Key
-	InputMap.action_add_event(action, k)
 
 
 ## ---------------------------------------------------------------- 입력 모드
@@ -224,6 +185,7 @@ func _on_joy_connection_changed(device: int, connected: bool) -> void:
 			rest.erase(device)
 			if rest.is_empty():
 				_set_mode(Mode.KEYBOARD_MOUSE, -1)
+				active_pad_lost.emit(device)
 			else:
 				_set_mode(Mode.GAMEPAD, int(rest[0]))
 
@@ -474,10 +436,71 @@ func glyph(action: String) -> Array:
 
 static func glyph_in(set_name: String, action: String, dualsense := false) -> Array:
 	var a: String = ALIASES.get(action, action)
+	var own := _own_glyph(set_name, a, dualsense)
+	if not own.is_empty():
+		return own
 	var parts: Array = GLYPHS.get(set_name, GLYPHS["KEYBOARD"]).get(a, [["word", a]])
 	if set_name == "PLAYSTATION" and a == "mute" and dualsense:
 		return [["word", "만들기"]]
 	return parts
+
+
+## v42: the drawing for a button the player chose himself; [] = this action still has its default button.
+static func _own_glyph(set_name: String, a: String, dualsense: bool) -> Array:
+	if set_name == "TOUCH":
+		return []
+	var pad := set_name != "KEYBOARD"
+	if a == "tabs":
+		if Bindings.is_default("tab_prev", pad) and Bindings.is_default("tab_next", pad):
+			return []
+		return _part_for(set_name, "tab_prev", dualsense) + _part_for(set_name, "tab_next", dualsense)
+	if Bindings.row(a).is_empty() or Bindings.is_default(a, pad):
+		return []
+	return _part_for(set_name, a, dualsense)
+
+
+## the parts for the button now bound to `id` (also used by the 조작 settings, defaults included)
+static func _part_for(set_name: String, id: String, dualsense := false) -> Array:
+	Bindings.ensure_loaded()
+	if set_name == "KEYBOARD":
+		return [["key", OS.get_keycode_string(int(Bindings.keys[id]))]] if Bindings.keys.has(id) else GLYPHS["KEYBOARD"].get(id, [["word", "-"]])
+	if not Bindings.pads.has(id):
+		return GLYPHS[set_name].get(id, [["word", "-"]])
+	var btn := int(Bindings.pads[id])
+	match btn:
+		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
+			if set_name == "GENERIC":
+				return [["word", "왼쪽 어깨 버튼" if btn == JOY_BUTTON_LEFT_SHOULDER else "오른쪽 어깨 버튼"]]
+			return [GLYPHS[set_name]["tabs"][0 if btn == JOY_BUTTON_LEFT_SHOULDER else 1]]
+		JOY_BUTTON_LEFT_STICK:
+			return [["word", "L3"]]
+		JOY_BUTTON_RIGHT_STICK:
+			return [["word", "R3"]]
+		JOY_BUTTON_PADDLE1, JOY_BUTTON_PADDLE2, JOY_BUTTON_PADDLE3, JOY_BUTTON_PADDLE4:
+			return [["word", "P%d" % (btn - JOY_BUTTON_PADDLE1 + 1)]]
+	if btn == JOY_BUTTON_BACK and set_name == "PLAYSTATION" and dualsense:
+		return [["word", "만들기"]]
+	for r in Bindings.ROWS:                       # the drawing the table has for this very button
+		if int(r[4]) == btn:
+			return GLYPHS[set_name][r[0]]
+	return [["word", "?"]]
+
+
+## v42: is the confirm button held on any device right now? (hold to shake the dice, hold to fast-forward)
+static func accept_held() -> bool:
+	return Input.is_action_pressed("ui_accept")
+
+
+## v42: a controller player cannot type. Asks the system for its on-screen keyboard: the engine's own where the platform
+## has one, Steam's on a handheld started from Steam. (Not verified on a real Steam Deck yet.)
+static func open_text_keyboard(tree: SceneTree, field: LineEdit) -> bool:
+	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		DisplayServer.virtual_keyboard_show(field.text, field.get_global_rect())
+		return true
+	var sdm: Node = tree.root.get_node_or_null("SteamDeckManager")
+	if sdm != null and bool(sdm.get("launched_by_steam")) and sdm.call("is_handheld"):
+		return OS.shell_open("steam://open/keyboard") == OK
+	return false
 
 
 ## inline text for a glyph: "A", "×", "LB / RB", "Enter", "메뉴 버튼" (translated words)

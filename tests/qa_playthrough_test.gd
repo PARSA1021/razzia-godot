@@ -91,7 +91,7 @@ func _btn(from: Node, needle: String) -> Button:
 		return null
 	var aliases := {
 		"NEW GAME": ["NEW GAME", "빠른 시작", "QUICK START", "새 게임", "한 판 더", "Rematch"],
-		"HOW TO PLAY": ["HOW TO PLAY", "게임 방법"],
+		"HOW TO PLAY": ["HOW TO PLAY", "게임 배우기", "Learn to play"],
 		"RECORDS": ["RECORDS", "기록"],
 		"MENU": ["MENU", "메인 메뉴", "Main Menu"],
 		"NEXT ROUND": ["NEXT ROUND", "다음 라운드", "Next Round"],

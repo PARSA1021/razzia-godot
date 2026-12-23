@@ -80,7 +80,7 @@ run focus_audit_menu 300 X=1 -- "${H[@]}" --script res://tools/focus_audit.gd --
 run focus_audit_game 600 X=1 -- "${H[@]}" --script res://tools/focus_audit.gd -- only=classic out=$OUT/focus_game.json
 run black_market 300 X=1 -- "${H[@]}" --script res://tests/black_market_test.gd
 echo "== core UI"
-for t in ui_pause_test ui_venue_info_test ui_extra_money_census_test ui_scene_story_test voice_test ui_dialogue_test ui_coach_test ui_duel_flow_test i18n_slots_test audio_cue_test ui_character_alive_test ui_ux_audit_test ui_buy_confirm_test demo_test share_card_test casino_die_test feel_v34_test perf_feel_test cast_identity_test house_rules_test; do
+for t in ui_pause_test ui_venue_info_test ui_extra_money_census_test ui_scene_story_test voice_test ui_dialogue_test ui_coach_test ui_duel_flow_test i18n_slots_test audio_cue_test ui_character_alive_test ui_ux_audit_test ui_buy_confirm_test demo_test share_card_test casino_die_test feel_v34_test perf_feel_test cast_identity_test house_rules_test bindings_test learning_test; do
   run "$t" 600 X=1 -- "${H[@]}" --script "res://tests/$t.gd"
 done
 run qa_playthrough 900 X=1 -- "${H[@]}" --script res://tests/qa_playthrough_test.gd -- w=1280 h=800
