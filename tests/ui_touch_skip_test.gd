@@ -142,14 +142,14 @@ func _drive_panel() -> void:
 	if game == null or game.nego == null:
 		return
 	for b in game.find_children("*", "Button", true, false):
-		if b.text in ["NEXT ROUND", "FINAL RESULT"] and b.is_visible_in_tree() and not b.disabled:
+		if (b.text in ["NEXT ROUND", "FINAL RESULT"] or "다음 라운드" in b.text or "최종 결과" in b.text) and b.is_visible_in_tree() and not b.disabled:
 			b.pressed.emit()          # round-result board: continue
 			return
 	if not game.nego.visible:
 		return
 	var btn: Button = null
 	for b in game.nego._action_box.find_children("*", "Button", true, false):
-		if ("MAKE OFFER" in b.text or "ACCEPT" in b.text or "ROLL THE DIE" in b.text) and not b.disabled:
+		if ("MAKE OFFER" in b.text or "제안 전달" in b.text or "ACCEPT" in b.text or "수락" in b.text or "ROLL" in b.text or "주사위" in b.text or "결과 확인" in b.text) and not b.disabled:
 			btn = b
 	if btn == null:
 		return

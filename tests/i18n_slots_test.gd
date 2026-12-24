@@ -41,6 +41,10 @@ func _frames(n: int) -> void:
 func _btn(from: Node, needle: String) -> Button:
 	if from == null:
 		return null
+	if needle == "NEW GAME" and from.find_child("NewGameButton", true, false) == null:
+		var pb := from.find_child("PlayButton", true, false) as Button
+		if pb != null and pb.is_visible_in_tree():
+			return pb                     # PLAY opens the table setup; _sit_down() then presses "Take a seat"
 	for b in from.find_children("*", "Button", true, false):
 		if not b.is_visible_in_tree() or b.disabled:
 			continue
@@ -50,7 +54,7 @@ func _btn(from: Node, needle: String) -> Button:
 			return b
 		if needle == "환경 설정" and (b.name == "SettingsButton" or "SETTINGS" in b.text or "설정" in b.text):
 			return b
-		if needle == "HOW TO PLAY" and (b.name == "HowToPlayButton" or "게임 방법" in b.text):
+		if needle == "HOW TO PLAY" and b.name == "LearnButton":
 			return b
 	return null
 
@@ -137,16 +141,30 @@ func _run() -> void:
 	await _frames(6)
 	var help: Node = main.current._help
 	var help_left: Array = []
-	for i in range(14):
-		help_left.append_array(_korean("help page %d" % i))
-		var nx := _btn(help, "다음  ▶")
-		if nx == null:
-			break
-		await _press(nx)
-		await _frames(4)
+	for id in load("res://ui/learning.gd").ids():       # v42: every chapter, before and after each pick
+		help._open(id)
+		await _frames(5)
+		help_left.append_array(_korean("notebook %s" % id))
+		for b in help.exercise.picks.duplicate():
+			if not b.disabled:
+				b.pressed.emit()
+				await _frames(2)
+				help_left.append_array(_korean("notebook %s / %s" % [id, b.name]))
+	help._open_rules()
+	await _frames(6)
+	var rules: Node = help.get_parent().get_child(-1)
+	for i in range(rules._titles.size()):
+		rules._go(i)
+		await _frames(3)
+		help_left.append_array(_korean("rules page %d" % i))
+	rules.close()
+	await _frames(4)
 	_ok("C every help page: no Korean", help_left.is_empty(), str(help_left.slice(0, 4)))
 	if is_instance_valid(help):
 		main.current._toggle_help()
+	var L = load("res://ui/learning.gd")          # the walk above solved every chapter: a graduate is not met at the door
+	L.practiced = {}
+	L.save()
 	await _frames(4)
 	# records (empty and with a finished game on file)
 	var Rec = load("res://ui/records.gd")
@@ -167,7 +185,8 @@ func _run() -> void:
 	await _frames(4)
 	# tutorial offer
 	Settings.tutorial_done = false
-	await _press(main.current.find_child("NewGameButton", true, false))
+	await _press(_btn(main.current, "NEW GAME"))
+	await _sit_down()
 	await _frames(6)
 	left = _korean("tutorial offer")
 	_ok("C the tutorial offer: no Korean", main.current.has_node("TutorialAsk") and left.is_empty(), str(left))
@@ -181,6 +200,8 @@ func _run() -> void:
 	_ok("D at most %d characters" % Settings.NAME_MAX, Settings.clean_name("ABCDEFGHIJKLMNOPQRST").length() == Settings.NAME_MAX)
 	_ok("D line breaks, tabs and brackets cannot get in", Settings.clean_name("a\nb\tc[b]x{y}") == "a b c b x y", Settings.clean_name("a\nb\tc[b]x{y}"))
 	_ok("D Korean and symbols are kept", Settings.clean_name("김철수 ♠#1") == "김철수 ♠#1")
+	if main.current.find_child("NameEdit", true, false) == null:
+		main.current._show_table_setup()          # the name lives in the table setup panel
 	var ne: LineEdit = main.current.find_child("NameEdit", true, false)
 	_ok("D the setup card has a name field limited to %d characters" % Settings.NAME_MAX, ne != null and ne.max_length == Settings.NAME_MAX)
 	if ne != null:
@@ -245,15 +266,17 @@ func _run() -> void:
 	await _frames(8)
 	main.current.save_slot = 1
 	main.current._refresh_slot_hint()
-	await _press(main.current.find_child("NewGameButton", true, false))
+	await _press(_btn(main.current, "NEW GAME"))
+	await _sit_down()
 	await _frames(4)
 	_ok("E starting over a used slot asks first", main.current.has_node("OverwriteAsk"))
 	left = _korean("overwrite question")
 	_ok("E the question is in English", left.is_empty(), str(left))
-	await _press(_btn(main.current.get_node("OverwriteAsk"), "취소"))     # a button keeps its key; it shows "Cancel"
+	await _press(main.current.get_node("OverwriteAsk").find_child("OverwriteCancel", true, false))     # found by name: it reads "Cancel" in English
 	await _frames(4)
 	_ok("E cancel keeps slot 1", SaveStore.slot_info(1)["round"] == 3 and not main.current.has_node("OverwriteAsk"))
-	await _press(main.current.find_child("NewGameButton", true, false))
+	await _press(_btn(main.current, "NEW GAME"))
+	await _sit_down()
 	await _frames(4)
 	await _press(main.current.find_child("OverwriteOk", true, false))
 	await _frames(40)
@@ -374,3 +397,14 @@ func _finish() -> void:
 	if not fails.is_empty():
 		print("FAILED: ", fails)
 	quit(0 if fails.is_empty() else 1)
+
+
+## PLAY opens the table setup panel: press its "Take a seat" (NewGameButton) to start the game with the preselected table
+func _sit_down() -> void:
+	for i in range(30):
+		await process_frame
+		var sit: Button = main.current.find_child("NewGameButton", true, false) if main.current != null else null
+		if sit != null and sit.is_visible_in_tree():
+			await process_frame
+			sit.pressed.emit()
+			return

@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Renderer-OpenGL%20Compatibility-green" alt="OpenGL Compatibility">
   <img src="https://img.shields.io/badge/Tests-109%20Checks%20PASS-brightgreen" alt="109 Checks Pass">
   <img src="https://img.shields.io/badge/Platform-PC%20%7C%20Steam%20Deck%20%7C%20Mobile-orange" alt="Platforms">
-  <img src="https://img.shields.io/badge/Steam%20Status-Brand%20Clearance%20Complete-purple" alt="Brand Clearance Complete">
+  <img src="https://img.shields.io/badge/Brand%20Clearance-In%20Review-lightgrey" alt="Brand clearance in review">
 </p>
 
 ---
@@ -34,7 +34,7 @@
 
 ### 1.1 기본 정보
 - **공식 명칭:** Zocari: Take It or Leave It (단축 브랜드: **Zocari**, 한글명: **조카리**)
-- **원작 영감:** 1992년 Stefan Dorra 설계, Ravensburger 출판의 고전 보드게임 *Razzia*의 동시 선택 심리 베팅 메커니즘 오마주 (글로벌 상표권 및 IP 100% 클리어런스 완료)
+- **원작 영감:** 1992년 Stefan Dorra 설계, Ravensburger 출판의 고전 보드게임 *Razzia*의 동시 선택 심리 베팅 메커니즘 오마주 (이름·상표 검토 진행 중, 출시 전 전문가 확인 예정)
 - **장르:** 동시 선택 심리 베팅 보드게임 (Simultaneous Card Action) / 로그라이크 카드 전략
 - **플레이어 수:** 3인 ~ 8인 지원 (1인 플레이어 vs 2~7인 AI 라이벌)
 - **플레이 타임:** 매치당 약 10분 ~ 15분

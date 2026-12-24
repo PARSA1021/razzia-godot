@@ -216,7 +216,10 @@ func _main() -> void:
 			siren_seen[0] = true
 		guard += 1
 	_ok("game finished", ended)
-	_ok("take / dice / ching were triggered by the game", h._last.has("take") and h._last.has("dice") and h._last.has("ching"), str(h._last.keys()))
+	# v16: since the v13 negotiation model more offers are accepted, and this seed's game now has no duel at all,
+	# so the dice cue is required only when a duel was actually called (it is checked directly in part 1 either way)
+	var had_duel: bool = s["events"].any(func(e): return e["type"] == "DUEL_CALLED")
+	_ok("take / ching (and dice when a duel happened) were triggered by the game", h._last.has("take") and h._last.has("ching") and (h._last.has("dice") or not had_duel), "duel=%s %s" % [had_duel, str(h._last.keys())])
 	_ok("offer / round_end / game_end|win were triggered by the game", h._last.has("offer") and h._last.has("round_end") and (h._last.has("game_end") or h._last.has("win")), str(h._last.keys()))
 	_ok("muted cues (hover / pick) stay silent", not hp_res.get("hover", false) and not hp_res.get("pick", false))
 	_ok("other players' payouts / money placement play coin; my payout ching", h._last.has("coin") and h._last.has("ching"))

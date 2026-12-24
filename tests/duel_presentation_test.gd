@@ -68,14 +68,14 @@ func _run() -> void:
 
 	# Check 1: First duel status text contains tutorial explanation
 	var st1: String = nego._status.text
-	_ok("first duel shows rule explanation", "카드의 눈과 더합니다" in st1, st1)
+	_ok("first duel shows rule explanation", "카드 눈에 더해요" in st1, st1)
 
 	# Check 2: Tie notice is displayed before roll, with NO "RULE" code
-	var labels: Array = nego._duel_box.find_children("*", "Label", true, false)
+	var labels: Array = nego.find_children("*", "Label", true, false)    # the notice sits in the duel header now
 	var tie_found := false
 	var no_rule_code := true
 	for l in labels:
-		var txt: String = (l as Label).text
+		var txt: String = (l as Label).text.replace("\u2060", "")
 		if "동점 시 도전자" in txt:
 			tie_found = true
 			if "RULE" in txt or "034" in txt:
@@ -146,7 +146,7 @@ func _run() -> void:
 	nego2.begin_duel(duel_ev)
 	await _frames(2)
 	var st2: String = nego2._status.text
-	_ok("second duel shows short status without repeating tutorial", not ("카드의 눈과 더합니다" in st2), st2)
+	_ok("second duel shows short status without repeating tutorial", not ("카드 눈에 더해요" in st2), st2)
 	nego = nego2
 
 	print("=== [4] Screen Shake Setting ===")

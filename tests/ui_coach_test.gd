@@ -114,24 +114,23 @@ func _run() -> void:
 	await _frames(10)
 	_ok("guide off: no tip during the card prompt", _coach_node() == null)
 
-	# 5) a finished game switches the guide off by itself, and the setting survives
+	# 5) v42: a finished game no longer switches the guide off (rules met later still get their one explanation)
+	var Learning = load("res://ui/learning.gd")
 	Settings.coach_on = true
 	game._ev_game_ended({"winnerIds": ["P2"], "ranking": [], "money": {}})
 	await _frames(10)
-	_ok("one finished game turns the guide off", not Settings.coach_on)
-	Settings._loaded = false
-	Settings.load_settings()
-	_ok("the choice is saved", not Settings.coach_on)
-	# after Sal's tutorial the tips it taught by doing are not repeated
-	Settings.coach_on = true
-	Settings.tutorial_done = true
+	_ok("one finished game leaves the guide on", Settings.coach_on)
+	# ... but what was explained once is not explained again in the next game
 	await _new_game(true)
-	var g2 := 0
-	while g2 < 600 and not game._awaiting_select:
-		g2 += 1
+	guard = 0
+	while guard < 600 and not game._awaiting_select:
+		guard += 1
 		await process_frame
 	await _frames(5)
-	_ok("after the tutorial the card tip is not shown again", _coach_node() == null)
+	_ok("the card tip is not repeated in the next game", _coach_node() == null)
+	_ok("a moment not met yet still gets its tip", Learning.wants_tip("razzia") and not Learning.wants_tip("card"))
+	Learning.mark_practiced("raid")
+	_ok("what was learned by doing needs no tip", not Learning.wants_tip("razzia"))
 	Settings.tutorial_done = saved_tut
 	# leave the shared settings file the way it was found (other tests read it)
 	Settings.coach_on = true

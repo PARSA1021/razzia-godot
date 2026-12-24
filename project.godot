@@ -18,6 +18,7 @@ config/features=PackedStringArray("4.3")
 
 SteamDeckManager="*res://platform/steam_deck_manager.gd"
 InputModeManager="*res://platform/input_mode_manager.gd"
+ModalStack="*res://ui/modal_stack.gd"
 
 [display]
 
@@ -27,6 +28,14 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=6
 
+[gui]
+
+theme/custom_font="res://assets/fonts/Pretendard-SemiBold.ttf"
+
 [internationalization]
 
 locale/fallback="ko"
+
+[audio]
+
+driver/output_latency=30

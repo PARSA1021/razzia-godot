@@ -26,9 +26,28 @@ func _frames(n: int) -> void:
 func _btn(from: Node, needle: String) -> Button:
 	if from == null:
 		return null
+	var aliases := {
+		"NEW GAME": ["NEW GAME", "빠른 시작", "QUICK START", "새 게임"],
+		"HOW TO PLAY": ["HOW TO PLAY", "게임 배우기", "Learn to play"],
+		"RECORDS": ["RECORDS", "기록"],
+		"나가기": ["나가기", "Leave", "Exit"],
+		"닫기": ["닫기", "Close"],
+	}
+	var terms: Array = aliases.get(needle, [needle])
+	if needle == "NEW GAME" and from.find_child("NewGameButton", true, false) == null:
+		var pb := from.find_child("PlayButton", true, false) as Button
+		if pb != null and pb.is_visible_in_tree():
+			return pb                     # PLAY opens the table setup; _sit_down() then presses "Take a seat"
 	for b in from.find_children("*", "Button", true, false):
-		if (needle in b.text or (needle == "NEW GAME" and (b.name == "NewGameButton" or "빠른 시작" in b.text or "QUICK START" in b.text))) and b.is_visible_in_tree() and not b.disabled:
+		if not (b.is_visible_in_tree() and not b.disabled):
+			continue
+		if needle == "NEW GAME" and b.name == "NewGameButton":
 			return b
+		if needle == "HOW TO PLAY" and b.name == "LearnButton":
+			return b
+		for t in terms:
+			if t in b.text:
+				return b
 	return null
 
 
@@ -66,6 +85,7 @@ func _run() -> void:
 	for cycle in range(10):
 		# menu -> new game
 		await _press(_btn(main.current, "NEW GAME"))
+		await _sit_down()
 		await _frames(30)
 		var game = main.current
 		if cycle == 0:
@@ -104,3 +124,14 @@ func _run() -> void:
 	if not fails.is_empty():
 		print("FAILED: ", fails)
 	quit(0 if fails.is_empty() else 1)
+
+
+## PLAY opens the table setup panel: press its "Take a seat" (NewGameButton) to start the game with the preselected table
+func _sit_down() -> void:
+	for i in range(30):
+		await process_frame
+		var sit: Button = main.current.find_child("NewGameButton", true, false) if main.current != null else null
+		if sit != null and sit.is_visible_in_tree():
+			await process_frame
+			sit.pressed.emit()
+			return

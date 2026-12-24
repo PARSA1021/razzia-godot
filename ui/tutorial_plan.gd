@@ -113,6 +113,39 @@ static func _side_card(s: Dictionary, pid: String, avoid: String) -> Variant:
 	return null
 
 
+## v42: the table as it stands when round `r` first asks the player for something, the rounds before it played the planned way.
+## {} if that point cannot be reached (then the lesson simply starts from round 1).
+static func state_at(r: int) -> Dictionary:
+	var ctl := preload("res://controller/match_controller.gd").new(Eng.create_game(config()))
+	ctl.script_ai = func(k, pid, _v): return decide(ctl.state, k, pid)
+	var rng: Dictionary = preload("res://ai/ai.gd").new_rng(1)
+	var pending = ctl.run()
+	for guard in range(60):
+		if pending == null:
+			return {}
+		var st: Dictionary = ctl.state
+		if int(st["round"]) == r:
+			return st
+		var a := {}
+		match str(pending["type"]):
+			"SELECT_CARD":
+				var t := human_target(st)
+				if t.is_empty():
+					return {}
+				a = {"type": "SELECT_CARD", "playerId": ME, "cardId": t["id"]}
+			"PLACE_EXTRA_MONEY":
+				a = {"type": "PLACE_EXTRA_MONEY", "playerId": ME, "barId": human_target(st).get("barId", "COLIBRI")}
+			"MAKE_PROPOSAL":
+				a = {"type": "MAKE_PROPOSAL", "playerId": ME, "allocations": preload("res://ai/ai.gd").make_proposal(Eng.get_public_view(st, ME), rng)}
+			_:
+				return {}
+		var res: Dictionary = ctl.submit(a)
+		if not res["ok"]:
+			return {}
+		pending = res["pending"]
+	return {}
+
+
 ## MatchController.script_ai
 static func decide(s: Dictionary, kind: String, pid: String) -> Variant:
 	var r := int(s["round"])

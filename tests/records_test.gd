@@ -61,6 +61,31 @@ func _initialize() -> void:
 		Rec.record_game(_play(4, sd), "P1")
 	r = Rec.load_records()
 	_ok("games_10 unlocked after 10 games", r["achievements"].has("games_10"))
+	# v26: rival records (by seat name), goal progress, card backs
+	var rv: Dictionary = r.get("rivals", {})
+	_ok("rivals: one entry per AI name (B, C, D)", rv.has("B") and rv.has("C") and rv.has("D") and not rv.has("나"), str(rv.keys()))
+	var sum_rv := 0
+	var rv_ok := true
+	for nm in ["B", "C", "D"]:
+		var e: Dictionary = rv[nm]
+		sum_rv += int(e["games"])
+		if int(e["beat"]) + int(e["lost"]) > int(e["games"]):
+			rv_ok = false
+	_ok("rivals: 11 games with each of 3 rivals", sum_rv == 33, str(sum_rv))
+	_ok("rivals: ahead + behind never exceed games", rv_ok)
+	var dw := 0
+	var dl := 0
+	for nm in ["B", "C", "D"]:
+		dw += int(rv[nm]["duel_w"])
+		dl += int(rv[nm]["duel_l"])
+	_ok("rivals: my duels against rivals add up to my duel totals", dw == int(r["totals"]["duel_wins"]) and dw + dl == int(r["totals"]["duels"]), "%d/%d vs %d/%d" % [dw, dw + dl, int(r["totals"]["duel_wins"]), int(r["totals"]["duels"])])
+	var pr := Rec.progress("razzia_10", r)
+	_ok("progress razzia_10 follows the raid total", pr == Vector2i(int(r["totals"]["razzias"]), 10))
+	_ok("progress rival_all counts only the 7 regulars", Rec.progress("rival_all", r) == Vector2i(0, 7))
+	_ok("achievement razzia_10 iff the total reached 10", r["achievements"].has("razzia_10") == (int(r["totals"]["razzias"]) >= 10))
+	_ok("classic back is always open", Rec.back_unlocked("classic", r))
+	_ok("a back opens with its achievement", Rec.back_unlocked("emerald", r) == r["achievements"].has("solo_5"))
+	_ok("unknown back -> classic", str(Rec.card_back("nope")["id"]) == "classic")
 	# the file survives a reload and a corrupt file falls back to an empty record (never a crash)
 	var f := FileAccess.open(Rec.path, FileAccess.WRITE)
 	f.store_string("{ not json")

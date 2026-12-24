@@ -230,7 +230,14 @@ func _edge_clicks() -> void:
 				for _k in range(25):
 					await process_frame
 				game._deselect()
-				var pt: Vector2 = _pt(cv, fx, fy)
+				# v24: a portrait hand overlaps like a real hand: only the part of a card NOT under its right neighbour is its own
+				var n_h: int = game.hand_views.size()
+				var vis := 1.0
+				if i < n_h - 1 and cv.size.x > 0.0:
+					var x_here: float = (game._hand_target(i, n_h)["pos"] as Vector2).x
+					var x_next: float = (game._hand_target(i + 1, n_h)["pos"] as Vector2).x
+					vis = clampf((x_next - x_here) / cv.size.x, 0.2, 1.0)
+				var pt: Vector2 = _pt(cv, fx * vis, fy)
 				_hover_at(pt)
 				for _k in range(20):
 					await process_frame

@@ -17,8 +17,10 @@ SKIP_FILES = {"platform/steam_deck_manager.gd"}
 SKIP_KEYS = {"한국어", "언어 · Language", "가", "힣"}   # language names stay in their own language; a character range
 
 def code_keys():
-    files = sorted(glob.glob(os.path.join(ROOT, "ui", "*.gd")) + glob.glob(os.path.join(ROOT, "ui", "board", "*.gd"))
-                   + [os.path.join(ROOT, "platform", "input_mode_manager.gd")])
+    files = sorted(glob.glob(os.path.join(ROOT, "ui", "**", "*.gd"), recursive=True)      # v39: every folder (components, menu, cards were skipped)
+                   + [os.path.join(ROOT, "platform", "input_bindings.gd")]
+                   + [os.path.join(ROOT, "platform", "input_mode_manager.gd"), os.path.join(ROOT, "engine", "relic_manager.gd"),
+                      os.path.join(ROOT, "ai", "nego_model.gd")])  # v16: nego_model's tier labels are shown in the UI
     lit = re.compile(r'"((?:[^"\\]|\\.)*)"')
     keys = {}
     for f in files:
@@ -80,4 +82,5 @@ def main():
     print("keys in code: %d, translations: %d, unused: %d, problems: %d" % (len(keys), len(tbl), len(unused), bad))
     sys.exit(1 if bad else 0)
 
-main()
+if __name__ == "__main__":
+    main()

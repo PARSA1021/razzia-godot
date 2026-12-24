@@ -20,7 +20,7 @@ const ThemeAssets = preload("res://ui/theme_assets.gd")
 signal finished(skipped: bool)
 
 var lines: Array = []
-var title := ""                      # e.g. "결투 · COLIBRI · $45,000" (optional)
+var title := ""                      # e.g. "결투 · THE RAINCHECK · $45,000" (optional)
 var _i := 0
 var _chars: Array = []              # [{who, personality}] left, right
 var _faces: Array = []              # Dossier cards
@@ -73,7 +73,7 @@ class Dossier extends Control:
 		var h := size.y
 		if w < 10.0:
 			return
-		var col: Color = Portrait.COLORS.get(personality, T.GOLD)
+		var col: Color = PlayerColor.by_name(who) if T.AI_NAMES.has(who) else Portrait.COLORS.get(personality, T.GOLD)
 		# drop shadow + mat
 		var sh := StyleBoxFlat.new()
 		sh.bg_color = Color(0, 0, 0, 0.0)
@@ -81,7 +81,7 @@ class Dossier extends Control:
 		sh.shadow_size = int(w * 0.06)
 		sh.set_corner_radius_all(int(w * 0.03))
 		sh.draw(get_canvas_item(), Rect2(0, 0, w, h))
-		draw_rect(Rect2(0, 0, w, h), Color("16110b"))
+		draw_rect(Rect2(0, 0, w, h), T.BG_PANEL)
 		var inner := Rect2(w * 0.045, w * 0.045, w * 0.91, h - w * 0.09)
 		if _tex != null:
 			# a 3:4 window inside the round painting (it fits: 0.6² + 0.8² = 1)
@@ -130,7 +130,7 @@ func _ready() -> void:
 		_faces.append(card)
 	_box = PanelContainer.new()
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_box.add_theme_stylebox_override("panel", W.deco(Color("100c08f2"), T.GOLD, Vector4(30, 22, 30, 20), 1.0))
+	_box.add_theme_stylebox_override("panel", W.deco(Color(T.INK, 0.95), T.GOLD, Vector4(30, 22, 30, 20), 1.0))
 	_text = W.label("", 24, T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 700)
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -141,7 +141,7 @@ func _ready() -> void:
 	add_child(_box)
 	_name_plate = PanelContainer.new()
 	_name_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_name_label = W.label("", 19, Color("1a120e"), "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
+	_name_label = W.label("", 19, T.WALNUT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 800)
 	_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_name_plate.add_child(_name_label)
 	_name_plate.z_index = 5
@@ -281,8 +281,8 @@ func _draw() -> void:
 		draw_rect(Rect2(inset, inset, w - inset * 2.0, h - inset * 2.0), Color(0, 0, 0, 0.04 * _bars * (1.0 - t)), false, minf(w, h) * 0.06)
 	# letterbox bars
 	var bh := h * 0.075 * _bars
-	draw_rect(Rect2(0, 0, w, bh), Color("050403"))
-	draw_rect(Rect2(0, h - bh, w, bh), Color("050403"))
+	draw_rect(Rect2(0, 0, w, bh), T.BG_DEEP)
+	draw_rect(Rect2(0, h - bh, w, bh), T.BG_DEEP)
 	draw_line(Vector2(0, bh), Vector2(w, bh), Color(T.GOLD, 0.35 * _bars), 1.0)
 	draw_line(Vector2(0, h - bh), Vector2(w, h - bh), Color(T.GOLD, 0.35 * _bars), 1.0)
 	if title != "" and _bars > 0.5:
@@ -309,8 +309,9 @@ func _show_line(i: int) -> void:
 	_apply_speaker(changed and i > 0)
 	var info: Dictionary = Characters.info(_chars[who_idx]["personality"])
 	_name_label.text = str(_chars[who_idx]["who"])
-	var col: Color = Portrait.COLORS.get(str(_chars[who_idx]["personality"]), T.GOLD)
-	_name_plate.add_theme_stylebox_override("panel", W.sb(T.GOLD.lerp(col, 0.35), Color("fff4d8"), 1, 16, Vector4(16, 4, 16, 4)))
+	var sp_name := str(_chars[who_idx]["who"])
+	var col: Color = PlayerColor.by_name(sp_name) if T.AI_NAMES.has(sp_name) else Portrait.COLORS.get(str(_chars[who_idx]["personality"]), T.GOLD)
+	_name_plate.add_theme_stylebox_override("panel", W.sb(T.GOLD.lerp(col, 0.35), T.IVORY, 1, 16, Vector4(16, 4, 16, 4)))
 	_place_plate()
 	_count.text = "%d / %d" % [i + 1, lines.size()]
 	_armed_frame = Engine.get_process_frames() + 15
@@ -330,7 +331,7 @@ func _show_line(i: int) -> void:
 
 
 func _process(d: float) -> void:
-	if Settings.reduce_motion:
+	if Settings.reduce_motion or Settings.quality_effective == "BATTERY":
 		_arrow.modulate.a = 1.0
 		return
 	_t += d
@@ -376,9 +377,7 @@ func _input(event: InputEvent) -> void:
 		_leave(true)
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_RIGHT, KEY_DOWN]:
 		_advance()
-	elif event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A:
-		_advance()
-	elif event is InputEventAction and event.is_action_pressed("ui_accept"):
+	elif not event is InputEventKey and event.is_action_pressed("ui_accept"):
 		_advance()              # a remapped / injected accept (Steam Input actions, accessibility tools)
 	else:
 		return

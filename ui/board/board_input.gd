@@ -5,6 +5,11 @@ extends "res://ui/board/board_info.gd"
 
 
 func _input(event: InputEvent) -> void:
+	# v19: "테이블 보기" was promised as [Tab] / (LT) on the round board but only the mouse could hold its button.
+	if _peek_frame != null and is_instance_valid(_peek_frame) and event.is_action("peek") and not (event is InputEventKey and event.echo):
+		_peek_frame.set_peek_hidden(event.is_action_pressed("peek"))
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and (event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel")):
 		var fo := get_viewport().gui_get_focus_owner()
 		Trace.log("key", "%s echo=%s  select=%s bar=%s skip_btn=%s focus=%s selected=%s" % [OS.get_keycode_string(event.keycode), event.echo, _awaiting_select, _awaiting_bar, skip_btn.visible, fo.name if fo != null else "-", selected_view != null])
@@ -17,14 +22,21 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if (event.is_action_pressed("ui_cancel") or is_pause) and not (event is InputEventKey and event.echo):
-		for nm in ["BarInfo", "ExitConfirm"]:
-			if modal_layer.has_node(nm):
-				modal_layer.get_node(nm).queue_free()
+		if modal_layer.has_node("ExitConfirm"):
+			Audio.play("panel_close")
+			_close_pause()
+			get_viewport().set_input_as_handled()
+			return
+		if modal_layer.has_node("BarInfo"):
+			modal_layer.get_node("BarInfo").queue_free()
+			if modal_layer.get_children().filter(func(c): return c.name != "Coach" and c.name != "BarInfo" and not c.is_queued_for_deletion()).is_empty():
 				modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				Audio.play("panel_close")
-				get_viewport().set_input_as_handled()
-				return
-		if (is_pause or not (_awaiting_select and selected_view != null)) and not _overlay_open():
+			Audio.play("panel_close")
+			get_viewport().set_input_as_handled()
+			return
+		# v42: an open negotiation can be paused too (Start / Esc; the pad's B still belongs to the negotiation)
+		var nego_only: bool = nego != null and nego.visible and not _other_overlay_open() and (is_pause or event is InputEventKey)
+		if (is_pause or not (_awaiting_select and selected_view != null)) and (nego_only or not _overlay_open()):
 			_on_exit_pressed()
 			get_viewport().set_input_as_handled()
 			return
@@ -38,7 +50,12 @@ func _input(event: InputEvent) -> void:
 				t.grab_focus()
 				get_viewport().set_input_as_handled()
 				return
-	if not (_awaiting_select or _awaiting_bar):
+	if not (_awaiting_select or _awaiting_bar) or _overlay_open():
+		return
+	# v27: E / RB opens "내 유물" in the relic mode (mouse / touch: my chip or the tray's head chip)
+	if InputMap.has_action("tab_next") and event.is_action_pressed("tab_next") and RelicManager.is_relic_mode(state) and not (nego != null and nego.visible):
+		get_viewport().set_input_as_handled()
+		_open_my_relics()
 		return
 	# Y / I: the venue card for the card under the cursor (a mouse user taps the venue; this is the same card)
 	if _awaiting_select and InputMap.has_action("venue_info") and event.is_action_pressed("venue_info") and not _overlay_open():
@@ -78,7 +95,8 @@ func _close_pause() -> void:
 		var p := modal_layer.get_node("ExitConfirm")
 		modal_layer.remove_child(p)          # out of the tree now: a panel reopened in the same frame (language switch) is not refused
 		p.queue_free()
-	modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if modal_layer.get_children().filter(func(c): return c.name != "Coach" and not c.is_queued_for_deletion()).is_empty():
+		modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func _focus_list() -> Array:
@@ -146,9 +164,10 @@ func _gui_input(event: InputEvent) -> void:
 func _coach(key: String, title: String, body: String, at_top: bool = false) -> void:
 	if not Settings.coach_on or _coach_shown.has(key) or human_id == "" or bot.is_valid() or skip or not _alive or tutorial != null:
 		return
-	if Settings.tutorial_done and key in ["card", "extra", "extra_ai"]:
-		return                          # Sal already taught these, by doing them
+	if not Learning.wants_tip(key):
+		return                          # v42: already explained once, or already done by hand (Sal's table, the notebook, a game)
 	_coach_shown[key] = true
+	Learning.tip_shown(key)
 	_coach_hide()
 	var panel := PanelContainer.new()
 	panel.name = "Coach"
@@ -161,12 +180,23 @@ func _coach(key: String, title: String, body: String, at_top: bool = false) -> v
 	var head := W.label(tr("처음 안내 · %s") % tr(title), int(15 * u), T.GOLD, "ui", HORIZONTAL_ALIGNMENT_LEFT, 800)
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(head)
-	var text := W.label(body, int(17 * u), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD
-	text.custom_minimum_size = Vector2(minf(size.x - 60.0 * u, 460.0 * u), 0)
+	var text := W.label(tr(body), int(16 * u), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_LEFT, 600)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var body_w := minf(size.x - 80.0 * u, 440.0 * u)
+	# v23: negotiation notes go LEFT of the fixed negotiation frame (PC / Deck / UMPC), so they fit that free lane
+	var beside_nego: bool = landscape and not compact and key in ["nego", "duel", "respond"] and _land_x1 > _land_x0 + 120.0
+	var nego_free_w := 0.0
+	if beside_nego:
+		var frame_l: float = _land_x1 - maxf(nego._anchor_w, nego.panel_width) * maxf(0.5, nego.scale.x)
+		nego_free_w = frame_l - 12.0 * u - _land_x0
+		beside_nego = nego_free_w >= 200.0 * u
+		if beside_nego:
+			body_w = minf(body_w, nego_free_w - 44.0 * u)
+	text.custom_minimum_size = Vector2(body_w, 0)
+	text.size = Vector2(body_w, 0)
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(text)
-	var btn := W.button("알겠어요", "secondary", int(15 * u), Vector2(110.0 * u, 36.0 * u))
+	var btn := W.button("알겠어요", "secondary", int(14 * u), Vector2(104.0 * u, 34.0 * u))
 	btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	vb.add_child(btn)
 	btn.pressed.connect(_coach_hide)
@@ -175,11 +205,23 @@ func _coach(key: String, title: String, body: String, at_top: bool = false) -> v
 	btn.set_meta("no_auto_focus", true)
 	modal_layer.add_child(panel)
 	_coach_panel = panel
-	panel.reset_size()
-	# just under the venue row, where the felt is empty in both orientations
-	var px := (size.x - panel.size.x) / 2.0
+	var pmin := panel.get_combined_minimum_size()
+	var pw := clampf(pmin.x, body_w + 44.0 * u, size.x - 24.0 * u)
+	var ph := clampf(pmin.y, 70.0 * u, (240.0 if beside_nego else 180.0) * u)
+	panel.size = Vector2(pw, ph)
+	# Park in the open green-felt band beneath the venue row (never overlapping clubs or hand cards)
+	var lane_x0: float = _land_x0 if (landscape and _land_x1 > _land_x0 + 120.0) else 0.0
+	var lane_w: float = (_land_x1 - _land_x0) if (landscape and _land_x1 > _land_x0 + 120.0) else size.x
+	var px := lane_x0 + (lane_w - pw) * 0.5
 	var py := (8.0 * u) if at_top else (_grid_bottom + 10.0 * u)
-	panel.position = Vector2(clampf(px, 8.0, maxf(8.0, size.x - panel.size.x - 8.0)), clampf(py, 8.0, maxf(8.0, size.y - panel.size.y - 8.0)))
+	if _turn_banner != null and is_instance_valid(_turn_banner):
+		py = maxf(py, _turn_banner.position.y + _turn_banner.size.y + 8.0 * u)     # v27: never over "내 차례"
+	if beside_nego:                     # v23: left of the fixed negotiation frame, under the venue row
+		px = _land_x0 + (nego_free_w - pw) * 0.5
+		py = _grid_bottom + 10.0 * u
+	if not at_top and _tray_rect.size.y > 0.0 and py + ph > _tray_rect.position.y - 6.0 * u:
+		py = maxf(_grid_bottom + 4.0 * u, _tray_rect.position.y - ph - 6.0 * u)
+	panel.position = Vector2(clampf(px, 8.0, maxf(8.0, size.x - pw - 8.0)), clampf(py, 8.0, maxf(8.0, size.y - ph - 8.0)))
 	if not Settings.reduce_motion:
 		panel.modulate.a = 0.0
 		create_tween().tween_property(panel, "modulate:a", 1.0, 0.18)
@@ -215,6 +257,7 @@ func _set_hand(cards: Array, animate: bool) -> void:
 		var cv := CardView.new()
 		cv.card = c
 		cv.pressed.connect(_on_hand_pressed)
+		cv.double_clicked.connect(_on_hand_double_clicked)
 		cv.hover_changed.connect(_on_hand_hover)
 		_add_below_overlays(cv)
 		hand_views.append(cv)
@@ -242,7 +285,9 @@ func _set_hand(cards: Array, animate: bool) -> void:
 			tw.chain().tween_callback(func():
 				if is_instance_valid(cv):
 					cv.remove_meta("intro")
-					_layout_hand(true))
+					_layout_hand(true)
+					if cv.has_method("play_raid_entrance"):
+						cv.play_raid_entrance())
 			i += 1
 
 
@@ -254,12 +299,18 @@ func _hand_view_by_id(id: String) -> Control:
 
 
 func _deselect() -> void:
-	if selected_view != null and is_instance_valid(selected_view):
+	var had_sel := selected_view != null and is_instance_valid(selected_view)
+	if had_sel:
 		selected_view.selected = false
+		Audio.play_pitched("card_snap", 0.88)
 	selected_view = null
+	for v in hand_views:
+		if is_instance_valid(v):
+			v.sibling_dim = false
 	_clear_bar_selection_highlights()
+	W.set_kind(confirm_btn, "primary", int(round(22.0 * u)))
 	confirm_btn.disabled = true
-	confirm_btn.text = "PICK A CARD"
+	confirm_btn.text = "PLAY"
 	_update_hint()
 	_layout_hand()
 
@@ -279,20 +330,30 @@ func _on_hand_pressed(cv: Control) -> void:
 		_deselect()               # tapping / clicking the selected card again puts it back (same as Esc / Cancel)
 		return
 	Audio.play("pick")
+	Audio.play_pitched("card_snap", 1.14)
 	if selected_view != null and is_instance_valid(selected_view):
 		selected_view.selected = false
 	selected_view = cv
 	cv.selected = true
 	for v in hand_views:
-		if is_instance_valid(v) and v != cv:
-			v.hovering = false    # touch screens never send "mouse exit": avoid a lifted card getting stuck
+		if is_instance_valid(v):
+			if v != cv:
+				v.hovering = false    # touch screens never send "mouse exit": avoid a lifted card getting stuck
+			v.sibling_dim = (v != cv)
 	_clear_bar_selection_highlights()
 	var bid: String = str(cv.card.get("barId", ""))
 	if bar_views.has(bid) and is_instance_valid(bar_views[bid]):
 		bar_views[bid].highlight = true
-	confirm_btn.disabled = false
+	var was_disabled := confirm_btn.disabled
 	var is_rz: bool = cv.card.get("type", "") == "RAZZIA"
-	confirm_btn.text = "RAID" if is_rz else "PLAY CARD"
+	W.set_kind(confirm_btn, "danger" if is_rz else "primary", int(round(22.0 * u)))
+	confirm_btn.disabled = false
+	confirm_btn.text = "RAID" if is_rz else "PLAY"
+	if was_disabled and not skip and not Settings.reduce_motion and confirm_btn.is_inside_tree():
+		confirm_btn.pivot_offset = confirm_btn.size * 0.5
+		var ptw := create_tween()
+		ptw.tween_property(confirm_btn, "scale", Vector2(1.06, 1.06), 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		ptw.tween_property(confirm_btn, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	var fl := _focus_list()
 	if fl.has(cv):
 		for v in fl:
@@ -303,12 +364,27 @@ func _on_hand_pressed(cv: Control) -> void:
 	_update_hint()
 
 
+func _on_hand_double_clicked(cv: Control) -> void:
+	if not _awaiting_select or cv.locked:
+		return
+	if selected_view != cv:
+		_on_hand_pressed(cv)
+	if selected_view == cv and not confirm_btn.disabled:
+		_on_confirm()
+
+
 func _on_confirm() -> void:
 	Trace.log("confirm", "awaiting=%s selected=%s disabled=%s" % [_awaiting_select, selected_view != null, confirm_btn.disabled])
 	if not _awaiting_select or selected_view == null or confirm_btn.disabled:
 		return
 	confirm_btn.disabled = true            # processing: no second submit from a double tap / second Enter
-	confirm_btn.text = "PLAYED"
+	W.set_kind(confirm_btn, "primary", int(round(22.0 * u)))
+	confirm_btn.text = tr("제출 완료")
+	_i_submitted = true
+	_now("카드를 냈어요 — 다른 사람을 기다리는 중")       # v25: at once, not when the engine's event is replayed a moment later
+	for v in hand_views:
+		if is_instance_valid(v):
+			v.sibling_dim = false
 	_clear_bar_selection_highlights()
 	_human_action.emit({"type": "SELECT_CARD", "playerId": human_id, "cardId": selected_view.card["id"]})
 
@@ -319,12 +395,21 @@ func _on_bar_chosen(bar_id: String) -> void:
 		_human_action.emit({"type": "PLACE_EXTRA_MONEY", "playerId": human_id, "barId": bar_id})
 
 
+## v42: the controller in use went away (flat battery, cable out): stop the game where it is, whatever is on screen.
+func _on_active_pad_lost(_device: int) -> void:
+	if not _alive or get_tree().paused or not is_visible_in_tree() or human_id == "" or bot.is_valid():
+		return
+	_on_exit_pressed(tr("컨트롤러 연결이 끊겨서 멈췄어요. 다시 연결하거나 다른 장치로 계속하세요."))
+
+
 ## Sound settings inside the in-game menu (the ⎋ button): on/off + volume for music and effects. Changes apply at once and are saved.
-func _on_exit_pressed() -> void:
+func _on_exit_pressed(reason := "") -> void:
 	if modal_layer.has_node("ExitConfirm"):
 		return
+	var back_to: Control = get_viewport().gui_get_focus_owner()
 	var panel := PanelContainer.new()
 	panel.name = "ExitConfirm"
+	panel.add_to_group("focus_scope")         # v20: the D-pad stays inside the pause panel (InputModeManager guard)
 	panel.add_theme_stylebox_override("panel", W.deco(Color("120e09fa"), T.GOLD, Vector4(30, 22, 30, 24), u))
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -333,7 +418,11 @@ func _on_exit_pressed() -> void:
 	vb.add_theme_constant_override("separation", int(10 * u))
 	panel.add_child(vb)
 	vb.add_child(W.label("잠시 멈춤", int(26 * u), T.GOLD, "title", HORIZONTAL_ALIGNMENT_CENTER, 800))
-	var save_note := tr("튜토리얼은 저장되지 않습니다.") if not autosave_enabled else (tr("슬롯 %d에 자동 저장 중 · 카드를 고를 때마다 저장됩니다.") % SaveStore.slot)
+	if reason != "":
+		var rl := W.label(reason, int(16 * u), T.GOLD_LIGHT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 700)
+		rl.name = "PauseReason"
+		vb.add_child(rl)
+	var save_note := tr("끝낸 판까지 기억해요. 나중에 이어서 배울 수 있어요.") if not autosave_enabled else (tr("슬롯 %d에 자동 저장 중 · 카드를 고를 때마다 저장돼요.") % SaveStore.slot)
 	var sl := W.label(save_note, int(14 * u), T.TEXT_DIM, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
 	sl.name = "SaveNote"
 	vb.add_child(sl)
@@ -342,19 +431,15 @@ func _on_exit_pressed() -> void:
 	top_btns.add_theme_constant_override("separation", int(14 * u))
 	vb.add_child(top_btns)
 	vb.add_child(W.rule(u, 1))
-	# Phase 29: the settings are tabs that each fit on the screen (no scrolling); the controls and the rules are a tab too
-	var ctl := VBoxContainer.new()
-	ctl.add_theme_constant_override("separation", int(12 * u))
-	var keys_l := W.label(tr("%s 계속 · %s 확인 · %s 고른 카드의 술집 정보 · %s 연출 건너뛰기 · %s 음소거") % [
-		IMM.prompt_for(get_tree(), "pause"), IMM.prompt_for(get_tree(), "accept"), IMM.prompt_for(get_tree(), "venue_info"),
-		IMM.prompt_for(get_tree(), "skip_anim"), IMM.prompt_for(get_tree(), "mute")], int(15 * u), T.TEXT, "ui", HORIZONTAL_ALIGNMENT_CENTER, 600)
-	keys_l.autowrap_mode = TextServer.AUTOWRAP_WORD
-	keys_l.custom_minimum_size = Vector2(380.0 * u, 0)
-	ctl.add_child(keys_l)
-	var how := W.button("게임 방법 보기", "secondary", int(16 * u), Vector2(0, 46.0 * u))
-	# while paused only modal_layer runs: the help screen must live there, or it could not be read or closed
-	how.pressed.connect(func(): modal_layer.add_child(HelpScreen.new()))
-	ctl.add_child(how)
+	# Phase 29: the settings are tabs that each fit on the screen (no scrolling)
+	# v42: Sal's notebook sits next to 계속하기, not inside a settings tab
+	var how := W.button("Sal의 수첩", "secondary", int(17 * u), Vector2(150.0 * u, 52.0 * u))
+	how.name = "NotebookButton"
+	# while paused only modal_layer runs: the notebook must live there, or it could not be read or closed
+	how.pressed.connect(func():
+		var nb := Notebook.new()
+		nb.in_game = true
+		modal_layer.add_child(nb))
 	var view := get_viewport_rect().size
 	var tabs := SettingsPanel.build(u, {
 		"menu": false, "tree": get_tree(),
@@ -363,18 +448,21 @@ func _on_exit_pressed() -> void:
 			(func():
 				_close_pause()
 				_on_exit_pressed()).call_deferred(),
-		"extra": [["조작", ctl]],
 		"max_size": Vector2(view.x * 0.94 - 70.0 * u, view.y * 0.92 - 250.0 * u),
 	})
 	vb.add_child(tabs)
 	var stay := W.button("계속하기", "primary", int(19 * u), Vector2(176.0 * u, 52.0 * u))
 	var leave := W.button("나가기", "danger", int(19 * u), Vector2(176.0 * u, 52.0 * u))
 	top_btns.add_child(stay)
+	top_btns.add_child(how)
 	top_btns.add_child(leave)
 	modal_layer.add_child(panel)
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_PASS
 	_set_paused(true)
-	stay.pressed.connect(_close_pause)
+	stay.pressed.connect(func():
+		_close_pause()
+		if back_to != null and is_instance_valid(back_to) and back_to.is_visible_in_tree():
+			back_to.grab_focus())
 	leave.pressed.connect(func():
 		_set_paused(false)
 		exit_requested.emit())
@@ -408,6 +496,10 @@ func _other_overlay_open() -> bool:
 		if c.name != "Coach" and not c.is_queued_for_deletion():
 			return true
 	for c in get_children():
+		# the always-on layers (modal host, toasts, overflow checker) are not overlays; counting them made this always true,
+		# so a lost focus (e.g. on the ⎋ button) was never brought back into an open negotiation
+		if c == modal_layer or c == toast_mgr or c == _overflow_checker:
+			continue
 		if c is Control and c.visible and c.z_index >= 60:
 			return true
 	return false

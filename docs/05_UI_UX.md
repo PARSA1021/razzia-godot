@@ -84,12 +84,12 @@ Suggested layout:
 │ Round 4          $125,000    │
 ├──────────────────────────────┤
 │                              │
-│ COLIBRI          $10,000     │
-│ COTTON CLUB      $35,000     │
-│ HAVANA BAR       $20,000     │
-│ THE JUNGLE       $65,000     │
-│ LINCOLN'S        $15,000     │
-│ JAZZ HOUSE       $90,000     │
+│ THE RAINCHECK    $10,000     │
+│ SCARLET ALIBI    $35,000     │
+│ GREASED PALM     $20,000     │
+│ SNITCH GARDEN    $65,000     │
+│ VIOLET BLUFF     $15,000     │
+│ SMOKE & BRASS    $90,000     │
 │                              │
 ├──────────────────────────────┤
 │       YOUR HAND              │
@@ -176,7 +176,7 @@ Do not leak hidden information through UI animations.
 Example of bad UX:
 
 ```text
-AI card moves toward Jazz House
+AI card moves toward Smoke & Brass
 ```
 
 before reveal.
@@ -209,7 +209,7 @@ The animation must be skippable.
 When resolving a bar, display:
 
 ```text
-JAZZ HOUSE
+SMOKE & BRASS
 $85,000
 
 Zocker ★5 — Player A
@@ -269,7 +269,7 @@ Show:
 Example:
 
 ```text
-JAZZ HOUSE — $85,000
+SMOKE & BRASS — $85,000
 
 YOUR OFFER
 
@@ -340,9 +340,9 @@ After all bars are resolved:
 ```text
 ROUND 4 COMPLETE
 
-+$85,000  Jazz House
-+$20,000  Colibri
-No money   Havana Bar
++$85,000  Smoke & Brass
++$20,000  The Raincheck
+No money   Greased Palm
 
 Your total:
 $215,000

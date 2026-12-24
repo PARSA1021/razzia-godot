@@ -6,6 +6,8 @@ const Menu = preload("res://ui/menu_screen.gd")
 const Game = preload("res://ui/game_screen.gd")
 const SaveStore = preload("res://ui/save_store.gd")
 const Eng = preload("res://engine/engine.gd")
+const Demo = preload("res://ui/demo.gd")
+const Settings = preload("res://ui/settings.gd")
 
 var current: Control = null
 var _last_portrait := false
@@ -17,6 +19,8 @@ func _ready() -> void:
 	_update_scale()
 	_fit()
 	get_viewport().size_changed.connect(_fit)
+	Settings.load_settings()
+	preload("res://ui/cursor.gd").apply()        # v36: the game's own mouse cursors
 	show_menu()
 
 
@@ -45,6 +49,7 @@ func _swap(n: Control) -> void:
 
 
 func show_menu() -> void:
+	ThemeAssets.warm()            # v18: decode the table's art in the background while the player is in the menu
 	var m := Menu.new()
 	m.start_requested.connect(_start_new)
 	m.continue_requested.connect(_continue)
@@ -53,8 +58,10 @@ func show_menu() -> void:
 
 
 ## Sal's tutorial (fixed table), then - if the player wants - a real game with the menu's settings.
-func _start_tutorial(config: Dictionary) -> void:
+func _start_tutorial(config: Dictionary, from_round := 1) -> void:
 	var g := _new_game()
+	Settings.tutorial_done = true         # sat down with Sal: the invitation at the door is not repeated (what was learned is kept apart)
+	Settings.save_settings()
 	g.tutorial_finished.connect(func(choice):
 		if choice == "play":
 			var cfg := config.duplicate()
@@ -62,11 +69,11 @@ func _start_tutorial(config: Dictionary) -> void:
 			_start_new(cfg)
 		else:
 			show_menu())
-	g.begin_tutorial()
+	g.begin_tutorial(from_round)
 
 
 func _start_new(config: Dictionary) -> void:
-	var cfg := config.duplicate()
+	var cfg := Demo.apply(config.duplicate())      # the demo's table limits (ui/demo.gd); unchanged in the full game
 	var slot := int(cfg.get("slot", SaveStore.slot))
 	cfg.erase("slot")                  # the engine only gets the rules config
 	var s := Eng.create_game(cfg)
@@ -97,7 +104,12 @@ func _continue(slot: int = 1) -> void:
 
 func _new_game() -> Control:
 	var g := Game.new()
-	g.exit_requested.connect(show_menu)
+	g.exit_requested.connect(func():
+		# v29: a finished demo game ends on the full-version card (once per finished game)
+		var finished: bool = Demo.on() and g.state is Dictionary and str(g.state.get("phase", "")) == "GAME_OVER" and g.tutorial == null
+		show_menu()
+		if finished and current != null and current.has_method("show_demo_end"):
+			current.show_demo_end.call_deferred(g.state))
 	g.new_game_requested.connect(func():
 		var cfg: Dictionary = g.state["config"].duplicate()
 		var names: Array = []
@@ -110,6 +122,8 @@ func _new_game() -> Control:
 		var RelicManager = preload("res://engine/relic_manager.gd")
 		if RelicManager.is_relic_mode(g.state):
 			cfg["relics"] = []
+			cfg["ascension"] = int(g.state.get("ascension", 0))
+			cfg.merge(preload("res://ui/records.gd").relic_intro_flags(preload("res://ui/settings.gd").relic_all_rules or int(cfg["ascension"]) > 0), true)
 		_start_new(cfg))
 	_swap(g)
 	return g
